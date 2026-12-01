@@ -1,0 +1,554 @@
+// Room aggregate: rooms + room_members. SQL only; rules live in services/.
+import type { GameId } from '../../shared/games/types'
+import type { MemberRole, MemberState, RoomStatus } from '../../shared/api'
+import { changesOf, placeholders, rowsOf } from './util'
+
+export interface RoomRow {
+  id: number
+  game_id: GameId
+  name: string
+  password_hash: string | null
+  owner_id: number | null
+  status: RoomStatus
+  duration_minutes: number
+  settings_json: string
+  is_quickplay: number
+  game_state_json: string | null
+  state_version: number
+  created_at: number
+  started_at: number | null
+  ended_at: number | null
+  recorded_at: number | null
+}
+
+export interface MemberRow {
+  room_id: number
+  user_id: number
+  role: MemberRole
+  state: MemberState
+  choice: string | null
+  progress_json: string | null
+  joined_at: number
+  last_seen_at: number
+  last_progress_at: number | null
+  entered_at: number | null
+  username: string
+  display_name: string
+  avatar_color: string
+  user_created_at: number
+}
+
+export interface RoomRecord {
+  room: RoomRow
+  members: MemberRow[]
+}
+
+export const MAX_ROOM_MEMBERS = 20
+
+const MEMBER_SELECT = `SELECT m.*, u.username, u.display_name, u.avatar_color, u.created_at AS user_created_at
+  FROM room_members m INNER JOIN users u ON u.id = m.user_id`
+
+// Explicit columns: secret_json (Pikachu boards) is only read by loadRoomSecret.
+const ROOM_COLUMNS = `id, game_id, name, password_hash, owner_id, status, duration_minutes, settings_json,
+  is_quickplay, game_state_json, state_version, created_at, started_at, ended_at, recorded_at`
+
+export async function loadRoom(db: D1Database, id: number): Promise<RoomRecord | null> {
+  const [roomRes, memberRes] = await db.batch([
+    db.prepare(`SELECT ${ROOM_COLUMNS} FROM rooms WHERE id = ?`).bind(id),
+    db.prepare(`${MEMBER_SELECT} WHERE m.room_id = ? ORDER BY m.joined_at ASC, m.user_id ASC`).bind(id),
+  ])
+  const room = rowsOf<RoomRow>(roomRes!)[0]
+  return room ? { room, members: rowsOf<MemberRow>(memberRes!) } : null
+}
+
+/** The server-only data of a room (Pikachu boards). Only `enter` needs it. */
+export async function loadRoomSecret(db: D1Database, id: number): Promise<string | null> {
+  const row = await db.prepare('SELECT secret_json FROM rooms WHERE id = ?').bind(id).first<{ secret_json: string | null }>()
+  return row?.secret_json ?? null
+}
+
+// Memberships a user gives up when joining/creating another room: everything in waiting rooms and
+// spectator seats in running matches. Contestants of a running match are never removed (locked).
+const SWITCH_AWAY_WHERE = `user_id = ?1 AND (
+    room_id IN (SELECT id FROM rooms WHERE status = 'waiting')
+    OR (role = 'spectator' AND room_id IN (SELECT id FROM rooms WHERE status = 'playing'))
+  )`
+
+export interface NewRoom {
+  gameId: GameId
+  name: string
+  /** When true the name is `<name> #<id>` (quick play). */
+  numberedName: boolean
+  passwordHash: string | null
+  ownerId: number
+  durationMinutes: number
+  settingsJson: string
+  isQuickplay: boolean
+  now: number
+}
+
+/** Atomically leaves other waiting rooms, creates the room and seats the owner. */
+export async function createRoomWithOwner(
+  db: D1Database,
+  r: NewRoom
+): Promise<{ roomId: number; leftRoomIds: number[] }> {
+  const res = await db.batch([
+    db.prepare(`DELETE FROM room_members WHERE ${SWITCH_AWAY_WHERE} RETURNING room_id`).bind(r.ownerId),
+    db
+      .prepare(
+        `INSERT INTO rooms (game_id, name, password_hash, owner_id, status, duration_minutes, settings_json,
+                            is_quickplay, state_version, created_at)
+         VALUES (?, ?, ?, ?, 'waiting', ?, ?, ?, 0, ?) RETURNING id`
+      )
+      .bind(r.gameId, r.name, r.passwordHash, r.ownerId, r.durationMinutes, r.settingsJson, r.isQuickplay ? 1 : 0, r.now),
+    db
+      .prepare(`UPDATE rooms SET name = name || ' #' || id WHERE id = last_insert_rowid() AND ? = 1`)
+      .bind(r.numberedName ? 1 : 0),
+    db
+      .prepare(
+        `INSERT INTO room_members (room_id, user_id, role, state, joined_at, last_seen_at)
+         VALUES (last_insert_rowid(), ?, 'player', 'ready', ?, ?)`
+      )
+      .bind(r.ownerId, r.now, r.now),
+  ])
+  const roomId = rowsOf<{ id: number }>(res[1]!)[0]?.id
+  if (!roomId) throw new Error('createRoomWithOwner: room was not created')
+  return { roomId, leftRoomIds: rowsOf<{ room_id: number }>(res[0]!).map((x) => x.room_id) }
+}
+
+/**
+ * Seats a user in a room in one atomic batch. The role is decided inside SQL so a room that
+ * starts between the read and the write seats the newcomer as a spectator. Returns null when the
+ * insert changed nothing (room full / finished / gone, or the user already sits in it), else the
+ * rooms the user left.
+ */
+export async function joinRoomMember(
+  db: D1Database,
+  p: { roomId: number; userId: number; maxPlayers: number; asSpectator: boolean; now: number }
+): Promise<{ leftRoomIds: number[] } | null> {
+  const res = await db.batch([
+    db
+      .prepare(
+        `INSERT OR IGNORE INTO room_members (room_id, user_id, role, state, joined_at, last_seen_at)
+         SELECT r.id, ?2,
+                CASE WHEN ?5 = 0 AND r.status = 'waiting'
+                      AND (SELECT COUNT(*) FROM room_members WHERE room_id = r.id AND role = 'player') < ?3
+                     THEN 'player' ELSE 'spectator' END,
+                'ready', ?4, ?4
+         FROM rooms r
+         WHERE r.id = ?1 AND r.status != 'finished'
+           AND (SELECT COUNT(*) FROM room_members WHERE room_id = r.id) < ?6`
+      )
+      .bind(p.roomId, p.userId, p.maxPlayers, p.now, p.asSpectator ? 1 : 0, MAX_ROOM_MEMBERS),
+    db
+      .prepare(
+        `DELETE FROM room_members
+         WHERE ${SWITCH_AWAY_WHERE} AND room_id != ?2
+           AND EXISTS (SELECT 1 FROM room_members WHERE room_id = ?2 AND user_id = ?1)
+         RETURNING room_id`
+      )
+      .bind(p.userId, p.roomId),
+  ])
+  if (changesOf(res[0]!) === 0) return null
+  return { leftRoomIds: rowsOf<{ room_id: number }>(res[1]!).map((x) => x.room_id) }
+}
+
+export async function removeMember(db: D1Database, roomId: number, userId: number): Promise<boolean> {
+  const res = await db.prepare('DELETE FROM room_members WHERE room_id = ? AND user_id = ?').bind(roomId, userId).run()
+  return changesOf(res) > 0
+}
+
+/** Switches role (waiting rooms only; the player cap is checked inside the statement). */
+export async function setMemberRole(
+  db: D1Database,
+  p: { roomId: number; userId: number; role: MemberRole; maxPlayers: number }
+): Promise<boolean> {
+  const res = await db
+    .prepare(
+      `UPDATE room_members
+       SET role = ?3, choice = CASE WHEN ?3 = 'spectator' THEN NULL ELSE choice END
+       WHERE room_id = ?1 AND user_id = ?2
+         AND room_id IN (SELECT id FROM rooms WHERE status = 'waiting')
+         AND (?3 = 'spectator' OR role = 'player'
+              OR (SELECT COUNT(*) FROM room_members WHERE room_id = ?1 AND role = 'player') < ?4)`
+    )
+    .bind(p.roomId, p.userId, p.role, p.maxPlayers)
+    .run()
+  return changesOf(res) > 0
+}
+
+/** Sets (or clears) a contestant's choice; uniqueness is enforced inside the UPDATE. */
+export async function setMemberChoice(
+  db: D1Database,
+  p: { roomId: number; userId: number; choice: string | null; unique: boolean }
+): Promise<boolean> {
+  const res = await db
+    .prepare(
+      `UPDATE room_members SET choice = ?3
+       WHERE room_id = ?1 AND user_id = ?2 AND role = 'player'
+         AND room_id IN (SELECT id FROM rooms WHERE status = 'waiting')
+         AND (?4 = 0 OR ?3 IS NULL OR NOT EXISTS (
+           SELECT 1 FROM room_members o WHERE o.room_id = ?1 AND o.choice = ?3 AND o.user_id != ?2))`
+    )
+    .bind(p.roomId, p.userId, p.choice, p.unique ? 1 : 0)
+    .run()
+  return changesOf(res) > 0
+}
+
+export async function updateRoomConfig(
+  db: D1Database,
+  p: { roomId: number; ownerId: number; name?: string; durationMinutes?: number; settingsJson?: string }
+): Promise<boolean> {
+  const res = await db
+    .prepare(
+      `UPDATE rooms SET name = COALESCE(?3, name), duration_minutes = COALESCE(?4, duration_minutes),
+              settings_json = COALESCE(?5, settings_json)
+       WHERE id = ?1 AND owner_id = ?2 AND status = 'waiting'`
+    )
+    .bind(p.roomId, p.ownerId, p.name ?? null, p.durationMinutes ?? null, p.settingsJson ?? null)
+    .run()
+  return changesOf(res) > 0
+}
+
+export interface StartWrite {
+  roomId: number
+  now: number
+  secretJson: string | null
+  gameStateJson: string | null
+  stateVersion: number
+  memberState: MemberState
+  minPlayers: number
+  /** Contestant ids in seating order; the start only applies if the roster is still exactly this. */
+  roster: number[]
+  /** Auto-assigned choices for contestants without one. */
+  choices: Array<{ userId: number; choice: string }>
+}
+
+/** Atomic start: guarded on status, roster and contestant count. Returns false when refused. */
+export async function startRoomWrite(db: D1Database, s: StartWrite): Promise<boolean> {
+  const guard = `EXISTS (SELECT 1 FROM rooms WHERE id = ?1 AND status = 'playing' AND started_at = ?2)`
+  const res = await db.batch([
+    db
+      .prepare(
+        `UPDATE rooms SET status = 'playing', started_at = ?2, ended_at = NULL, secret_json = ?3,
+                game_state_json = ?4, state_version = ?5
+         WHERE id = ?1 AND status = 'waiting'
+           AND (SELECT COUNT(*) FROM room_members WHERE room_id = ?1 AND role = 'player') >= ?6
+           AND (SELECT COALESCE(group_concat(user_id, ','), '') FROM
+                  (SELECT user_id FROM room_members WHERE room_id = ?1 AND role = 'player'
+                   ORDER BY joined_at ASC, user_id ASC)) = ?7`
+      )
+      .bind(s.roomId, s.now, s.secretJson, s.gameStateJson, s.stateVersion, s.minPlayers, s.roster.join(',')),
+    db
+      .prepare(
+        `UPDATE room_members SET state = ?3, progress_json = NULL, last_seen_at = ?2,
+                last_progress_at = NULL, entered_at = NULL
+         WHERE room_id = ?1 AND role = 'player' AND ${guard}`
+      )
+      .bind(s.roomId, s.now, s.memberState),
+    ...s.choices.map((c) =>
+      db
+        .prepare(
+          `UPDATE room_members SET choice = ?3
+           WHERE room_id = ?1 AND user_id = ?4 AND choice IS NULL AND ${guard}`
+        )
+        .bind(s.roomId, s.now, c.choice, c.userId)
+    ),
+  ])
+  return changesOf(res[0]!) > 0
+}
+
+/** playing -> finished. Returns true for the one caller whose statement changed the row. */
+export async function finishRoomRow(db: D1Database, roomId: number, endedAt: number): Promise<boolean> {
+  const res = await db
+    .prepare("UPDATE rooms SET status = 'finished', ended_at = ? WHERE id = ? AND status = 'playing'")
+    .bind(endedAt, roomId)
+    .run()
+  return changesOf(res) > 0
+}
+
+export async function eliminateMembers(db: D1Database, roomId: number, userIds: number[]): Promise<void> {
+  if (userIds.length === 0) return
+  await db
+    .prepare(
+      `UPDATE room_members SET state = 'eliminated'
+       WHERE room_id = ? AND role = 'player' AND state != 'eliminated' AND user_id IN (${placeholders(userIds.length)})`
+    )
+    .bind(roomId, ...userIds)
+    .run()
+}
+
+/** Finishes a playing room whose contestants are all eliminated (or that has none). */
+export async function finishIfNoContestants(db: D1Database, roomId: number, endedAt: number): Promise<boolean> {
+  const res = await db
+    .prepare(
+      `UPDATE rooms SET status = 'finished', ended_at = ?2
+       WHERE id = ?1 AND status = 'playing'
+         AND NOT EXISTS (SELECT 1 FROM room_members WHERE room_id = rooms.id AND role = 'player' AND state != 'eliminated')`
+    )
+    .bind(roomId, endedAt)
+    .run()
+  return changesOf(res) > 0
+}
+
+/** Heartbeats are written at most this often per member (every sync would otherwise be a write). */
+export const HEARTBEAT_WRITE_MS = 10_000
+
+export async function touchMember(db: D1Database, roomId: number, userId: number, now: number): Promise<void> {
+  await db
+    .prepare('UPDATE room_members SET last_seen_at = ?1 WHERE room_id = ?2 AND user_id = ?3 AND last_seen_at < ?4')
+    .bind(now, roomId, userId, now - HEARTBEAT_WRITE_MS)
+    .run()
+}
+
+/** Writes a client-authoritative progress blob and refreshes the heartbeat. */
+export async function saveMemberProgress(
+  db: D1Database,
+  p: { roomId: number; userId: number; progressJson: string; now: number }
+): Promise<void> {
+  await db
+    .prepare(
+      `UPDATE room_members SET progress_json = ?3, last_progress_at = ?4, last_seen_at = ?4
+       WHERE room_id = ?1 AND user_id = ?2 AND role = 'player' AND state != 'eliminated'`
+    )
+    .bind(p.roomId, p.userId, p.progressJson, p.now)
+    .run()
+}
+
+/** First entry into a client-authoritative match; only one of two simultaneous calls wins. */
+export async function markMemberEntered(db: D1Database, roomId: number, userId: number, now: number): Promise<boolean> {
+  const res = await db
+    .prepare(
+      `UPDATE room_members SET state = 'playing', entered_at = ?3, last_seen_at = ?3
+       WHERE room_id = ?1 AND user_id = ?2 AND role = 'player' AND state = 'ready'`
+    )
+    .bind(roomId, userId, now)
+    .run()
+  return changesOf(res) > 0
+}
+
+/** Optimistic-concurrency write of the public game state. Returns false on a lost race. */
+export async function saveGameState(
+  db: D1Database,
+  roomId: number,
+  stateJson: string,
+  expectedVersion: number
+): Promise<boolean> {
+  const res = await db
+    .prepare(
+      `UPDATE rooms SET game_state_json = ?, state_version = state_version + 1
+       WHERE id = ? AND state_version = ? AND status = 'playing'`
+    )
+    .bind(stateJson, roomId, expectedVersion)
+    .run()
+  return changesOf(res) > 0
+}
+
+export function loadGameStateRow(
+  db: D1Database,
+  roomId: number
+): Promise<{ game_state_json: string | null; state_version: number } | null> {
+  return db
+    .prepare('SELECT game_state_json, state_version FROM rooms WHERE id = ?')
+    .bind(roomId)
+    .first<{ game_state_json: string | null; state_version: number }>()
+}
+
+/** Removes members of waiting rooms that stopped sending heartbeats; returns the affected rooms. */
+export async function removeIdleWaitingMembers(db: D1Database, cutoff: number): Promise<number[]> {
+  const res = await db
+    .prepare(
+      `DELETE FROM room_members
+       WHERE room_id IN (SELECT id FROM rooms WHERE status = 'waiting') AND last_seen_at < ?
+       RETURNING room_id`
+    )
+    .bind(cutoff)
+    .all<{ room_id: number }>()
+  return [...new Set(rowsOf<{ room_id: number }>(res).map((r) => r.room_id))]
+}
+
+/** D1 allows 100 bound parameters per statement. */
+const CLEANUP_CHUNK = 90
+
+/**
+ * Deletes empty non-finished rooms and hands ownerless rooms to a remaining member (contestants
+ * first, then the earliest joined). Restricted to `roomIds` when given, else all rooms.
+ */
+export async function cleanupRooms(db: D1Database, roomIds?: number[]): Promise<void> {
+  if (roomIds && roomIds.length === 0) return
+  if (roomIds && roomIds.length > CLEANUP_CHUNK) {
+    for (let i = 0; i < roomIds.length; i += CLEANUP_CHUNK) await cleanupRooms(db, roomIds.slice(i, i + CLEANUP_CHUNK))
+    return
+  }
+  const scope = roomIds ? ` AND id IN (${placeholders(roomIds.length)})` : ''
+  const binds = roomIds ?? []
+  await db.batch([
+    db
+      .prepare(
+        `DELETE FROM rooms WHERE status != 'finished'${scope}
+         AND NOT EXISTS (SELECT 1 FROM room_members WHERE room_id = rooms.id)`
+      )
+      .bind(...binds),
+    db
+      .prepare(
+        `UPDATE rooms SET owner_id = (
+           SELECT rm.user_id FROM room_members rm WHERE rm.room_id = rooms.id
+           ORDER BY (rm.role = 'player') DESC, rm.joined_at ASC, rm.user_id ASC LIMIT 1)
+         WHERE status != 'finished'${scope}
+           AND (owner_id IS NULL OR NOT EXISTS (
+             SELECT 1 FROM room_members rm WHERE rm.room_id = rooms.id AND rm.user_id = rooms.owner_id))`
+      )
+      .bind(...binds),
+  ])
+}
+
+// ---------------------------------------------------------------------------------------------
+// Listings and lookups
+// ---------------------------------------------------------------------------------------------
+
+export interface RoomListRow
+  extends Pick<RoomRow, 'id' | 'game_id' | 'name' | 'password_hash' | 'owner_id' | 'status' | 'duration_minutes' | 'created_at' | 'started_at' | 'ended_at'> {
+  owner_username: string | null
+  owner_display_name: string | null
+  owner_avatar_color: string | null
+  owner_created_at: number | null
+  players: number
+  spectators: number
+}
+
+// Explicit columns: list rows never carry settings, game state, progress or secrets.
+const LIST_SELECT = `SELECT r.id, r.game_id, r.name, r.password_hash, r.owner_id, r.status, r.duration_minutes,
+    r.created_at, r.started_at, r.ended_at,
+    o.username AS owner_username, o.display_name AS owner_display_name,
+    o.avatar_color AS owner_avatar_color, o.created_at AS owner_created_at,
+    (SELECT COUNT(*) FROM room_members m WHERE m.room_id = r.id AND m.role = 'player') AS players,
+    (SELECT COUNT(*) FROM room_members m WHERE m.room_id = r.id AND m.role = 'spectator') AS spectators
+  FROM rooms r LEFT JOIN users o ON o.id = r.owner_id`
+
+/** Finished rooms stay in history but only the latest are listed. */
+export const FINISHED_ROOMS_LISTED = 30
+const ACTIVE_ROOMS_LISTED = 100
+
+export async function listRooms(
+  db: D1Database,
+  filter: { gameId?: GameId; status?: RoomStatus; now: number }
+): Promise<RoomListRow[]> {
+  const gameSql = filter.gameId ? ' AND r.game_id = ?' : ''
+  const gameBinds = filter.gameId ? [filter.gameId] : []
+  const query = (statusSql: string, limit: number) =>
+    db
+      .prepare(`${LIST_SELECT} WHERE ${statusSql}${gameSql} ORDER BY r.id DESC LIMIT ${limit}`)
+      .bind(...gameBinds)
+  const finished = query("r.status = 'finished'", FINISHED_ROOMS_LISTED)
+  const waiting = query("r.status = 'waiting'", ACTIVE_ROOMS_LISTED)
+  // Running rooms past their clock are about to be finished by the sweep; they are not "playing".
+  const playing = db
+    .prepare(
+      `${LIST_SELECT} WHERE r.status = 'playing' AND r.started_at + r.duration_minutes * 60000 > ?${gameSql}
+       ORDER BY r.id DESC LIMIT ${ACTIVE_ROOMS_LISTED}`
+    )
+    .bind(filter.now, ...gameBinds)
+  let statements: D1PreparedStatement[]
+  if (filter.status === 'finished') statements = [finished]
+  else if (filter.status === 'waiting') statements = [waiting]
+  else if (filter.status === 'playing') statements = [playing]
+  else statements = [waiting, playing, finished]
+  const results = await db.batch(statements)
+  return results.flatMap((r) => rowsOf<RoomListRow>(r)).sort((a, b) => b.id - a.id)
+}
+
+export function getRoomListRow(db: D1Database, id: number): Promise<RoomListRow | null> {
+  return db.prepare(`${LIST_SELECT} WHERE r.id = ?`).bind(id).first<RoomListRow>()
+}
+
+/** Quick-play candidates: public waiting quick-play rooms of a game with a free seat, fullest first. */
+export async function findQuickplayCandidates(
+  db: D1Database,
+  gameId: GameId,
+  maxPlayers: number,
+  limit: number
+): Promise<number[]> {
+  const res = await db
+    .prepare(
+      `SELECT r.id,
+              (SELECT COUNT(*) FROM room_members m WHERE m.room_id = r.id AND m.role = 'player') AS players,
+              (SELECT COUNT(*) FROM room_members m WHERE m.room_id = r.id) AS members
+       FROM rooms r
+       WHERE r.game_id = ? AND r.status = 'waiting' AND r.is_quickplay = 1 AND r.password_hash IS NULL
+       ORDER BY players DESC, r.id ASC LIMIT 20`
+    )
+    .bind(gameId)
+    .all<{ id: number; players: number; members: number }>()
+  return rowsOf<{ id: number; players: number; members: number }>(res)
+    .filter((r) => r.players < maxPlayers && r.members < MAX_ROOM_MEMBERS)
+    .slice(0, limit)
+    .map((r) => r.id)
+}
+
+/** Rooms (not finished) the user sits in, newest membership first. */
+export async function findUserOpenRooms(
+  db: D1Database,
+  userId: number
+): Promise<Array<{ room_id: number; role: MemberRole; state: MemberState; status: RoomStatus }>> {
+  const res = await db
+    .prepare(
+      `SELECT m.room_id, m.role, m.state, r.status
+       FROM room_members m INNER JOIN rooms r ON r.id = m.room_id
+       WHERE m.user_id = ? AND r.status != 'finished'
+       ORDER BY m.joined_at DESC, m.room_id DESC`
+    )
+    .bind(userId)
+    .all<{ room_id: number; role: MemberRole; state: MemberState; status: RoomStatus }>()
+  return rowsOf(res)
+}
+
+export async function findRoomsPastClock(db: D1Database, now: number, limit: number): Promise<number[]> {
+  const res = await db
+    .prepare(
+      `SELECT id FROM rooms WHERE status = 'playing' AND started_at + duration_minutes * 60000 <= ?
+       ORDER BY id LIMIT ?`
+    )
+    .bind(now, limit)
+    .all<{ id: number }>()
+  return rowsOf<{ id: number }>(res).map((r) => r.id)
+}
+
+/** Newest first and only recent rooms, so a room that keeps failing to record cannot starve the rest. */
+export async function findUnrecordedFinished(
+  db: D1Database,
+  now: number,
+  limit: number
+): Promise<Array<{ id: number; ended_at: number | null }>> {
+  const res = await db
+    .prepare(
+      `SELECT id, ended_at FROM rooms
+       WHERE status = 'finished' AND recorded_at IS NULL AND ended_at >= ? ORDER BY ended_at DESC LIMIT ?`
+    )
+    .bind(now - UNRECORDED_RETRY_MS, limit)
+    .all<{ id: number; ended_at: number | null }>()
+  return rowsOf(res)
+}
+
+/** How long a finished room that failed to record is retried by the sweep (reads still retry). */
+const UNRECORDED_RETRY_MS = 24 * 60 * 60 * 1000
+
+/** Retention: deletes recorded finished rooms older than the cutoff (members/chat cascade, matches keep history). */
+export async function deleteOldFinishedRooms(db: D1Database, cutoff: number, limit: number): Promise<number> {
+  const res = await db
+    .prepare(
+      `DELETE FROM rooms WHERE id IN (
+         SELECT id FROM rooms WHERE status = 'finished' AND recorded_at IS NOT NULL AND ended_at < ? LIMIT ?)`
+    )
+    .bind(cutoff, limit)
+    .run()
+  return changesOf(res)
+}
+
+export async function roomCountsByGame(
+  db: D1Database
+): Promise<Array<{ game_id: GameId; live: number }>> {
+  const res = await db
+    .prepare(`SELECT game_id, COUNT(*) AS live FROM rooms WHERE status IN ('waiting', 'playing') GROUP BY game_id`)
+    .all<{ game_id: GameId; live: number }>()
+  return rowsOf(res)
+}

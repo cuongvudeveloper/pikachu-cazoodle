@@ -1,0 +1,12 @@
+import type { GameId } from '../../shared/games/types'
+import { ludoGame } from './ludo'
+import { pikachuGame } from './pikachu'
+import type { WebGame } from './types'
+
+export type { MatchProps, MemberProgressProps, SoloProps, WebGame } from './types'
+
+/** Client side of every game. Keys must match the GameId union (the compiler enforces it). */
+export const WEB_GAMES: Record<GameId, WebGame> = {
+  pikachu: pikachuGame,
+  ludo: ludoGame,
+}

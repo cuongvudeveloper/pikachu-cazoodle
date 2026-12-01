@@ -1,0 +1,171 @@
+# HTTP API
+
+**Last updated:** 2026-12-02
+**Source of truth:** `src/worker/routes/*.ts` (behaviour), `src/worker/http/errors.ts` (status codes), `src/shared/api.ts` (request and response types).
+
+Related: [architecture](architecture.md) (request flow), [security](security.md) (sessions, CSRF, rate limits), [gameplay](gameplay.md) (room rules behind the errors).
+
+## Conventions
+
+- Base path `/api`. Bodies and responses are JSON. Times are epoch milliseconds.
+- Auth column: **user** = session cookie required (anonymous gets `401 unauthorized`); **opt** = works anonymously, personalised when logged in; **-** = no session needed. The session cookie is set by register and login.
+- Every non-GET request must be same-origin, otherwise `403 csrf` (see [security](security.md#request-protection)).
+- Routes that read a body require a JSON object; anything else is `400 invalid_body`. Routes without a body parameter ignore the request body.
+- Body limit: 64 KB (`413 payload_too_large`).
+- Ids in paths must be positive integers. Anything else is `404 not_found`.
+- Unknown `/api` paths return `404 not_found`.
+- Error responses are `{ "error": "<code>" }`. The server never sends a `message`.
+- Every `/api` response is `Cache-Control: no-store`.
+
+## Route table
+
+### Auth and account
+
+| Method | Path | Auth | Body | Success | Notable errors |
+|---|---|---|---|---|---|
+| GET | `/api/auth/me` | opt | - | `MeResponse` (`user` or `null`) | - |
+| POST | `/api/auth/register` | - | `{ username, password, displayName? }` | `MeResponse` + cookie | `invalid_username`, `invalid_password`, `username_taken`, `invalid_body` |
+| POST | `/api/auth/login` | - | `{ username, password }` | `MeResponse` + cookie | `invalid_credentials`, `rate_limited` |
+| POST | `/api/auth/logout` | opt | - | `OkResponse`, cookie cleared | - |
+| PATCH | `/api/account/profile` | user | `{ displayName?, bio?, avatarColor? }` | `MeResponse` | `invalid_body` |
+| POST | `/api/account/password` | user | `{ currentPassword, newPassword }` | `OkResponse` (other sessions revoked) | `wrong_password`, `invalid_password` |
+| POST | `/api/account/delete` | user | `{ password }` | `OkResponse` | `wrong_password` |
+
+### Catalogue, profiles, history, rankings
+
+| Method | Path | Auth | Query / body | Success | Notable errors |
+|---|---|---|---|---|---|
+| GET | `/api/games` | - | - | `GamesResponse` | - |
+| GET | `/api/users/:username` | opt | - | `ProfileResponse` (stats per game, 10 recent matches) | `not_found` |
+| GET | `/api/users/:username/matches` | opt | `game?`, `cursor?` | `MatchListResponse` (20 per page) | `bad_request` (unknown `game`), `not_found` |
+| GET | `/api/matches/:id` | opt | - | `MatchDetailResponse` | `not_found` |
+| GET | `/api/leaderboard/:gameId` | opt | `period=all\|week` (default `all`) | `LeaderboardResponse` (top 100) | `not_found` (unknown game), `bad_request` (bad period) |
+| GET | `/api/stats/overview` | - | - | `OverviewResponse` | - |
+
+A `cursor` is the `nextCursor` of the previous page. A malformed cursor is ignored and the first page is returned.
+
+### Lobby and matchmaking
+
+| Method | Path | Auth | Body | Success | Notable errors |
+|---|---|---|---|---|---|
+| GET | `/api/rooms` | opt | `game?`, `status?` (`open`, `waiting`, `playing`, `finished`) | `RoomListResponse` | `bad_request` (unknown game or status) |
+| POST | `/api/rooms` | user | `CreateRoomBody` | `RoomResponse` | `invalid_body` (incl. unknown `gameId`), `invalid_password`, `locked_in_match` |
+| POST | `/api/matchmaking/quick` | user | `{ gameId }` | `RoomResponse` (joined or created) | `invalid_body`, `locked_in_match` |
+| GET | `/api/me/room` | user | - | `CurrentRoomResponse` (`locked` flag) | - |
+
+`status=open` is the same as `status=waiting`. Without `status`, the list contains waiting, running and recently finished rooms.
+
+### Room lifecycle
+
+| Method | Path | Auth | Body | Success | Notable errors |
+|---|---|---|---|---|---|
+| GET | `/api/rooms/:id` | opt | - | `RoomResponse` (read-only for visitors) | `not_found` |
+| POST | `/api/rooms/:id/sync` | user | - | `RoomResponse` (heartbeat) | `not_member` |
+| POST | `/api/rooms/:id/join` | user | `{ password?, asSpectator? }` | `RoomResponse` | `room_full`, `room_finished`, `room_password`, `locked_in_match` |
+| POST | `/api/rooms/:id/leave` | user | - | `OkResponse` | `locked_in_match` |
+| POST | `/api/rooms/:id/role` | user | `{ role: "player" \| "spectator" }` | `RoomResponse` | `room_not_waiting`, `room_full`, `room_finished`, `not_member` |
+| POST | `/api/rooms/:id/choice` | user | `{ choice: string \| null }` | `RoomResponse` | `not_supported`, `not_player`, `invalid_choice`, `choice_taken`, `room_not_waiting` |
+| PATCH | `/api/rooms/:id/settings` | user (owner) | `SettingsBody` | `RoomResponse` | `not_owner`, `room_not_waiting`, `invalid_body` |
+| POST | `/api/rooms/:id/kick` | user (owner) | `{ userId }` | `RoomResponse` | `not_owner`, `room_not_waiting`, `bad_request` (self), `not_member` |
+| POST | `/api/rooms/:id/start` | user (owner) | - | `RoomResponse` | `not_owner`, `room_not_waiting`, `min_players`, `conflict` |
+| POST | `/api/rooms/:id/forfeit` | user | - (body ignored; also sent as a beacon on page exit) | `OkResponse` | `not_member` |
+
+### In-match actions
+
+| Method | Path | Auth | Body | Success | Notable errors |
+|---|---|---|---|---|---|
+| POST | `/api/rooms/:id/action` | user | game action (Ludo: `{type:"roll"}` or `{type:"move", horse, die?, dir?}`) | `RoomResponse` | `not_supported` (Pikachu), `not_playing`, `not_player`, `eliminated`, `not_your_turn`, `wrong_phase`, `illegal_move`, `invalid_action`, `game_over`, `conflict`, `rate_limited` |
+| POST | `/api/rooms/:id/enter` | user | - | `EnterResponse` (Pikachu boards, first entry only) | `not_supported` (Ludo), `eliminated`, `not_playing`, `not_player` |
+| POST | `/api/rooms/:id/progress` | user | game progress (Pikachu) | `RoomResponse` | `not_supported` (Ludo), `invalid_action`, `eliminated`, `not_playing`, `not_player` |
+
+Client-authoritative entry and progress are described in [games/pikachu](games/pikachu.md). Server-authoritative actions are described in [games/ludo](games/ludo.md).
+
+### Chat
+
+| Method | Path | Auth | Body | Success | Notable errors |
+|---|---|---|---|---|---|
+| GET | `/api/rooms/:id/chat?after=` | user (member) | - | `ChatListResponse` | `not_member`, `room_finished` |
+| POST | `/api/rooms/:id/chat` | user (member) | `{ text }` | `ChatPostResponse` | `invalid_body`, `rate_limited`, `not_member`, `room_finished` |
+
+Chat rules are in [gameplay](gameplay.md#chat).
+
+### Giphy
+
+| Method | Path | Auth | Body | Response | Errors |
+|---|---|---|---|---|---|
+| GET | `/api/giphy?q=&offset=` | user | - | `GiphyResponse` (`{ gifs: [{ id, url, preview, width, height }] }`) | `giphy_not_configured`, `giphy_error`, `rate_limited`, `invalid_body` |
+
+Proxies Giphy search (`q` 1-50 chars) or trending (empty `q`): 24 results, `rating=pg-13`, `lang=vi`. Only https URLs on the Giphy media hosts are returned. Limit: 30 requests per minute per user. Success is `Cache-Control: private, max-age=60`.
+
+### Solo
+
+| Method | Path | Auth | Body | Success | Notable errors |
+|---|---|---|---|---|---|
+| POST | `/api/solo/:gameId/results` | user | `SoloResultBody` | `MatchDetailResponse` (unranked history) | `not_found` (unknown game), `not_supported` (no solo mode), `invalid_body` (bounds or plausibility) |
+
+## Status codes
+
+| Status | Used for |
+|---|---|
+| 200 | Success |
+| 400 | Malformed or invalid input, unsupported action for a game |
+| 401 | No session where one is required, or invalid credentials |
+| 403 | Permission failures: CSRF, wrong password, not owner or member, not your turn, eliminated |
+| 404 | Unknown route, id, user, match, room or game |
+| 409 | State conflict: room not waiting, room full, locked in a match, name taken, game over |
+| 410 | Room finished (`room_finished`) |
+| 413 | Body over 64 KB |
+| 429 | Rate limited |
+| 500 | Unexpected error (`internal`) |
+
+## Error codes
+
+Mapping from `ERROR_STATUS` in `src/worker/http/errors.ts`.
+
+| Code | HTTP | Meaning |
+|---|---|---|
+| `bad_request` | 400 | Invalid query value, or kicking yourself |
+| `invalid_body` | 400 | Body is not a JSON object, fails validation, or a field breaks an app rule |
+| `unauthorized` | 401 | Session required, or the session's user no longer exists |
+| `forbidden` | 403 | Defined but not raised by current code |
+| `not_found` | 404 | Unknown route, id, user, match, room or game |
+| `conflict` | 409 | Start roster changed twice, or an action lost the version race three times |
+| `rate_limited` | 429 | Login, action or chat pacing limit |
+| `payload_too_large` | 413 | Body over 64 KB |
+| `csrf` | 403 | Cross-origin or missing origin on a non-GET request |
+| `internal` | 500 | Unexpected error, or a Pikachu room without stored boards |
+| `invalid_credentials` | 401 | Unknown username or wrong password (same answer for both) |
+| `username_taken` | 409 | Username already exists (case and look-alike insensitive) |
+| `invalid_username` | 400 | Fails username rules |
+| `invalid_password` | 400 | Password length out of range (account 6-128, room 6-64) |
+| `wrong_password` | 403 | Current password wrong (password change, account delete) |
+| `room_full` | 409 | Room at 20 members, or no free player seat when switching role |
+| `room_not_waiting` | 409 | Lifecycle change attempted after the match started |
+| `room_finished` | 410 | Room is over |
+| `room_password` | 403 | Missing or wrong room password |
+| `locked_in_match` | 409 | Active contestant cannot join, create, quick play or leave |
+| `not_owner` | 403 | Owner-only action |
+| `not_member` | 403 | Caller is not seated in the room |
+| `not_player` | 403 | Spectator used a contestant-only action |
+| `min_players` | 409 | Fewer players than the game needs |
+| `choice_taken` | 409 | Another member holds that character |
+| `invalid_choice` | 400 | Choice id not in the game's options |
+| `not_playing` | 409 | Room is not running, or the progress window is closed |
+| `eliminated` | 403 | Contestant already out, or re-entered a client-authoritative match |
+| `invalid_action` | 400 | Malformed action or progress, or implausible progress |
+| `illegal_move` | 400 | Ludo move not legal for the current roll |
+| `wrong_phase` | 400 | Roll sent when a move is due, or the reverse |
+| `not_your_turn` | 403 | Ludo action from a player who is not on turn |
+| `game_over` | 409 | Action on a finished room |
+| `giphy_not_configured` | 503 | `GIPHY_API_KEY` is not set |
+| `giphy_error` | 502 | Giphy request failed |
+| `not_supported` | 400 | Route not offered by this game (for example chat choice in Pikachu, enter in Ludo, solo in Ludo) |
+
+## Request and response types
+
+Request bodies (`CreateRoomBody`, `SettingsBody`, `SoloResultBody`, ...) and response shapes (`RoomView`, `MatchSummary`, `LeaderboardEntry`, ...) are defined in `src/shared/api.ts`. Notes that the types do not show:
+
+- `POST /api/rooms` accepts any numeric `durationMinutes`. Values outside 5, 10, 15, 20, 25, 30 are replaced by the game default. `PATCH /settings` rejects them with `invalid_body` instead.
+- `RoomView.members[].progress` is redacted for active contestants while the room runs (see [games/pikachu](games/pikachu.md#anti-cheat-checks)).
+- `RoomView.gameState` holds Ludo state and is `null` for Pikachu. Secrets are never returned.
+- `OverviewResponse`: `matchesToday` counts matches (solo included) that ended in the last 24 hours. `perGame[].matches` is the all-time total for that game, despite the field name. `liveRooms` counts waiting and playing rooms.

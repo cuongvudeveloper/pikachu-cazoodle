@@ -1,0 +1,58 @@
+# Cazoodle
+
+Multi-game board game platform for coworkers: shared accounts, profiles, rooms, quick play,
+spectating, chat, match history, statistics, Elo ratings and leaderboards. Games: **Pikachu**
+(tile matching, gameplay identical to the original) and **Cờ cá ngựa** (Ludo).
+
+Stack: Cloudflare Workers (Hono) + Cloudflare D1 only, React 19 SPA (Vite, React Router,
+Tailwind CSS 4) served as Workers Static Assets. Real-time updates use HTTP polling.
+
+Documentation index: [docs/README.md](docs/README.md). Architecture, layout and how to add a game:
+[docs/architecture.md](docs/architecture.md).
+
+## Setup
+
+```bash
+npm install
+npm run db:migrate:local   # creates the local D1 schema (migrations/0001_init.sql)
+npm run dev:worker         # builds the SPA and runs wrangler dev on http://127.0.0.1:8787
+npm run dev                # optional: Vite dev server with /api proxied to :8787
+```
+
+### Secrets
+
+| Variable | Purpose |
+|---|---|
+| `SESSION_SECRET` | Required, at least 16 characters. HMAC key that signs the session cookie. Without it login and register answer 500 and everyone is anonymous. |
+| `GIPHY_API_KEY` | Optional. Enables the GIF picker in chat; without it the picker shows "Chưa cấu hình GIF". |
+
+Locally put them in `.dev.vars` (not committed). In production:
+
+```bash
+npx wrangler secret put SESSION_SECRET
+npx wrangler secret put GIPHY_API_KEY
+```
+
+## Scripts
+
+| Command | What it does |
+|---|---|
+| `npm run build` | Builds the SPA into `dist/client`. |
+| `npm run typecheck` | `tsc` for web, worker and tests. |
+| `npm run lint` | ESLint. |
+| `npm test` | Vitest: `unit` (engines + Pikachu regression vs the frozen original in `tests/legacy`), `web` (jsdom UI), `worker` (API + D1 via `@cloudflare/vitest-pool-workers`). |
+| `npm run check` | typecheck + lint + test + build. |
+| `npm run db:migrate:local` / `db:migrate:remote` | Apply D1 migrations. |
+
+## Production (manual — nothing in this repo deploys automatically)
+
+The schema is brand new. An existing production database must be reset first (drop all old
+tables, including `d1_migrations`), then:
+
+```bash
+npm run db:migrate:remote
+npm run build
+npx wrangler deploy
+```
+
+`workers_dev` and preview URLs are disabled in `wrangler.jsonc`; attach a route or custom domain.

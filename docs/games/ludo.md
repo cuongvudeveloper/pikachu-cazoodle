@@ -1,0 +1,87 @@
+# Ludo (Cờ cá ngựa)
+
+**Last updated:** 2026-12-02
+**Source of truth:** `src/shared/games/ludo/` (engine, types, settings, characters, metadata), `src/worker/games/ludo.ts` (server hooks and persistence).
+**Authority:** server-authoritative. Clients send intents; the server applies the engine and stores the result.
+
+Platform rules (lifecycle, recording, Elo) are in [gameplay](../gameplay.md). Ludo is always ranked.
+
+The rules are those of the Vietnamese board game as implemented by the reference project the owner chose (kdat21/boardgame-server, `games/co-ca-ngua`). The engine is our own TypeScript. No rule here is invented: every option is a house rule of that game, except the turn time limit.
+
+## Board and horses
+
+- 2 to 4 players, 4 horses each. Two players sit opposite each other (seats 0 and 2).
+- 15x15 board. Shared track of **56 squares**, 14 per quarter. Seat `s` starts on square `s x 14`. Its **gate** is the last square before its home column (progress 55).
+- Each seat has a **home column of 6 steps**.
+- Horse progress, relative to its owner:
+  - `-1`: in the stable;
+  - `0` to `55`: on the track, counted from its own start square (absolute square = `(seat x 14 + progress) mod 56`);
+  - `56` to `61`: home steps 1 to 6.
+- Horses and turns go counter-clockwise on screen.
+
+## Turns and rolls
+
+- The first player is chosen at random; turns follow seat order and skip eliminated players.
+- Dice are fair: each die is 1 to 6, uniform, from the server's secure random source.
+- **Exit.** A horse leaves the stable onto its start square with a 6 (setting `exit` `6`) or a 1 or a 6 (`1-6`). An own horse on the start square blocks another exit (one die).
+- **Moves.** A die moves one horse exactly that many squares. With two dice each die is its own move, played in any order. A die with no legal move is lost.
+- **Extra roll.** A 6 (one die) or a double (two dice) gives another roll, even when nothing could be moved, at most **3 extra rolls in a row**. Then the turn passes.
+- **Two dice, double 6.** Two horses can come out, so own horses may share the start square in that mode.
+- **No legal move.** The turn passes.
+
+## Capture, passing and home
+
+- **Capture.** Landing exactly on a square holding opponents sends all of them to their stables. Passing over them captures nothing. A horse cannot land on an own horse.
+- **Capture on start** (`captureOnStart`, on by default). A horse leaving the stable captures opponents on its start square. When off, an opponent there blocks the exit.
+- **Passing.** By default a horse cannot pass any horse in its way, own or opponent, on the track or in the home column. With `jump` on it can; landing rules still apply.
+- **Exact home** (`home` `exact`, default): a horse on the track cannot go past its gate (it may stop on it). From the gate a roll of `n` reaches step `n`. From step `k`, only a roll of `k + 1` climbs to step `k + 1`. Step 6 is the end.
+- **Free home** (`free`): a horse climbs by its roll, straight from the track too, up to step 6.
+- **Reverse** (`reverse`): `off`; `capture` (a horse on the track may move backwards only when that captures); `any`. Never behind the start square, never in the home column.
+- **Winning.** The game ends immediately when a player has all 4 horses on home steps 3 to 6. If at most one active player is left, the game also ends.
+
+## Settings
+
+| Key | Label | Values | Default |
+|---|---|---|---|
+| `exit` | Xuất chuồng | `6`, `1-6` | `6` |
+| `jump` | Nhảy qua ngựa khác | boolean | false |
+| `home` | Lên chuồng | `exact`, `free` | `exact` |
+| `dice` | Xúc xắc | `1`, `2` | `1` |
+| `reverse` | Đi lùi | `off`, `capture`, `any` | `off` |
+| `captureOnStart` | Xuất chuồng đá ngựa ở cửa | boolean | true |
+| `turnSeconds` | Giới hạn thời gian mỗi lượt (giây) | 15-120 (5) | 45 |
+
+`turnSeconds` is a time limit, not a rule. The match length is the room duration (the reference's timed mode maps to it). Stored values that are missing or invalid fall back to the defaults, and unknown keys are dropped.
+
+## Turns and timeouts
+
+- Each action has a deadline of `turnSeconds`.
+- **Timeout.** The player's timeout count goes up and the server plays one whole roll for them (all dice), preferring a capture, then reaching home, leaving the stable, then advancing; backwards only to capture.
+- **Dropped.** The third consecutive timeout eliminates the player. The count resets on any accepted action.
+- Timeouts run lazily on reads of a running room, one expired roll per read.
+- A player whose account is deleted, or who forfeits, is dropped. Eliminated players' horses stay where they are and are ignored for captures and blocking.
+
+## Ranking and results
+
+- **Score.** Điểm chuồng (home) is the sum of the home steps of a player's horses (step 6 is worth 6). Điểm đường (track) is the sum of the progress of horses still on the track. Điểm chuồng counts first, điểm đường breaks ties.
+- The winner (all horses on steps 3-6) is placed first. Other active players follow by score, then eliminated players by score. Equal scores share a placement.
+- When the room clock ends the match, everyone is ranked by score.
+- Result details: `{ home, track }`; the match score is điểm chuồng. The leaderboard metric is rating (see [gameplay](../gameplay.md#leaderboards)).
+
+## Characters
+
+Cosmetic characters (see `characters.ts`). They are unique per room and have no effect on the rules.
+
+## Authority and anti-cheat
+
+- The state lives in `rooms.game_state_json`. The shared engine applies every action on the server, and the stored version is checked as an optimistic lock.
+- **Dice** come from the server's secure random source. Clients cannot choose a roll.
+- **Actions** are exactly `{type:"roll"}` or `{type:"move", horse, die?, dir?}` (`horse` 0-3, `die` 0-1, `dir` 1 or -1) with no other keys. Without `die` the first matching die is used. The server checks the actor, turn and phase, and recomputes legal moves itself.
+- A move that is not legal is `illegal_move`; acting out of turn is `not_your_turn`.
+- **Version race.** On a conflict the server retries up to three times, then answers `conflict`.
+- **Rate limit.** 120 actions per minute per user. See [security](../security.md#rate-limits).
+- **Visibility.** The state has no hidden information.
+
+### Known limits
+
+- Timeouts and eliminations are applied when the room is read, so a room with no readers does not move.

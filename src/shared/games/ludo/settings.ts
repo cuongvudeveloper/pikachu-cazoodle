@@ -1,0 +1,83 @@
+// Cờ cá ngựa per-room settings: the declarative form fields and the total parser. Every option
+// except `turnSeconds` is a house rule of the real game (labels and hints follow the reference
+// project's rule dialog); `turnSeconds` is only a time limit.
+import { makeParseSettings } from '../settings'
+import type { SettingField } from '../types'
+import type { LudoSettings } from './types'
+
+export type { LudoSettings }
+
+export const LUDO_FIELDS: ReadonlyArray<SettingField> = [
+  {
+    key: 'exit',
+    type: 'select',
+    label: 'Xuất chuồng',
+    help: 'Số phải gieo được để đưa một ngựa ra cửa chuồng.',
+    options: [
+      { value: '6', label: 'Gieo được 6' },
+      { value: '1-6', label: 'Gieo được 1 hoặc 6' },
+    ],
+    default: '6',
+  },
+  {
+    key: 'jump',
+    type: 'boolean',
+    label: 'Nhảy qua ngựa khác',
+    help: 'Mặc định ngựa không được vượt qua bất kỳ ngựa nào đứng chắn đường (kể cả trong chuồng đích).',
+    default: false,
+  },
+  {
+    key: 'home',
+    type: 'select',
+    label: 'Lên chuồng',
+    help: 'Đúng số: từ cửa gieo n lên bậc n, sau đó muốn lên bậc k phải gieo đúng k.',
+    options: [
+      { value: 'exact', label: 'Đúng số từng bậc' },
+      { value: 'free', label: 'Đi theo số gieo' },
+    ],
+    default: 'exact',
+  },
+  {
+    key: 'dice',
+    type: 'select',
+    label: 'Xúc xắc',
+    help: 'Hai viên: mỗi viên là một nước đi riêng; đổ đôi được gieo thêm; đôi 6 ra được hai ngựa.',
+    options: [
+      { value: '1', label: '1 viên' },
+      { value: '2', label: '2 viên' },
+    ],
+    default: '1',
+  },
+  {
+    key: 'reverse',
+    type: 'select',
+    label: 'Đi lùi',
+    help: 'Ngựa trên đường có thể lùi lại theo số gieo, để đá ngựa đang đuổi phía sau.',
+    options: [
+      { value: 'off', label: 'Không' },
+      { value: 'capture', label: 'Chỉ khi đá được' },
+      { value: 'any', label: 'Tùy ý' },
+    ],
+    default: 'off',
+  },
+  {
+    key: 'captureOnStart',
+    type: 'boolean',
+    label: 'Xuất chuồng đá ngựa ở cửa',
+    help: 'Ngựa đối thủ đứng ở cửa xuất chuồng của bạn sẽ bị đá khi bạn ra quân.',
+    default: true,
+  },
+  {
+    key: 'turnSeconds',
+    type: 'number',
+    label: 'Giới hạn thời gian mỗi lượt (giây)',
+    help: 'Không phải luật chơi. Hết giờ máy sẽ đi thay; hết giờ 3 lần liên tiếp bị loại khỏi ván.',
+    min: 15,
+    max: 120,
+    step: 5,
+    default: 45,
+  },
+]
+
+/** Total parser for stored/posted JSON (bare keys); never throws. */
+export const parseLudoSettings = makeParseSettings<LudoSettings>(LUDO_FIELDS)

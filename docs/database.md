@@ -1,0 +1,159 @@
+# Database
+
+**Last updated:** 2026-12-02
+**Source of truth:** `migrations/0001_init.sql` (schema, CHECKs, indexes, ON DELETE rules) and `src/worker/db/*.ts` (queries).
+
+Cloudflare D1 (SQLite). Foreign keys are enforced. All times are INTEGER epoch milliseconds.
+
+## Tables
+
+| Table | Rows are | Notes |
+|---|---|---|
+| `games` | one per game id | Seeded with `pikachu` and `ludo`. `rooms`, `matches`, `match_participants` and `user_game_stats` reference it. |
+| `users` | an account | `username_key` is the NFKC + lowercase form used for uniqueness. |
+| `sessions` | a login | Keyed by the SHA-256 of the cookie token. |
+| `rooms` | a room, all states | Holds settings, game state and (Pikachu) the server-only boards. |
+| `room_members` | a seat or spectator slot | Composite key `(room_id, user_id)`. |
+| `chat_messages` | a chat line | Per room. |
+| `matches` | a finished room or a solo run | One row per room (unique `room_id`). |
+| `match_participants` | a user in a match | Denormalised `game_id`, `ranked`, `ended_at` for index scans. |
+| `user_game_stats` | per user and game | Aggregates and current Elo rating. |
+| `rate_limits` | one hit | Sliding-window counter for login and action limits. |
+
+The migration tracking table `d1_migrations` is created by Wrangler, not by the schema.
+
+## Relations and deletion rules
+
+| Column | References | ON DELETE |
+|---|---|---|
+| `sessions.user_id` | `users.id` | CASCADE |
+| `rooms.owner_id` | `users.id` | SET NULL (ownership is reassigned by the app) |
+| `rooms.game_id` | `games.id` | none (restricted) |
+| `room_members.room_id` | `rooms.id` | CASCADE |
+| `room_members.user_id` | `users.id` | CASCADE |
+| `chat_messages.room_id` | `rooms.id` | CASCADE |
+| `chat_messages.user_id` | `users.id` | CASCADE |
+| `matches.room_id` | `rooms.id` | SET NULL (history survives room deletion) |
+| `matches.game_id` | `games.id` | none (restricted) |
+| `match_participants.match_id` | `matches.id` | CASCADE |
+| `match_participants.user_id` | `users.id` | CASCADE |
+| `match_participants.game_id` | `games.id` | none (restricted) |
+| `user_game_stats.user_id` | `users.id` | CASCADE |
+| `user_game_stats.game_id` | `games.id` | none (restricted) |
+
+Account deletion (`deleteUserRow` in `src/worker/db/users.ts`) also deletes, in the same batch, every match whose only participant is the deleted user. Matches with other participants stay, and the deleted user disappears from their participant list.
+
+## CHECK constraints
+
+- `users`: username 3-24 characters; display name 1-30; password hash must start with `pbkdf2$`; avatar colour is `#` plus 6 characters; bio at most 500.
+- `rooms`: name 1-60; status in `waiting`, `playing`, `finished`; duration 1-180; `is_quickplay` 0 or 1; a non-waiting room must have `started_at`; `recorded_at` may be set only when the room is `finished`.
+- `room_members`: role in `player`, `spectator`; state in `ready`, `playing`, `eliminated`; `progress_json` at most 20,000 characters.
+- `chat_messages`: text 1-300 characters.
+- `matches`: mode in `room`, `solo`; `ranked` 0 or 1; duration at least 0.
+- `match_participants`: placement at least 1; `eliminated`, `win`, `ranked` are 0 or 1.
+
+The application applies stricter limits (room name 40, room password 6-64, display name 30, bio 200). See [security](security.md#accounts-and-sessions) and [api](api.md).
+
+## Indexes
+
+| Index | Columns | Why |
+|---|---|---|
+| `idx_sessions_user` | sessions(user_id) | Delete other sessions on password change and account delete. |
+| `idx_sessions_expires` | sessions(expires_at) | Purge expired sessions. |
+| `idx_rooms_status_game` | rooms(status, game_id, id DESC) | Room list filtered by game, newest first. |
+| `idx_rooms_status_id` | rooms(status, id DESC) | Room list across games. |
+| `idx_rooms_quick` | rooms(game_id, status, is_quickplay) | Quick-play candidates. |
+| `idx_rooms_running` | rooms(started_at) WHERE playing | Find running rooms past their clock. |
+| `idx_rooms_unrecorded` | rooms(ended_at) WHERE finished AND unrecorded | Find finished rooms still to record. |
+| `idx_rooms_retention` | rooms(ended_at) WHERE finished AND recorded | Find recorded rooms past retention. |
+| `idx_rooms_owner` | rooms(owner_id) | Owner lookups and ownership reassignment. |
+| `idx_members_user` | room_members(user_id, joined_at DESC) | A user's memberships (lock checks, switching rooms). |
+| `idx_members_room_order` | room_members(room_id, joined_at, user_id) | Roster in join order (owner succession, start guard). |
+| `idx_chat_room` | chat_messages(room_id, id) | Chat pages by cursor. |
+| `idx_chat_user` | chat_messages(user_id) | Cascade delete on account removal. |
+| `idx_chat_pacing` | chat_messages(room_id, user_id, created_at) | Per-user pacing check. |
+| `idx_matches_game_ended` | matches(game_id, ended_at DESC) | Recent matches per game. |
+| `idx_matches_ended` | matches(ended_at) | Matches today (overview). |
+| `idx_participants_user` | match_participants(user_id, ended_at DESC, match_id DESC) | A user's history, newest first. |
+| `idx_participants_user_game` | match_participants(user_id, game_id, ended_at DESC, match_id DESC) | A user's history for one game. |
+| `idx_participants_week` | match_participants(game_id, ranked, ended_at) | Weekly leaderboard. |
+| `idx_stats_ranked` | user_game_stats(game_id) WHERE ranked_played > 0 | All-time leaderboard. |
+| `idx_rate_limits_key_ts` | rate_limits(key, ts) | Window count per key. |
+| `idx_rate_limits_ts` | rate_limits(ts) | Purge of old hits. |
+
+`matches.room_id` is `UNIQUE`. This makes recording a room idempotent (see [gameplay](gameplay.md#match-recording)). Several solo matches may have `NULL`.
+
+## JSON columns
+
+Stored as TEXT. Parsing is defensive: unreadable JSON is treated as absent.
+
+| Column | Shape | Written by |
+|---|---|---|
+| `rooms.settings_json` | Game settings object with the game's keys (Pikachu: 8 numeric keys; Ludo: 7 keys). See the game docs. | Room create, settings patch |
+| `rooms.secret_json` | Pikachu: `{ seed: number, boards: number[][][] }` (10 boards, each `(cols+2) x (rows+2)`). Ludo: `NULL`. | Start. Set to `NULL` when the match is recorded. |
+| `rooms.game_state_json` | Ludo `LudoState` (`version: 2`, seats, turn, phase, dice, extraTurns, deadline, winner, reason, last 20 log events, moveCount). Pikachu: `NULL`. | Start, Ludo actions, Ludo timeouts |
+| `room_members.progress_json` | Pikachu progress: score, level, blood, totalPieces, remainPieces, cols, rows, updatedAt, and optional best, timeLimit, timeLeft, mat, firstSel, lastPath, pathTs. At most 20,000 characters. | Pikachu progress writes |
+| `matches.settings_json` | Copy of the room's `settings_json`, or `'{}'` for solo. | Recording |
+| `match_participants.details_json` | Object of numbers for display. Pikachu: `{ level }`. Ludo: `{ home, track }`. Solo: `{ level }`. | Recording, solo results |
+| `sessions` (no JSON) | `user_agent` text, at most 200 characters, stored for the session list. | Login |
+
+## Retention and sweeps
+
+Nothing runs on a timer. Cleanup happens during requests (see [architecture](architecture.md#request-flow)).
+
+| What | Rule | Where it runs |
+|---|---|---|
+| Waiting-room members with no heartbeat | Removed after 5 minutes; empty rooms deleted | Room create and quick play (throttled 10 s per isolate); sweep |
+| Running rooms past their clock | Finished, `ended_at` = scheduled end | Any read of the room; sweep (up to 10 per run) |
+| Finished rooms not yet recorded | Recorded; retried for 24 hours by the sweep, and on any read | Any read of the room; sweep (up to 10 per run) |
+| Recorded finished rooms | Deleted 14 days after `ended_at`, 100 per run, with their members and chat. Matches stay (`room_id` set to `NULL`). | Sweep, at most once per hour per isolate |
+| Expired sessions | Purged | Login, register, hourly sweep |
+| `rate_limits` rows | Rows older than 1 hour purged | 1% of limit checks |
+| Chat | Newest 200 kept per room | Each insert |
+| Chat of a finished room | Wiped on the first member read or post after it finished | Chat routes |
+
+The sweep runs on `GET /api/rooms`, `GET /api/leaderboard/:gameId` and `GET /api/stats/overview`, throttled to once per 5 seconds per isolate. The throttle state is in memory, so each Worker isolate keeps its own.
+
+## Migrations
+
+- Migrations live in `migrations/`, applied in name order. Today there is one file: `0001_init.sql`.
+- Apply locally: `npm run db:migrate:local`. Apply to the remote database: `npm run db:migrate:remote`. Both wrap `wrangler d1 migrations apply pikachu-cazoodle`.
+- Wrangler records applied files in `d1_migrations`. Do not edit a migration that has already run; add a new numbered file.
+- A new game needs a migration that inserts its id into `games`, because `rooms.game_id` references that table. See [architecture](architecture.md#adding-a-game).
+
+### Reset a database
+
+Use this to replace an old schema (for example the pre-rebuild production database), or to start local development from empty. Resetting deletes all data.
+
+**Local.** Either delete the local D1 state, or drop the tables:
+
+```bash
+rm -rf .wrangler/state/v3/d1          # removes all local D1 data for this project
+npm run db:migrate:local
+```
+
+**Drop all tables (local or remote).** The statements below drop every table, including `d1_migrations`, children before parents. They were run against a scratch local database, then re-migrated successfully.
+
+```sql
+DROP TABLE IF EXISTS chat_messages;
+DROP TABLE IF EXISTS match_participants;
+DROP TABLE IF EXISTS user_game_stats;
+DROP TABLE IF EXISTS room_members;
+DROP TABLE IF EXISTS matches;
+DROP TABLE IF EXISTS rate_limits;
+DROP TABLE IF EXISTS rooms;
+DROP TABLE IF EXISTS sessions;
+DROP TABLE IF EXISTS users;
+DROP TABLE IF EXISTS games;
+DROP TABLE IF EXISTS d1_migrations;
+```
+
+Run it with:
+
+```bash
+npx wrangler d1 execute pikachu-cazoodle --local  --command "<the statements above>"
+npx wrangler d1 execute pikachu-cazoodle --remote --command "<the statements above>"   # destroys production data
+npm run db:migrate:local      # or db:migrate:remote
+```
+
+For the remote database, confirm the target before running the command. Once it has run, the migration recreates an empty schema with no users.
