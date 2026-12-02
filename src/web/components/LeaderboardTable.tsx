@@ -22,7 +22,7 @@ export function LeaderboardTable({
   compact?: boolean
 }) {
   const rows = limit ? entries.slice(0, limit) : entries
-  const metricLabel = metric === 'rating' ? 'Điểm hạng' : 'Tổng điểm'
+  const metricLabel = metric === 'rating' ? 'Điểm Elo' : 'Tổng điểm'
   return (
     <div className="overflow-x-auto">
       <table className="w-full text-left text-sm">

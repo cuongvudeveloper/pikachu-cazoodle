@@ -35,7 +35,7 @@ export function getRoomPermissions(
 
   let startHint: string | null = null
   if (isOwner && waiting && !enough) {
-    startHint = `Cần ít nhất ${minPlayers} người chơi để bắt đầu (hiện có ${playerCount}).`
+    startHint = `Cần ít nhất ${minPlayers} người chơi để bắt đầu (đang có ${playerCount}).`
   }
 
   const takenChoices = new Set<string>()

@@ -117,7 +117,7 @@ function RoomBody({ roomId }: { roomId: number }) {
     prev.current = cur
     if (!p) return
     if (p.member && !cur.member && !leaveBusy) toast.info('Bạn không còn ở trong phòng này.')
-    if (p.status === 'waiting' && cur.status === 'playing' && cur.member) toast.success('Trận đấu bắt đầu!')
+    if (p.status === 'waiting' && cur.status === 'playing' && cur.member) toast.success('Trận bắt đầu!')
   }, [room, toast, leaveBusy])
 
   // A deleted room (everyone idled out) is gone even when stale data is still on screen.
@@ -161,7 +161,7 @@ function RoomBody({ roomId }: { roomId: number }) {
 
   const banner = reconnecting && (
     <div role="status" className="bg-amber-400/15 px-4 py-1.5 text-center text-xs text-amber-400">
-      Mất kết nối tới máy chủ, đang thử lại...
+      Mất kết nối tới máy chủ. Đang thử lại…
     </div>
   )
 

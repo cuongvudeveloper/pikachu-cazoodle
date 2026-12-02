@@ -51,7 +51,7 @@ export function GameCard({
         <div className="relative z-10 ml-auto flex gap-2">
           {meta.hasSolo && (
             <LinkButton to={`/solo/${meta.id}`} variant="secondary" size="sm">
-              Chơi đơn
+              Chơi một mình
             </LinkButton>
           )}
           <Button variant="accent" size="sm" iconLeft={<BoltIcon size={16} />} loading={quickLoading} onClick={onQuickPlay}>

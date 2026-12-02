@@ -54,7 +54,7 @@ export function MemberList({
               <div className="mt-0.5 flex flex-wrap items-center gap-1.5">
                 {m.role === 'spectator' ? (
                   <Badge tone="neutral">
-                    <EyeIcon size={12} /> Khán giả
+                    <EyeIcon size={12} /> Người xem
                   </Badge>
                 ) : room.status === 'playing' ? (
                   <Badge tone={m.state === 'eliminated' ? 'lacquer' : 'jade'}>{STATE_LABEL[m.state]}</Badge>

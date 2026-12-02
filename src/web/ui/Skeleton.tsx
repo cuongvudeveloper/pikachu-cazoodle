@@ -17,7 +17,7 @@ export function Skeleton({ className, ...rest }: HTMLAttributes<HTMLDivElement>)
 /** A stack of skeleton rows for list placeholders. */
 export function SkeletonList({ rows = 4, className }: { rows?: number; className?: string }) {
   return (
-    <div className={cx('space-y-3', className)} role="status" aria-label="Đang tải">
+    <div className={cx('space-y-3', className)} role="status" aria-label="Đang tải…">
       {Array.from({ length: rows }, (_, i) => (
         <Skeleton key={i} className="h-14 w-full" />
       ))}

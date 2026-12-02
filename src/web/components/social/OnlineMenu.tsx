@@ -38,7 +38,7 @@ export function OnlineMenu() {
   if (!user) return null
   return (
     <div className="relative" ref={ref}>
-      <IconButton label={`Đang online: ${online.length} người`} aria-haspopup="dialog" aria-expanded={open} onClick={() => setOpen((o) => !o)}>
+      <IconButton label={`Đang trực tuyến: ${online.length} người`} aria-haspopup="dialog" aria-expanded={open} onClick={() => setOpen((o) => !o)}>
         <UsersIcon size={20} />
       </IconButton>
       <CountBadge count={online.length} tone="jade" />
@@ -47,12 +47,12 @@ export function OnlineMenu() {
           ref={popRef}
           tabIndex={-1}
           role="dialog"
-          aria-label="Người dùng đang online"
+          aria-label="Người đang trực tuyến"
           className="fixed focus:outline-none top-(--nav-h) right-2 left-2 z-40 mt-1 animate-pop-in rounded-card border border-ink-600 bg-ink-800 p-1.5 shadow-float sm:absolute sm:top-full sm:right-0 sm:left-auto sm:w-80"
         >
-          <h2 className="px-3 py-2 font-display text-sm font-semibold text-paper-50">Đang online ({online.length})</h2>
+          <h2 className="px-3 py-2 font-display text-sm font-semibold text-paper-50">Đang trực tuyến ({online.length})</h2>
           {online.length === 0 ? (
-            <p className="px-3 py-4 text-center text-sm text-paper-400">Chưa có ai online.</p>
+            <p className="px-3 py-4 text-center text-sm text-paper-400">Chưa có ai trực tuyến.</p>
           ) : (
             <ul className="max-h-[60dvh] overflow-y-auto">
               {online.map(({ user: u, room }) => {
@@ -79,7 +79,7 @@ export function OnlineMenu() {
                           {room.status === 'playing' ? 'đang chơi' : 'đang chờ'} {meta?.name ?? room.gameId}
                         </Link>
                       ) : (
-                        <p className="text-xs text-paper-400">ở sảnh</p>
+                        <p className="text-xs text-paper-400">đang ở sảnh</p>
                       )}
                     </div>
                     {!self && (

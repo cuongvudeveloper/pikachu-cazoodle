@@ -98,7 +98,7 @@ export function SpectatorGrid({ room, meId }: { room: RoomView; meId: number | n
   if (list.length === 0) {
     return (
       <div className="grid h-full place-items-center p-6">
-        <EmptyState title="Chưa có người chơi nào" description="Khi có người vào bàn, bàn cờ trực tiếp sẽ hiện ở đây." />
+        <EmptyState title="Chưa có người chơi nào" description="Khi có người vào chơi, bàn cờ của họ sẽ hiện trực tiếp ở đây." />
       </div>
     )
   }
@@ -117,7 +117,7 @@ export function SpectatorGrid({ room, meId }: { room: RoomView; meId: number | n
         onClose={() => setOpenId(null)}
         size="lg"
         title={open?.member.user.displayName ?? ''}
-        description={open?.member.state === 'eliminated' ? 'Người chơi này đã bị loại.' : 'Đang theo dõi trực tiếp'}
+        description={open?.member.state === 'eliminated' ? 'Người chơi này đã bị loại.' : 'Đang xem trực tiếp.'}
       >
         {open && (
           <div className="space-y-3">

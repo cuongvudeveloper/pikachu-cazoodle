@@ -18,12 +18,12 @@ export function FinishedView({ room, meta, myUserId }: { room: RoomView; meta: G
     <div className="mx-auto max-w-2xl space-y-6">
       <div className="space-y-1 text-center">
         <TrophyIcon size={36} className="mx-auto text-brass-400" />
-        <h2 className="font-display text-3xl font-semibold text-paper-50">Trận đấu kết thúc</h2>
+        <h2 className="font-display text-3xl font-semibold text-paper-50">Trận đã kết thúc</h2>
         <p className="text-paper-300">{meta ? `${meta.name} - ${room.name}` : room.name}</p>
       </div>
       {matchId === null ? (
         <Card className="flex items-center justify-center gap-3 py-10 text-paper-300">
-          <Spinner /> Đang tổng hợp kết quả...
+          <Spinner /> Đang tổng hợp kết quả…
         </Card>
       ) : (
         <QueryBoundary query={q} skeleton={<SkeletonList rows={3} />} errorTitle="Không tải được kết quả">

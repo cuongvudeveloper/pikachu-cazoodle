@@ -18,7 +18,7 @@ export function RouteError() {
   return (
     <div className="mx-auto flex max-w-xl flex-col items-center justify-center gap-6 px-4 py-20">
       <ErrorState
-        title={notFound ? 'Không tìm thấy trang' : 'Có lỗi khi hiển thị trang'}
+        title={notFound ? 'Không tìm thấy trang' : 'Trang này đang gặp lỗi'}
         error={new Error('render')}
         onRetry={() => window.location.reload()}
         className="w-full"

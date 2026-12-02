@@ -73,7 +73,7 @@ describe('ChatPanel in a finished room', () => {
     mocks.chat.mockRejectedValue(new ApiRequestError('room_finished', 410))
     render(<ChatPanel roomId={3} canPost />)
     await tick(0)
-    expect(screen.getByText('Phòng đã kết thúc, trò chuyện đã đóng.')).toBeTruthy()
+    expect(screen.getByText('Phòng đã kết thúc nên trò chuyện đã đóng.')).toBeTruthy()
     expect(screen.queryByText(/Mất kết nối/)).toBeNull()
     expect(screen.queryByLabelText('Tin nhắn')).toBeNull()
     await tick(10_000)

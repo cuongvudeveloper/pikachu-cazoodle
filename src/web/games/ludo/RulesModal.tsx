@@ -15,10 +15,10 @@ export function formatSetting(field: SettingField, settings: LudoSettings): stri
  *  and Board3D.tsx). */
 export function ludoControls(settings: LudoSettings): ReadonlyArray<[string, string]> {
   const twoDice = settings.dice === '2'
-  const timeout = `Hết giờ lượt (${settings.turnSeconds} giây) thì máy đi thay; hết giờ 3 lần liên tiếp sẽ bị loại.`
+  const timeout = `Mỗi lượt có ${settings.turnSeconds} giây; hết giờ thì máy đi thay, hết giờ 3 lần liên tiếp thì bị loại.`
   const rows: Array<[string, string]> = [
-    ['Gieo xúc xắc', 'Khi tới lượt, nút Gieo sáng lên: bấm nút hoặc nhấn phím Space / Enter.'],
-    ['Đi ngựa', 'Ngựa đi được sẽ sáng lên. Bấm vào ngựa, hoặc bấm ô đích được đánh dấu (ô đỏ là nước đá ngựa đối thủ). Phím 1–4 đi nhanh ngựa số tương ứng.'],
+    ['Gieo xúc xắc', 'Khi đến lượt, nút Gieo sẽ sáng lên: bấm nút hoặc nhấn phím Space / Enter.'],
+    ['Đi ngựa', 'Ngựa đi được sẽ sáng lên. Bấm vào ngựa, hoặc bấm ô đích được đánh dấu (ô đỏ là nước đá ngựa đối thủ). Phím 1–4 để đi nhanh ngựa có số tương ứng.'],
     [
       'Nhiều nước đi',
       'Ở bàn 2D, nếu một ngựa có nhiều nước, bấm ngựa để chọn rồi bấm ô đích.' +
@@ -28,7 +28,7 @@ export function ludoControls(settings: LudoSettings): ReadonlyArray<[string, str
   if (settings.allowPass) {
     rows.push([
       'Không đi',
-      'Bấm nút Không đi (hoặc phím P) để bỏ phần còn lại của lượt gieo thay vì đi ngựa; lượt kết thúc ngay, kể cả khi gieo 6' +
+      'Bấm nút Không đi (hoặc phím P) để bỏ phần còn lại của lượt thay vì đi ngựa; lượt kết thúc ngay, kể cả khi gieo được 6' +
         (twoDice ? ' hoặc đổ đôi.' : '.'),
     ])
     rows.push(['Tự đi', `Máy không tự đi giúp, kể cả khi chỉ có một nước đi. ${timeout}`])
@@ -37,7 +37,7 @@ export function ludoControls(settings: LudoSettings): ReadonlyArray<[string, str
   }
   rows.push(
     ['Bàn 3D', 'Nút 2D / 3D ở thanh trên đổi kiểu bàn. Ở bàn 3D, kéo để xoay góc nhìn, cuộn chuột hoặc chụm hai ngón để phóng to / thu nhỏ.'],
-    ['Thanh công cụ', 'Bật/tắt âm thanh, xem Diễn biến ván đấu, mở Trò chuyện hoặc Bảng điểm, và nút cửa để bỏ cuộc.'],
+    ['Thanh công cụ', 'Bật/tắt âm thanh, xem Diễn biến, mở Trò chuyện hoặc Bảng điểm, và bấm nút cửa để bỏ cuộc.'],
   )
   return rows
 }
@@ -63,8 +63,8 @@ export function ludoRules(settings: LudoSettings): string[] {
       : 'Không được vượt qua bất kỳ ngựa nào đứng chắn đường, kể cả trong chuồng đích.',
     'Dừng đúng ô có ngựa đối thủ thì đá ngựa đó về chuồng; đi ngang qua thì không đá. Không được dừng trên ô có ngựa của mình.',
     settings.captureOnStart
-      ? 'Ra quân đá luôn ngựa đối thủ đang đứng ở cửa xuất chuồng của bạn.'
-      : 'Ngựa đối thủ đứng ở cửa xuất chuồng của bạn sẽ chặn, không cho ra quân.',
+      ? 'Khi xuất chuồng, bạn đá luôn ngựa đối thủ đang đứng ở cửa xuất chuồng của mình.'
+      : 'Ngựa đối thủ đứng ở cửa xuất chuồng của bạn sẽ chặn cửa, bạn không xuất chuồng được.',
   ]
   if (settings.reverse === 'capture')
     rules.push('Ngựa trên đường được đi lùi theo số gieo, nhưng chỉ khi lùi để đá ngựa đối thủ. Không lùi quá ô xuất phát và không lùi trong chuồng đích.')
@@ -74,8 +74,8 @@ export function ludoRules(settings: LudoSettings): string[] {
   rules.push(`${twoDice ? 'Đổ đôi' : 'Gieo 6'} được gieo thêm, tối đa ${LUDO_MAX_EXTRA_TURNS} lần liền.`)
   if (settings.allowPass) rules.push('Được chọn Không đi để bỏ lượt dù còn nước đi; khi đó lượt kết thúc ngay và không được gieo thêm.')
   rules.push(
-    `Mỗi lượt có ${settings.turnSeconds} giây. Hết giờ thì máy đi thay; hết giờ 3 lần liên tiếp bị loại khỏi ván.`,
-    'Thắng khi cả 4 ngựa đứng ở các bậc 3, 4, 5, 6. Hết giờ ván đấu thì xếp hạng theo điểm chuồng (tổng số bậc), rồi điểm đường đi.',
+    `Mỗi lượt có ${settings.turnSeconds} giây. Hết giờ thì máy đi thay; hết giờ 3 lần liên tiếp thì bị loại khỏi trận.`,
+    'Thắng khi cả 4 ngựa đứng ở các bậc 3, 4, 5, 6. Nếu trận hết giờ thì xếp hạng theo điểm chuồng (tổng số bậc), rồi đến điểm đường.',
   )
   return rules
 }
@@ -84,7 +84,7 @@ export function RulesModal({ open, onClose, settings }: { open: boolean; onClose
   const controls = ludoControls(settings)
   const rules = ludoRules(settings)
   return (
-    <Modal open={open} onClose={onClose} title="Hướng dẫn chơi" description="Cách thao tác, luật chơi và các tùy chọn đang áp dụng cho ván đấu." size="lg">
+    <Modal open={open} onClose={onClose} title="Hướng dẫn chơi" description="Cách thao tác, luật chơi và các tùy chọn đang áp dụng cho trận này." size="lg">
       <h3 className="px-5 pt-3 text-sm font-semibold text-brass-300">Cách thao tác</h3>
       <dl className="space-y-1.5 px-5 pt-2 text-sm leading-relaxed">
         {controls.map(([term, text]) => (

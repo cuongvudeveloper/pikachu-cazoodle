@@ -15,11 +15,11 @@ describe('error mapping', () => {
   it('maps every API code to non-empty Vietnamese text', () => {
     const codes: ApiErrorCode[] = ['invalid_credentials', 'username_taken', 'room_full', 'locked_in_match', 'min_players', 'rate_limited', 'internal']
     for (const c of codes) expect(messageForCode(c).length).toBeGreaterThan(5)
-    expect(messageForCode('locked_in_match')).toMatch(/trận đấu/)
+    expect(messageForCode('locked_in_match')).toMatch(/trận/)
   })
 
   it('maps thrown values', () => {
-    expect(errorMessage(new ApiRequestError('room_password', 403))).toBe('Mật khẩu phòng không đúng.')
+    expect(errorMessage(new ApiRequestError('room_password', 403))).toBe('Sai mật khẩu phòng.')
     expect(errorMessage(new Error('boom'))).toBe(messageForCode('unknown'))
   })
 })

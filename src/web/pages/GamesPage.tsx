@@ -11,7 +11,7 @@ export function Component() {
   const actions = useRoomActions()
   return (
     <div className="mx-auto max-w-7xl space-y-8 px-4 py-8">
-      <PageHeader eyebrow="Thư viện" title="Trò chơi" description="Chọn một trò, tạo phòng hoặc chơi nhanh với người lạ." />
+      <PageHeader eyebrow="Thư viện" title="Trò chơi" description="Chọn một trò rồi tạo phòng, hoặc bấm Chơi nhanh để được ghép với người khác." />
       {error ? (
         <ErrorState error={error} onRetry={retry} />
       ) : loading ? (

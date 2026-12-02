@@ -87,9 +87,9 @@ export function DmThread({ peer }: { peer: UserPublic }) {
         aria-live="polite"
       >
         {poll.loading && messages.length === 0 ? (
-          <div className="grid place-items-center py-8 text-paper-400"><Spinner label="Đang tải tin nhắn" /></div>
+          <div className="grid place-items-center py-8 text-paper-400"><Spinner label="Đang tải tin nhắn…" /></div>
         ) : messages.length === 0 ? (
-          <p className="py-8 text-center text-sm text-paper-400">Chưa có tin nhắn nào. Nhắn một câu chào cho {peer.displayName}!</p>
+          <p className="py-8 text-center text-sm text-paper-400">Chưa có tin nhắn nào. Gửi lời chào tới {peer.displayName} nhé!</p>
         ) : (
           messages.map((m) => {
             const mine = m.fromId !== peer.id
@@ -130,7 +130,7 @@ export function DmThread({ peer }: { peer: UserPublic }) {
             value={text}
             maxLength={CHAT_MAX}
             autoComplete="off"
-            placeholder="Nhắn gì đó..."
+            placeholder="Nhắn gì đó…"
             onChange={(e) => setText(e.target.value)}
             className="h-10 min-w-0 flex-1 rounded-control border border-ink-600 bg-ink-900 px-3 text-sm text-paper-50 placeholder:text-paper-400 focus:border-brass-400 focus:outline-none"
           />

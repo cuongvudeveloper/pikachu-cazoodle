@@ -6,8 +6,8 @@ import { HorseIcon } from './HorsePiece'
 import type { SeatInfo } from './seats'
 
 const REASONS = {
-  finished: 'đưa cả 4 ngựa lên bậc 3–6',
-  last_player: 'các đối thủ đã rời ván',
+  finished: 'Đã đưa cả 4 ngựa lên bậc 3–6.',
+  last_player: 'Các đối thủ đã rời trận.',
 } as const
 
 /** Standings at game over (điểm chuồng, then điểm đường), shown until the room page switches to its finished view. */
@@ -20,7 +20,7 @@ export function ResultsDialog({ open, onClose, state, infos, myUsername }: { ope
       open={open && state.phase === 'over'}
       onClose={onClose}
       title="Kết quả"
-      description={winner ? `${winner.seat.username === myUsername ? 'Bạn thắng!' : `${winner.name} thắng!`} ${reason}` : 'Ván đấu đã kết thúc'}
+      description={winner ? `${winner.seat.username === myUsername ? 'Bạn thắng!' : `${winner.name} thắng!`} ${reason}` : 'Trận đã kết thúc.'}
       footer={<Button variant="secondary" onClick={onClose}>Xem bàn cờ</Button>}
     >
       <table aria-label="Xếp hạng" className="w-full text-left text-sm">
@@ -63,7 +63,7 @@ export function ResultsDialog({ open, onClose, state, infos, myUsername }: { ope
           })}
         </tbody>
       </table>
-      <p className="mt-3 text-xs text-paper-400">Điểm chuồng được tính trước (ngựa ở bậc 6 được 6 điểm); bằng nhau thì so điểm đường.</p>
+      <p className="mt-3 text-xs text-paper-400">Xếp theo điểm chuồng trước (ngựa ở bậc 6 được 6 điểm); nếu bằng nhau thì so điểm đường.</p>
     </Modal>
   )
 }

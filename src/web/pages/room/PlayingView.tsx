@@ -133,7 +133,7 @@ export function PlayingView({
         <div className="relative min-h-0 min-w-0 flex-1 overflow-hidden">
           {room.me ? (
             <RoomErrorBoundary>
-              <Suspense fallback={<div className="grid h-full place-items-center"><Spinner size={32} label="Đang tải trận đấu" /></div>}>
+              <Suspense fallback={<div className="grid h-full place-items-center"><Spinner size={32} label="Đang tải trận" /></div>}>
                 <Match room={room} serverNow={serverNow} me={me} refresh={refresh} onRoomUpdate={onRoomUpdate} toolbar={immersive ? controls : undefined} />
               </Suspense>
             </RoomErrorBoundary>
@@ -156,7 +156,7 @@ export function PlayingView({
       <ConfirmDialog
         open={leaving}
         title={contestant ? 'Bỏ cuộc trận này?' : 'Rời phòng?'}
-        description={contestant ? 'Bạn sẽ bị loại khỏi trận và điểm hiện tại được giữ nguyên.' : 'Bạn sẽ ngừng theo dõi trận đấu này.'}
+        description={contestant ? 'Bạn sẽ bị loại khỏi trận, điểm hiện tại vẫn được giữ nguyên.' : 'Bạn sẽ ngừng xem trận này.'}
         confirmLabel={contestant ? 'Bỏ cuộc' : 'Rời phòng'}
         loading={busy}
         onClose={() => setLeaving(false)}

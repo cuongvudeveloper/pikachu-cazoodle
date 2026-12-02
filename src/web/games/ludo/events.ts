@@ -11,7 +11,7 @@ export function describeEvent(event: LudoEvent, nameOf: (username: string) => st
     case 'move':
       return event.dir < 0
         ? `${who} lùi ngựa ${event.horse + 1} ${Math.max(0, event.from - event.to)} ô`
-        : `${who} đi ngựa ${event.horse + 1} tiến ${Math.max(0, event.to - event.from)} ô`
+        : `${who} cho ngựa ${event.horse + 1} tiến ${Math.max(0, event.to - event.from)} ô`
     case 'capture':
       return `${who} đá ngựa của ${nameOf(event.victim)} về chuồng`
     case 'home':
@@ -26,6 +26,6 @@ export function describeEvent(event: LudoEvent, nameOf: (username: string) => st
     case 'win':
       return `${who} đưa cả 4 ngựa lên chuồng đích và thắng!`
     case 'dropped':
-      return `${who} bị loại khỏi ván`
+      return `${who} bị loại khỏi trận`
   }
 }

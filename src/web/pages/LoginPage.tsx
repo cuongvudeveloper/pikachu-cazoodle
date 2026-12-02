@@ -21,7 +21,7 @@ export function Component() {
 
   const submit = async () => {
     if (!username.trim() || !password) {
-      setError('Hãy nhập cả tên đăng nhập và mật khẩu.')
+      setError('Bạn cần nhập cả tên đăng nhập và mật khẩu.')
       return
     }
     setError(null)
@@ -39,7 +39,7 @@ export function Component() {
   return (
     <AuthShell
       title="Đăng nhập"
-      subtitle="Vào lại bàn chơi của bạn."
+      subtitle="Đăng nhập để tiếp tục chơi."
       footer={
         <>
           Chưa có tài khoản?{' '}

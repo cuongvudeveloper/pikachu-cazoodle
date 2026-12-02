@@ -13,7 +13,7 @@ describe('Ludo in-room guide follows the room settings', () => {
     expect(rules).toContain('gieo 1 xúc xắc')
     expect(rules).toContain('Lên chuồng đúng số')
     expect(rules).toContain('Không được vượt qua')
-    expect(rules).toContain('Ra quân đá luôn')
+    expect(rules).toContain('Khi xuất chuồng, bạn đá luôn')
     expect(rules).toContain('Không được đi lùi')
     expect(rules).toContain('Gieo 6 được gieo thêm')
     expect(rules).toContain('45 giây')

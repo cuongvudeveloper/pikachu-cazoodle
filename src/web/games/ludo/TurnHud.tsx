@@ -13,14 +13,14 @@ export interface HudStatus {
 
 /** Status sentence: what to do now. */
 export function hudStatus(state: LudoState, turn: SeatInfo | undefined, mine: SeatInfo | undefined, legalCount: number): HudStatus {
-  if (state.phase === 'over') return { text: 'Ván đấu đã kết thúc', tone: 'over' }
+  if (state.phase === 'over') return { text: 'Trận đã kết thúc', tone: 'over' }
   if (!turn) return { text: 'Đang chờ…', tone: 'wait' }
-  if (mine && mine.seat.eliminated) return { text: 'Bạn đã bị loại khỏi ván', tone: 'wait' }
+  if (mine && mine.seat.eliminated) return { text: 'Bạn đã bị loại khỏi trận', tone: 'wait' }
   if (mine && mine.idx === turn.idx) {
-    if (state.phase === 'roll') return { text: 'Lượt bạn — gieo xúc xắc!', tone: 'go' }
+    if (state.phase === 'roll') return { text: 'Đến lượt bạn — gieo xúc xắc!', tone: 'go' }
     return { text: legalCount > 0 ? 'Chọn ngựa để đi' : 'Không có nước đi', tone: 'go' }
   }
-  return { text: mine ? 'Lượt đối thủ' : 'Đang xem ván đấu', tone: 'wait' }
+  return { text: mine ? 'Lượt đối thủ' : 'Đang xem trận', tone: 'wait' }
 }
 
 /** One-line "what to do now" tip for the viewer, or null when it is not their move. */
@@ -29,7 +29,7 @@ export function hudHint(state: LudoState, turn: SeatInfo | undefined, mine: Seat
   if (state.phase === 'roll') return 'Bấm nút Gieo hoặc nhấn phím Space để gieo xúc xắc.'
   if (allowPass && legalCount > 0) return 'Bấm vào ngựa đang sáng để đi, hoặc bấm Không đi (phím P) để bỏ lượt này.'
   if (legalCount === 1) return 'Chỉ có một nước đi, máy sẽ tự đi giúp bạn.'
-  if (legalCount > 1) return 'Bấm vào ngựa đang sáng hoặc ô đích được đánh dấu. Phím 1–4 đi nhanh ngựa số tương ứng.'
+  if (legalCount > 1) return 'Bấm vào ngựa đang sáng hoặc ô đích được đánh dấu. Phím 1–4 để đi nhanh ngựa có số tương ứng.'
   return null
 }
 
@@ -165,7 +165,7 @@ export function TurnHud({ state, infos, turnSeconds, reducedMotion, turn, mine, 
         </span>
         {seconds !== null && state.phase !== 'over' && <TimerRing seconds={seconds} total={turnSeconds} />}
       </div>
-      {turn && state.phase !== 'over' && <p className="mt-0.5 truncate pl-5 text-xs text-[#e3b9ad]">Đang chơi: {turn.name}</p>}
+      {turn && state.phase !== 'over' && <p className="mt-0.5 truncate pl-5 text-xs text-[#e3b9ad]">Đến lượt: {turn.name}</p>}
       {bonus && <p className="pl-5 text-xs text-[#e3b9ad]">Được gieo thêm lượt ({state.extraTurns}/{LUDO_MAX_EXTRA_TURNS})</p>}
       {hint && <p className="mt-1 pl-5 text-xs leading-snug text-[#f5c842]">💡 {hint}</p>}
       <div className="mt-2.5 flex items-center gap-3">

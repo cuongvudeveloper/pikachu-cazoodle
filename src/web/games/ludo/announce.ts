@@ -39,13 +39,13 @@ export function calloutFor(events: readonly LudoEvent[], nameOf: (username: stri
   const pick = <T extends LudoEvent['type']>(type: T) => events.find((e): e is Extract<LudoEvent, { type: T }> => e.type === type)
 
   const dropped = pick('dropped')
-  if (dropped) return { title: 'Bị loại!', detail: `${who(dropped.user)} rời khỏi ván`, tone: 'grey', user: dropped.user }
+  if (dropped) return { title: 'Bị loại!', detail: `${who(dropped.user)} rời khỏi trận`, tone: 'grey', user: dropped.user }
   const capture = pick('capture')
-  if (capture) return { title: 'Đá ngựa!', detail: `${who(capture.user)} đá ngựa của ${who(capture.victim)} về chuồng`, tone: 'red', user: capture.user }
+  if (capture) return { title: 'Đá ngựa!', detail: `${who(capture.user)} đá ngựa của ${capture.victim === me ? 'bạn' : nameOf(capture.victim)} về chuồng`, tone: 'red', user: capture.user }
   const home = [...events].reverse().find((e): e is Extract<LudoEvent, { type: 'home' }> => e.type === 'home')
   if (home) return { title: `Lên bậc ${home.step}!`, detail: `${who(home.user)} đưa ngựa ${home.horse + 1} vào chuồng đích`, tone: 'gold', user: home.user }
   const enter = pick('enter')
-  if (enter) return { title: 'Xuất quân!', detail: `${who(enter.user)} đưa ngựa ${enter.horse + 1} ra trận`, tone: 'green', user: enter.user }
+  if (enter) return { title: 'Xuất chuồng!', detail: `${who(enter.user)} đưa ngựa ${enter.horse + 1} ra khỏi chuồng`, tone: 'green', user: enter.user }
   const pass = pick('pass')
   if (pass) {
     const detail = pass.reason === 'skip' ? 'Chọn không đi' : pass.reason === 'timeout' ? 'Hết giờ — máy đi thay' : pass.reason === 'extra_cap' ? 'Gieo thêm quá nhiều lần liền' : 'Không có nước đi'

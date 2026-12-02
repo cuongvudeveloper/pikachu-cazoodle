@@ -39,12 +39,12 @@ export function GifPicker({ onPick }: { onPick: (url: string) => void }) {
         maxLength={50}
         onChange={(e) => setQ(e.target.value)}
         aria-label="Tìm GIF"
-        placeholder="Tìm GIF..."
+        placeholder="Tìm GIF…"
         className="mb-2 h-9 w-full rounded-control border border-ink-600 bg-ink-850 px-3 text-sm text-paper-50 placeholder:text-paper-400 focus:border-brass-400 focus:outline-none"
       />
       <div className="max-h-48 overflow-y-auto">
         {notConfigured ? (
-          <p className="py-4 text-center text-sm text-paper-400">Chưa cấu hình GIF</p>
+          <p className="py-4 text-center text-sm text-paper-400">Tính năng GIF chưa được bật.</p>
         ) : error ? (
           <p role="alert" className="py-4 text-center text-sm text-lacquer-400">{error}</p>
         ) : gifs === null ? (

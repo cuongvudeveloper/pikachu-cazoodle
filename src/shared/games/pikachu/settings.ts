@@ -29,7 +29,7 @@ export const PIKACHU_FIELDS: ReadonlyArray<SettingField> = [
   {
     key: 'timeBonusMax', type: 'number', min: 0, max: 2000, step: 2, default: 576,
     label: 'Thưởng thời gian tối đa',
-    help: 'Điểm thưởng tối đa theo thời gian còn lại khi qua bàn.',
+    help: 'Số điểm thưởng tối đa, tính theo thời gian còn lại khi qua bàn.',
   },
   {
     key: 'shufflePenalty', type: 'number', min: 0, max: 500, step: 10, default: 50,
@@ -39,7 +39,7 @@ export const PIKACHU_FIELDS: ReadonlyArray<SettingField> = [
   {
     key: 'hintLimit', type: 'number', min: 0, max: 20, step: 1, default: 3,
     label: 'Số lượt gợi ý',
-    help: 'Số lượt gợi ý cho cả ván.',
+    help: 'Số lượt gợi ý dùng cho cả trận.',
   },
   {
     key: 'hintPenalty', type: 'number', min: 0, max: 500, step: 10, default: 0,
@@ -49,12 +49,12 @@ export const PIKACHU_FIELDS: ReadonlyArray<SettingField> = [
   {
     key: 'shuffleLimit', type: 'number', min: 0, max: 30, step: 1, default: 10,
     label: 'Số lượt đổi vị trí ban đầu',
-    help: 'Số lượt đổi vị trí có sẵn khi bắt đầu ván.',
+    help: 'Số lượt đổi vị trí có sẵn khi bắt đầu trận.',
   },
   {
     key: 'shuffleBonusPerLevel', type: 'number', min: 0, max: 5, step: 1, default: 1,
     label: 'Lượt đổi vị trí thưởng mỗi bàn',
-    help: 'Số lượt đổi vị trí được cộng thêm sau mỗi bàn vượt qua.',
+    help: 'Số lượt đổi vị trí được cộng thêm mỗi khi qua một bàn.',
   },
 ]
 

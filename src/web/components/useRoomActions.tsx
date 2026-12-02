@@ -29,7 +29,7 @@ export function useRoomActions(): RoomActions {
   const [pwError, setPwError] = useState<string | null>(null)
 
   const needLogin = useCallback(() => {
-    toast.info('Hãy đăng nhập để tham gia phòng.')
+    toast.info('Bạn cần đăng nhập để vào phòng.')
     navigate(`/login?next=${encodeURIComponent(location.pathname + location.search)}`)
   }, [navigate, location, toast])
 
@@ -43,11 +43,11 @@ export function useRoomActions(): RoomActions {
         onJoined?.()
       } catch (err) {
         if (err instanceof ApiRequestError && err.code === 'room_password') {
-          setPwError('Mật khẩu phòng không đúng.')
+          setPwError('Sai mật khẩu phòng.')
         } else if (err instanceof ApiRequestError && err.code === 'locked_in_match') {
           toast.fromError(err)
         } else if (err instanceof ApiRequestError && err.code === 'room_full' && !asSpectator) {
-          toast.error('Phòng đã đủ người chơi. Bạn có thể vào xem với tư cách khán giả.')
+          toast.error('Phòng đã đủ người chơi. Bạn có thể vào xem.')
         } else {
           toast.fromError(err)
         }
@@ -92,7 +92,7 @@ export function useRoomActions(): RoomActions {
   const submitPassword = () => {
     if (!pending) return
     if (password.length < ROOM_PASSWORD_MIN || password.length > ROOM_PASSWORD_MAX) {
-      setPwError(`Mật khẩu phòng dài từ ${ROOM_PASSWORD_MIN} đến ${ROOM_PASSWORD_MAX} ký tự.`)
+      setPwError(`Mật khẩu phòng cần dài từ ${ROOM_PASSWORD_MIN} đến ${ROOM_PASSWORD_MAX} ký tự.`)
       return
     }
     setPwError(null)

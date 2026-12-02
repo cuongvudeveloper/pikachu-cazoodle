@@ -59,7 +59,7 @@ function GameView({ gameId }: { gameId: string }) {
             <div className="flex flex-wrap gap-2">
               <Badge tone="accent"><UsersIcon size={14} /> {playerRange(meta)}</Badge>
               <Badge tone="accent"><ClockIcon size={14} /> {meta.defaultDurationMinutes} phút mỗi trận</Badge>
-              <Badge tone="neutral">{meta.rankingMetric === 'rating' ? 'Xếp hạng theo điểm hạng' : 'Xếp hạng theo tổng điểm'}</Badge>
+              <Badge tone="neutral">{meta.rankingMetric === 'rating' ? 'Xếp hạng theo điểm Elo' : 'Xếp hạng theo tổng điểm'}</Badge>
             </div>
           </div>
         </div>
@@ -72,7 +72,7 @@ function GameView({ gameId }: { gameId: string }) {
           </Button>
           {meta.hasSolo && (
             <LinkButton to={`/solo/${meta.id}`} variant="secondary" size="lg">
-              Chơi đơn
+              Chơi một mình
             </LinkButton>
           )}
         </div>
@@ -90,7 +90,7 @@ function GameView({ gameId }: { gameId: string }) {
                   <EmptyState
                     icon={<DoorIcon />}
                     title={`Chưa có phòng ${meta.name} nào`}
-                    description="Hãy mở phòng đầu tiên hoặc bấm Chơi nhanh để hệ thống tự ghép."
+                    description="Mở phòng đầu tiên, hoặc bấm Chơi nhanh để được ghép tự động."
                     action={<Button size="sm" onClick={openCreate}>Tạo phòng</Button>}
                   />
                 ) : (
@@ -129,7 +129,7 @@ function GameView({ gameId }: { gameId: string }) {
           <div className="flex items-center justify-between">
             <CardTitle><span id="top">Bảng xếp hạng</span></CardTitle>
             <Link to={`/leaderboard/${meta.id}`} className="text-sm text-brass-300 hover:underline">
-              Đầy đủ
+              Xem tất cả
             </Link>
           </div>
           <Card>

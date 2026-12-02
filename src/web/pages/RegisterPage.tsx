@@ -70,7 +70,7 @@ export function Component() {
           label="Tên đăng nhập"
           autoComplete="username"
           autoFocus
-          hint="3-24 ký tự: chữ, số và _ . ' - ở giữa."
+          hint="Dài 3–24 ký tự: chữ, số; dấu _ . ' - chỉ được ở giữa."
           value={username}
           error={show('username')}
           onChange={(e) => setUsername(e.target.value)}

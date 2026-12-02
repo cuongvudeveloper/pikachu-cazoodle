@@ -17,7 +17,7 @@ function ConversationList() {
   const list = q.data?.conversations
   if (!list) {
     return q.error ? (
-      <p className="p-4 text-center text-sm text-paper-400">Không tải được tin nhắn. Đang thử lại...</p>
+      <p className="p-4 text-center text-sm text-paper-400">Không tải được tin nhắn. Đang thử lại…</p>
     ) : (
       <div className="space-y-2 p-3">
         <Skeleton className="h-12" />
@@ -28,7 +28,7 @@ function ConversationList() {
   if (list.length === 0) {
     return (
       <div className="p-4">
-        <EmptyState title="Chưa có cuộc trò chuyện" description="Mở danh sách người đang online và bấm biểu tượng tin nhắn để bắt đầu." />
+        <EmptyState title="Chưa có tin nhắn riêng nào" description="Mở danh sách người đang trực tuyến rồi bấm biểu tượng tin nhắn để bắt đầu." />
       </div>
     )
   }

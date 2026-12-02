@@ -98,7 +98,7 @@ export function WaitingView({ room, meta, myUserId, onUpdate, onJoin, joining }:
               <UsersIcon size={20} className="text-brass-400" /> Thành viên
               <span className="text-sm font-normal text-paper-400">
                 {perm.playerCount}/{meta?.maxPlayers ?? '?'} người chơi
-                {perm.spectatorCount > 0 ? `, ${perm.spectatorCount} khán giả` : ''}
+                {perm.spectatorCount > 0 ? `, ${perm.spectatorCount} người xem` : ''}
               </span>
             </CardTitle>
             <Button variant="secondary" size="sm" onClick={() => void copyInvite()}>
@@ -111,7 +111,7 @@ export function WaitingView({ room, meta, myUserId, onUpdate, onJoin, joining }:
         <div className="space-y-6">
           {!perm.isMember ? (
             <Card raised className="space-y-3">
-              <CardTitle>Tham gia phòng này</CardTitle>
+              <CardTitle>Vào phòng này</CardTitle>
               <p className="text-sm text-paper-300">
                 {room.status === 'playing' ? 'Trận đang diễn ra, bạn có thể vào xem. ' : 'Bạn đang xem trước phòng. '}{room.hasPassword && (
                   <span className="inline-flex items-center gap-1 text-paper-200"><LockIcon size={14} /> Phòng có mật khẩu.</span>
@@ -120,7 +120,7 @@ export function WaitingView({ room, meta, myUserId, onUpdate, onJoin, joining }:
               <div className="flex flex-wrap gap-2">
                 {room.status === 'waiting' && (
                   <Button onClick={() => onJoin(false)} loading={joining} disabled={perm.seatsLeft === 0}>
-                    {perm.seatsLeft === 0 ? 'Phòng đã đầy' : 'Tham gia chơi'}
+                    {perm.seatsLeft === 0 ? 'Phòng đã đầy' : 'Vào chơi'}
                   </Button>
                 )}
                 <Button variant="secondary" onClick={() => onJoin(true)} disabled={joining}>
@@ -139,11 +139,11 @@ export function WaitingView({ room, meta, myUserId, onUpdate, onJoin, joining }:
                   onChange={(role) => void run('role', () => api.setRole(room.id, { role }))}
                   items={[
                     { value: 'player', label: 'Người chơi' },
-                    { value: 'spectator', label: 'Khán giả' },
+                    { value: 'spectator', label: 'Người xem' },
                   ]}
                 />
                 {me?.role === 'spectator' && !perm.canSwitchToPlayer && (
-                  <p className="mt-2 text-xs text-paper-400">Phòng đã đủ người chơi nên bạn chưa thể đổi sang người chơi.</p>
+                  <p className="mt-2 text-xs text-paper-400">Phòng đã đủ người chơi nên bạn chưa thể chuyển sang chơi.</p>
                 )}
               </div>
 
@@ -164,7 +164,7 @@ export function WaitingView({ room, meta, myUserId, onUpdate, onJoin, joining }:
                           </div>
                         )
                       ) : (
-                        <p className="grid h-full place-items-center px-6 text-center text-sm text-paper-400">Rê chuột hoặc chọn một nhân vật để xem trước.</p>
+                        <p className="grid h-full place-items-center px-6 text-center text-sm text-paper-400">Di chuột qua hoặc chọn một nhân vật để xem trước.</p>
                       )}
                     </div>
                     {previewOption && (
@@ -217,7 +217,7 @@ export function WaitingView({ room, meta, myUserId, onUpdate, onJoin, joining }:
             <Card className="space-y-4">
               <div className="flex items-center justify-between gap-2">
                 <CardTitle>Luật phòng</CardTitle>
-                {!perm.canEditSettings && <Badge tone="neutral">Chỉ chủ phòng chỉnh được</Badge>}
+                {!perm.canEditSettings && <Badge tone="neutral">Chỉ chủ phòng được chỉnh</Badge>}
               </div>
               {perm.canEditSettings ? (
                 <div className="space-y-4" data-testid="owner-settings">
@@ -268,7 +268,7 @@ export function WaitingView({ room, meta, myUserId, onUpdate, onJoin, joining }:
               {perm.isOwner ? (
                 <>
                   <div className="flex flex-wrap items-center gap-3">
-                    <Tooltip text={perm.startHint ?? 'Bắt đầu trận đấu'}>
+                    <Tooltip text={perm.startHint ?? 'Bắt đầu trận'}>
                       <Button
                         size="lg"
                         disabled={!perm.canStart || dirty}
@@ -285,7 +285,7 @@ export function WaitingView({ room, meta, myUserId, onUpdate, onJoin, joining }:
               ) : (
                 <p className="text-sm text-paper-200">
                   <span className="mr-2 inline-block size-2 animate-pulse-dot rounded-full bg-jade-400" />
-                  Đang chờ chủ phòng bắt đầu trận...
+                  Đang chờ chủ phòng bắt đầu trận…
                 </p>
               )}
             </Card>
@@ -296,7 +296,7 @@ export function WaitingView({ room, meta, myUserId, onUpdate, onJoin, joining }:
       <ConfirmDialog
         open={kicking !== null}
         title="Mời người chơi ra khỏi phòng?"
-        description={kicking ? `${kicking.user.displayName} sẽ bị đưa ra khỏi phòng.` : undefined}
+        description={kicking ? `${kicking.user.displayName} sẽ bị mời ra khỏi phòng.` : undefined}
         confirmLabel="Mời ra"
         loading={busy === 'kick'}
         onClose={() => setKicking(null)}

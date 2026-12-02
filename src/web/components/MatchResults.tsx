@@ -46,7 +46,7 @@ export function MatchResults({ match, highlightUserId }: { match: MatchSummary; 
             <p className="font-display text-xl font-semibold tabular-nums text-paper-50">{formatNumber(p.score)}</p>
             {match.ranked && (
               <Badge tone={p.ratingDelta > 0 ? 'jade' : p.ratingDelta < 0 ? 'lacquer' : 'neutral'}>
-                {signed(p.ratingDelta)} hạng
+                {signed(p.ratingDelta)} Elo
               </Badge>
             )}
           </div>
@@ -59,6 +59,6 @@ export function MatchResults({ match, highlightUserId }: { match: MatchSummary; 
 const DETAIL_LABELS: Record<string, string> = {
   level: 'Cấp',
   horsesFinished: 'Ngựa về đích',
-  captures: 'Lượt đá',
+  captures: 'Lần đá ngựa',
   pieces: 'Quân còn lại',
 }

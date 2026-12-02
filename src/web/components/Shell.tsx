@@ -131,7 +131,7 @@ function LoadingBar() {
     <div
       role="progressbar"
       aria-hidden={!active}
-      aria-label="Đang tải trang"
+      aria-label="Đang tải trang…"
       className={cx(
         'pointer-events-none fixed inset-x-0 top-0 z-[70] h-0.5 overflow-hidden transition-opacity duration-(--duration-base)',
         active ? 'opacity-100' : 'opacity-0',
@@ -179,7 +179,7 @@ function Frame() {
         href="#main"
         className="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-[80] focus:rounded-control focus:bg-brass-400 focus:px-3 focus:py-2 focus:text-ink-950"
       >
-        Bỏ qua điều hướng
+        Chuyển đến nội dung chính
       </a>
       <header className="relative z-30 flex-none border-b border-ink-700/80 bg-ink-900/85 backdrop-blur-md">
         <div className="mx-auto flex h-(--nav-h) max-w-7xl items-center gap-3 px-4">
@@ -199,7 +199,7 @@ function Frame() {
           </div>
         </div>
         {menuOpen && (
-          <nav aria-label="Điều hướng di động" className="animate-fade-in border-t border-ink-700 bg-ink-900 px-4 py-2 md:hidden">
+          <nav aria-label="Điều hướng trên điện thoại" className="animate-fade-in border-t border-ink-700 bg-ink-900 px-4 py-2 md:hidden">
             {LINKS.map((l) => (
               <div key={l.to}>
                 <NavItem {...l} onClick={() => setMenuOpen(false)} />
@@ -221,7 +221,7 @@ function Frame() {
         </div>
         {!inRoom && (
           <footer className="border-t border-ink-800 py-6 text-center text-xs text-paper-400">
-            Cazoodle - sân chơi board game nội bộ. Chúc bạn chơi vui!
+            Cazoodle – sân chơi board game nội bộ. Chúc bạn chơi vui!
           </footer>
         )}
       </main>

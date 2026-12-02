@@ -49,7 +49,7 @@ describe('Ludo match', () => {
     const r = build({ turn: 0, phase: 'roll', deadline: NOW + 30_000 })
     mount(r, 1)
     expect((screen.getByRole('button', { name: /Gieo xúc xắc/ }) as HTMLButtonElement).disabled).toBe(false)
-    expect(screen.getByText('Lượt bạn — gieo xúc xắc!')).toBeTruthy()
+    expect(screen.getByText('Đến lượt bạn — gieo xúc xắc!')).toBeTruthy()
     cleanup()
     mount(r, 2)
     expect((screen.getByRole('button', { name: /Gieo xúc xắc/ }) as HTMLButtonElement).disabled).toBe(true)
@@ -143,7 +143,7 @@ describe('Ludo match', () => {
     const name = (u: string) => u
     expect(describeEvent({ type: 'roll', user: 'a', values: [3, 3] }, name)).toBe('a gieo được 3 + 3')
     expect(describeEvent({ type: 'home', user: 'a', horse: 2, step: 4 }, name)).toBe('a đưa ngựa 3 lên bậc 4')
-    expect(describeEvent({ type: 'move', user: 'a', horse: 0, from: 3, to: 7, dir: 1 }, name)).toBe('a đi ngựa 1 tiến 4 ô')
+    expect(describeEvent({ type: 'move', user: 'a', horse: 0, from: 3, to: 7, dir: 1 }, name)).toBe('a cho ngựa 1 tiến 4 ô')
     expect(describeEvent({ type: 'move', user: 'a', horse: 0, from: 7, to: 5, dir: -1 }, name)).toBe('a lùi ngựa 1 2 ô')
     expect(describeEvent({ type: 'extra', user: 'a' }, name)).toContain('thêm')
     expect(describeEvent({ type: 'pass', user: 'a', reason: 'no_move' }, name)).toContain('mất lượt')

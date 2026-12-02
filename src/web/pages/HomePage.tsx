@@ -64,10 +64,10 @@ export function Component() {
           <h1 className="font-display text-5xl leading-[1.05] font-semibold tracking-tight text-paper-50 sm:text-6xl">
             Một bàn cờ,
             <br />
-            <span className="text-brass-300">nhiều ván hay.</span>
+            <span className="text-brass-300">nhiều trận hay.</span>
           </h1>
           <p className="max-w-xl text-lg text-paper-300">
-            Nối thú Pikachu, cờ cá ngựa và nhiều trò khác. Tạo phòng, rủ đồng nghiệp, tranh hạng trên bảng xếp hạng.
+            Nối thú Pikachu, cờ cá ngựa và nhiều trò khác. Mở phòng, rủ đồng nghiệp vào chơi và cùng leo bảng xếp hạng.
           </p>
           <div className="flex flex-wrap gap-3">
             <LinkButton to="/lobby" size="lg" iconLeft={<DoorIcon size={20} />}>
@@ -132,7 +132,7 @@ export function Component() {
             Phòng đang chờ người
           </h2>
           <Link to="/lobby" className="inline-flex items-center gap-1 text-sm text-brass-300 hover:underline">
-            Mở sảnh <ChevronRightIcon size={14} />
+            Vào sảnh <ChevronRightIcon size={14} />
           </Link>
         </div>
         <QueryBoundary query={rooms} skeleton={<SkeletonList rows={3} />} errorTitle="Không tải được danh sách phòng">
@@ -141,7 +141,7 @@ export function Component() {
               <EmptyState
                 icon={<DoorIcon />}
                 title="Chưa có phòng nào đang mở"
-                description="Sảnh đang vắng. Hãy mở một phòng và rủ bạn bè vào chơi."
+                description="Sảnh đang vắng. Mở một phòng rồi rủ đồng nghiệp vào chơi nhé."
                 action={
                   <LinkButton to="/games" size="sm">
                     Tạo phòng mới

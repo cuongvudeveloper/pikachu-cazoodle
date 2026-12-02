@@ -194,7 +194,7 @@ export function MatchFx({ state, infos, me, reduced, nameOf, kick = null }: Matc
     if (state.phase === 'over' && phaseBefore !== 'over') {
       const winner = state.winner ? infos.find((i) => i.seat.username === state.winner) : undefined
       const id = nextId.current++
-      const text = !winner ? 'Ván đấu kết thúc' : winner.seat.username === me ? 'Bạn đã chiến thắng!' : `${winner.name} chiến thắng!`
+      const text = !winner ? 'Trận đã kết thúc' : winner.seat.username === me ? 'Bạn đã chiến thắng!' : `${winner.name} chiến thắng!`
       setParty({ id, text, color: winner?.color ?? '#f5c842' })
       later(PARTY_MS, () => setParty((cur) => (cur?.id === id ? null : cur)))
       return
@@ -233,7 +233,7 @@ export function MatchFx({ state, infos, me, reduced, nameOf, kick = null }: Matc
               </span>
             </span>
             <span className="text-xs opacity-90">
-              {kickCard.attacker.name} đá {kickCard.victims.map((v) => v.name).join(', ')} về chuồng
+              {kickCard.attacker.name} đá ngựa của {kickCard.victims.map((v) => v.name).join(', ')} về chuồng
             </span>
           </div>
         </div>

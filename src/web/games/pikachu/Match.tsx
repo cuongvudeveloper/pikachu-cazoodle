@@ -246,7 +246,7 @@ function ContestantMatch({
     secondsLeft,
     (cue, minutes) => {
       sound.play(cue)
-      toast.info(`Phòng còn ${minutes} phút`)
+      toast.info(`Phòng còn ${minutes} phút.`)
     },
     session !== null && !localEnd,
   )
@@ -270,7 +270,7 @@ function ContestantMatch({
           title="Bạn đã bị loại"
           action={<Button onClick={() => void refresh()}>Về phòng</Button>}
         >
-          Bạn đã rời trận nên bị loại. Mỗi người chỉ được vào bàn một lần: tải lại trang hoặc mở trận ở một tab khác
+          Bạn đã rời trận nên bị loại. Mỗi người chỉ được vào chơi một lần; tải lại trang hay mở trận ở tab khác
           cũng tính là rời trận.
         </StateCard>
       ) : (
@@ -304,7 +304,7 @@ function ContestantMatch({
       >
         {localEnd.reason === 'time_up'
           ? `Thời gian của bàn ${localEnd.level} đã hết. `
-          : 'Trận đấu đã kết thúc. '}
+          : 'Trận đã kết thúc. '}
         Điểm của bạn: <b className="text-brass-300">{formatNumber(localEnd.score)}</b> (bàn {localEnd.level}). Đang chờ
         kết quả cuối cùng.
       </StateCard>
@@ -324,7 +324,7 @@ function ContestantMatch({
         overlay={overlay}
         banner={
           hud?.gameOver === 'no_shuffles' && !dialog ? (
-            <Badge tone="lacquer">Hết lượt đổi: ván của bạn đã dừng, điểm vẫn được giữ trong bảng xếp hạng</Badge>
+            <Badge tone="lacquer">Bạn đã hết lượt đổi nên phải dừng, điểm vẫn được giữ trên bảng xếp hạng</Badge>
           ) : null
         }
         controls={<Controls hud={hud} onShuffle={() => session?.shuffle()} onHint={() => session?.hint()} />}
@@ -332,7 +332,7 @@ function ContestantMatch({
       <ConfirmDialog
         open={blocker.state === 'blocked'}
         title="Rời trận?"
-        description="Rời trận sẽ bị loại. Bạn chắc chứ?"
+        description="Rời trận là bạn sẽ bị loại. Bạn chắc chứ?"
         confirmLabel="Rời trận"
         loading={leaveBusy}
         onClose={() => blocker.state === 'blocked' && blocker.reset()}

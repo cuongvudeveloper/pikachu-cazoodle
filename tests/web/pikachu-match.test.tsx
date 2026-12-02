@@ -152,7 +152,7 @@ describe('Pikachu leaving the match page', () => {
       await router.navigate('/lobby')
     })
     expect(router.state.location.pathname).toBe('/rooms/7')
-    expect(screen.getByText('Rời trận sẽ bị loại. Bạn chắc chứ?')).toBeTruthy()
+    expect(screen.getByText('Rời trận là bạn sẽ bị loại. Bạn chắc chứ?')).toBeTruthy()
     expect(mocks.forfeit).not.toHaveBeenCalled()
 
     await act(async () => {

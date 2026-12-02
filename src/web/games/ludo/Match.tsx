@@ -187,7 +187,7 @@ export default function LudoMatch({ room, serverNow, me, refresh, onRoomUpdate, 
   if (!state) {
     return (
       <div className="grid h-full place-items-center">
-        <Spinner size={32} label="Đang tải ván cờ" />
+        <Spinner size={32} label="Đang tải trận…" />
       </div>
     )
   }
@@ -205,7 +205,7 @@ export default function LudoMatch({ room, serverNow, me, refresh, onRoomUpdate, 
       {view === '3d' ? (
         // The 3D table fills the whole screen; the dice are thrown onto it.
         <div className="absolute inset-0">
-          <Suspense fallback={<div className="grid h-full place-items-center"><Spinner size={32} label="Đang tải bàn cờ 3D" /></div>}>
+          <Suspense fallback={<div className="grid h-full place-items-center"><Spinner size={32} label="Đang tải bàn cờ 3D…" /></div>}>
             <LazyBoard3D state={state} settings={settings} infos={infos} viewSeat={viewSeat} legalMoves={shownLegal} busy={busy} reducedMotion={reduced} diceCount={diceCount} spins={spins} held={kick.held} onMove={move} />
           </Suspense>
         </div>
@@ -219,7 +219,7 @@ export default function LudoMatch({ room, serverNow, me, refresh, onRoomUpdate, 
 
       <header className="pointer-events-none absolute inset-x-0 top-0 z-10 flex h-11 items-center gap-3 px-3 sm:px-4 [&>*]:pointer-events-auto">
         <HorseIcon color="#f5c842" className="size-6" />
-        <span className="hidden whitespace-nowrap font-display text-lg font-bold sm:inline">Cờ Cá Ngựa</span>
+        <span className="hidden whitespace-nowrap font-display text-lg font-bold sm:inline">Cờ cá ngựa</span>
         <span className="ml-auto" />
         {toolbar}
         <ViewToggle />

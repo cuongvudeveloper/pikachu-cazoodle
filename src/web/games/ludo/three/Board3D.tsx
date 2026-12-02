@@ -836,7 +836,7 @@ class GlBoundary extends Component<{ children: ReactNode }, { failed: boolean }>
     if (this.state.failed) {
       return (
         <div className="grid h-full w-full place-items-center p-6 text-center text-[#fbeee6]">
-          <p>Không dựng được bàn cờ 3D trên thiết bị này. Hãy chuyển sang chế độ 2D.</p>
+          <p>Thiết bị này không hiển thị được bàn cờ 3D. Bạn hãy chuyển sang chế độ 2D.</p>
         </div>
       )
     }
@@ -870,7 +870,7 @@ export default memo(function Board3D(props: Board3DProps) {
       <div className="sr-only">
         {legalMoves.map((m) => (
           <button key={m.key} type="button" disabled={busy} onClick={() => onMove(m.key)}>
-            {`${turnName}: đi quân ${m.horse + 1} (${m.label})`}
+            {`${turnName}: đi ngựa ${m.horse + 1} (${m.label})`}
           </button>
         ))}
       </div>

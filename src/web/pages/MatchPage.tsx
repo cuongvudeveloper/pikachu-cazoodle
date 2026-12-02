@@ -18,22 +18,22 @@ export function Component() {
   const valid = Number.isInteger(matchId) && matchId > 0
   const q = useQuery((signal) => api.match(matchId, { signal }), `m${id}`, { enabled: valid })
   if (!valid || (q.error instanceof ApiRequestError && q.error.code === 'not_found')) {
-    return <NotFoundView title="Không tìm thấy trận đấu" />
+    return <NotFoundView title="Không tìm thấy trận" />
   }
   return (
     <div className="mx-auto max-w-3xl space-y-6 px-4 py-8">
-      <QueryBoundary query={q} skeleton={<SkeletonList rows={4} />} errorTitle="Không tải được trận đấu">
+      <QueryBoundary query={q} skeleton={<SkeletonList rows={4} />} errorTitle="Không tải được trận">
         {({ match }) => {
           const meta = get(match.gameId)
           return (
             <>
               <PageHeader
                 eyebrow={`${meta?.icon ?? ''} ${meta?.name ?? match.gameId}`}
-                title={match.roomName ?? (match.mode === 'solo' ? 'Trận chơi đơn' : `Trận #${match.id}`)}
+                title={match.roomName ?? (match.mode === 'solo' ? 'Trận chơi một mình' : `Trận #${match.id}`)}
                 description={`${formatDateTime(match.startedAt)} - kéo dài ${formatDuration(match.durationSeconds)}`}
                 actions={
                   <>
-                    <Badge tone={match.mode === 'solo' ? 'neutral' : 'brass'}>{match.mode === 'solo' ? 'Chơi đơn' : 'Phòng'}</Badge>
+                    <Badge tone={match.mode === 'solo' ? 'neutral' : 'brass'}>{match.mode === 'solo' ? 'Chơi một mình' : 'Phòng'}</Badge>
                     <Badge tone={match.ranked ? 'jade' : 'neutral'}>{match.ranked ? 'Tính hạng' : 'Không tính hạng'}</Badge>
                   </>
                 }

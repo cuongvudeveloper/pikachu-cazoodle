@@ -49,7 +49,7 @@ export function CreateRoomDialog({ meta, open, onClose }: { meta: GameMeta; open
       open={open}
       onClose={onClose}
       title={`Tạo phòng ${meta.name}`}
-      description="Bạn sẽ là chủ phòng và có thể chỉnh luật chơi trước khi bắt đầu."
+      description="Bạn sẽ là chủ phòng và có thể chỉnh luật chơi trước khi bắt đầu trận."
       size="lg"
       dismissible={!busy}
       footer={
@@ -83,7 +83,7 @@ export function CreateRoomDialog({ meta, open, onClose }: { meta: GameMeta; open
           <PasswordInput
             label="Mật khẩu (không bắt buộc)"
             autoComplete="new-password"
-            hint="Để trống nếu là phòng công khai. 6-64 ký tự."
+            hint="Để trống nếu muốn ai cũng vào được. Dài 6–64 ký tự."
             value={password}
             error={submitted || password ? pwError : null}
             onChange={(e) => setPassword(e.target.value)}

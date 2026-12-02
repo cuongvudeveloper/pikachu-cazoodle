@@ -11,14 +11,14 @@ export function validateSettings(fields: ReadonlyArray<SettingField>, values: Re
     const v = values[f.key]
     if (f.type === 'number') {
       if (typeof v !== 'number' || !Number.isFinite(v)) {
-        errors[f.key] = 'Hãy nhập một số.'
+        errors[f.key] = 'Hãy nhập một con số.'
       } else if (v < f.min || v > f.max) {
-        errors[f.key] = `Giá trị phải từ ${f.min} đến ${f.max}.`
+        errors[f.key] = `Hãy nhập giá trị từ ${f.min} đến ${f.max}.`
       } else if (f.step && Math.abs((v - f.min) / f.step - Math.round((v - f.min) / f.step)) > 1e-9) {
-        errors[f.key] = `Giá trị phải là bội của ${f.step} (tính từ ${f.min}).`
+        errors[f.key] = `Giá trị phải tăng theo bước ${f.step}, tính từ ${f.min}.`
       }
     } else if (f.type === 'select') {
-      if (!f.options.some((o) => o.value === v)) errors[f.key] = 'Hãy chọn một giá trị trong danh sách.'
+      if (!f.options.some((o) => o.value === v)) errors[f.key] = 'Hãy chọn một mục trong danh sách.'
     }
   }
   return errors
@@ -43,7 +43,7 @@ export interface SettingsFormProps {
 export function SettingsForm({ fields, values, onChange, disabled, showErrors = true, previews }: SettingsFormProps) {
   const errors = validateSettings(fields, values)
   const set = (key: string, v: SettingValue) => onChange({ ...values, [key]: v })
-  if (fields.length === 0) return <p className="text-sm text-paper-400">Trò chơi này không có tùy chỉnh.</p>
+  if (fields.length === 0) return <p className="text-sm text-paper-400">Trò chơi này không có gì để tùy chỉnh.</p>
   return (
     <div className="grid gap-4 sm:grid-cols-2">
       {fields.map((f) => {
@@ -88,7 +88,7 @@ export function SettingsForm({ fields, values, onChange, disabled, showErrors = 
           <NumberField
             key={f.key}
             label={f.label}
-            hint={f.help ? `${f.help} (${f.min}-${f.max})` : `Từ ${f.min} đến ${f.max}`}
+            hint={f.help ? `${f.help} (${f.min}–${f.max})` : `Từ ${f.min} đến ${f.max}`}
             error={err}
             disabled={disabled}
             min={f.min}

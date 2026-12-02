@@ -185,13 +185,13 @@ export function ChatPanel({
       </header>
       <div ref={listRef} onScroll={onScroll} className="min-h-40 flex-1 space-y-3 overflow-y-auto px-4 py-3" role="log" aria-live="polite">
         {!canPost ? (
-          <p className="py-8 text-center text-sm text-paper-400">Tham gia phòng để xem và gửi tin nhắn.</p>
+          <p className="py-8 text-center text-sm text-paper-400">Vào phòng để xem và gửi tin nhắn.</p>
         ) : poll.loading && !closed && messages.length === 0 ? (
           <div className="grid place-items-center py-8 text-paper-400"><Spinner label="Đang tải tin nhắn" /></div>
         ) : messages.length === 0 && closed ? (
           <p className="py-8 text-center text-sm text-paper-400">Phòng này không có tin nhắn nào.</p>
         ) : messages.length === 0 ? (
-          <p className="py-8 text-center text-sm text-paper-400">Chưa có tin nhắn nào. Hãy chào mọi người!</p>
+          <p className="py-8 text-center text-sm text-paper-400">Chưa có tin nhắn nào. Chào mọi người một câu nhé!</p>
         ) : (
           messages.map((m) => {
             const mine = m.user.id === user?.id
@@ -219,7 +219,7 @@ export function ChatPanel({
       </div>
       {canPost && closed && (
         <p role="status" className="border-t border-ink-700 p-3 text-center text-xs text-paper-400">
-          Phòng đã kết thúc, trò chuyện đã đóng.
+          Phòng đã kết thúc nên trò chuyện đã đóng.
         </p>
       )}
       {canPost && !closed && (
@@ -252,7 +252,7 @@ export function ChatPanel({
             rows={1}
             maxLength={CHAT_MAX}
             autoComplete="off"
-            placeholder="Nhắn gì đó... (Shift+Enter để xuống dòng)"
+            placeholder="Nhắn gì đó… (Shift+Enter để xuống dòng)"
             onChange={(e) => setText(e.target.value)}
             onKeyDown={(e) => {
               // Enter sends, Shift+Enter breaks the line; never while an IME (Telex/VNI) is composing.

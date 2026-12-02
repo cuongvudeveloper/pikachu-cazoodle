@@ -14,7 +14,7 @@ function PasswordCard() {
   const [submitted, setSubmitted] = useState(false)
   const [busy, setBusy] = useState(false)
   const errors = {
-    current: current ? null : 'Hãy nhập mật khẩu hiện tại.',
+    current: current ? null : 'Bạn chưa nhập mật khẩu hiện tại.',
     next: validatePassword(next),
     confirm: confirm === next ? null : 'Mật khẩu nhập lại chưa khớp.',
   }
@@ -68,14 +68,14 @@ function DeleteCard() {
   const [busy, setBusy] = useState(false)
   const confirm = async () => {
     if (!password) {
-      setError('Hãy nhập mật khẩu để xác nhận.')
+      setError('Bạn cần nhập mật khẩu để xác nhận.')
       return
     }
     setBusy(true)
     try {
       await api.deleteAccount({ password })
       setUser(null)
-      toast.info('Tài khoản đã được xóa.')
+      toast.info('Đã xóa tài khoản.')
       navigate('/', { replace: true })
     } catch (err) {
       toast.fromError(err)
@@ -85,7 +85,7 @@ function DeleteCard() {
   return (
     <Card className="border-lacquer-500/30">
       <CardTitle className="mb-1 text-lacquer-400">Xóa tài khoản</CardTitle>
-      <p className="mb-4 text-sm text-paper-300">Hành động này không thể hoàn tác. Hồ sơ và thành tích của bạn sẽ bị xóa.</p>
+      <p className="mb-4 text-sm text-paper-300">Bạn sẽ không thể hoàn tác. Hồ sơ và thành tích của bạn sẽ bị xóa.</p>
       <Button variant="danger" onClick={() => { setPassword(''); setError(null); setOpen(true) }}>
         Xóa tài khoản của tôi
       </Button>
@@ -110,7 +110,7 @@ export function Component() {
   if (!user) return <Navigate to="/login?next=%2Fsettings" replace />
   return (
     <div className="mx-auto max-w-2xl space-y-6 px-4 py-8">
-      <PageHeader eyebrow="Tài khoản" title="Cài đặt" description={`Đăng nhập với tên @${user.username}.`} />
+      <PageHeader eyebrow="Tài khoản" title="Cài đặt" description={`Bạn đang đăng nhập với tên @${user.username}.`} />
       <Card>
         <CardTitle className="mb-4">Hồ sơ</CardTitle>
         <ProfileForm user={user} />

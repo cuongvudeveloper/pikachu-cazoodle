@@ -36,7 +36,7 @@ function StatsCard({ stats }: { stats: GameStats }) {
         <Link to={`/games/${stats.gameId}`} className="hover:text-brass-300">{meta?.name ?? stats.gameId}</Link>
       </h3>
       <dl className="grid grid-cols-3 gap-3">
-        <Figure label="Điểm hạng" value={formatNumber(stats.rating)} />
+        <Figure label="Điểm Elo" value={formatNumber(stats.rating)} />
         <Figure label="Số trận" value={stats.played} />
         <Figure label="Thắng" value={`${stats.wins} (${winRate}%)`} />
         <Figure label="Điểm cao nhất" value={formatNumber(stats.bestScore)} />
@@ -107,7 +107,7 @@ export function Component() {
                   Thành tích
                 </h2>
                 {stats.length === 0 ? (
-                  <EmptyState title="Chưa có thống kê" description={`${shown.displayName} chưa chơi trận nào. ${games.length ? 'Hãy rủ họ vào một ván!' : ''}`} />
+                  <EmptyState title="Chưa có thống kê" description={`${shown.displayName} chưa chơi trận nào. ${games.length ? 'Rủ họ vào chơi một trận nhé!' : ''}`} />
                 ) : (
                   <div className="grid gap-4 md:grid-cols-2">
                     {stats.map((s) => (

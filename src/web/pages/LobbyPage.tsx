@@ -26,9 +26,9 @@ export function Component() {
   return (
     <div className="mx-auto max-w-5xl space-y-6 px-4 py-8">
       <PageHeader
-        eyebrow="Sảnh chờ"
+        eyebrow="Sảnh"
         title="Tất cả phòng"
-        description="Vào một phòng đang chờ, hoặc xem các trận đang diễn ra."
+        description="Vào chơi ở một phòng đang chờ, hoặc vào xem các trận đang diễn ra."
         actions={<LinkButton to="/games">Tạo phòng mới</LinkButton>}
       />
       <div className="flex flex-wrap items-center gap-3">
@@ -40,7 +40,7 @@ export function Component() {
         />
         <Tabs
           label="Lọc theo trò chơi"
-          items={[{ value: 'all', label: 'Tất cả trò' }, ...games.map((g) => ({ value: g.id as string, label: `${g.icon} ${g.name}` }))]}
+          items={[{ value: 'all', label: 'Tất cả trò chơi' }, ...games.map((g) => ({ value: g.id as string, label: `${g.icon} ${g.name}` }))]}
           value={game}
           onChange={setGame}
         />

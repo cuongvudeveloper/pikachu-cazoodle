@@ -8,9 +8,9 @@ import { Avatar, Button, Input, useToast } from '../ui'
 const SWATCHES = ['#e1b75a', '#d24a3e', '#4cc9a0', '#5b8def', '#b07cf0', '#f08a5d', '#3fb4c4', '#e66fa0', '#9aa7c7', '#8bc34a']
 
 const IMAGE_ERRORS: Record<AvatarImageError['reason'], string> = {
-  not_image: 'Tệp đã chọn không phải là ảnh.',
+  not_image: 'Tệp bạn chọn không phải ảnh. Hãy chọn một tệp ảnh.',
   too_large: 'Ảnh quá lớn. Hãy chọn ảnh dưới 20 MB.',
-  unreadable: 'Không đọc được ảnh này. Hãy thử ảnh JPG hoặc PNG khác.',
+  unreadable: 'Không đọc được ảnh này. Bạn thử một ảnh JPG hoặc PNG khác.',
 }
 
 /**
@@ -27,7 +27,7 @@ export function ProfileForm({ user, onSaved }: { user: AuthUser; onSaved?: (u: A
   const [avatarUrl, setAvatarUrl] = useState(user.avatarUrl)
   const [avatarBusy, setAvatarBusy] = useState(false)
   const fileInput = useRef<HTMLInputElement>(null)
-  const nameError = displayName.trim().length === 0 ? 'Tên hiển thị không được để trống.' : null
+  const nameError = displayName.trim().length === 0 ? 'Hãy nhập tên hiển thị.' : null
   const dirty = displayName !== user.displayName || bio !== user.bio || color !== user.avatarColor
 
   const save = async () => {
@@ -72,7 +72,7 @@ export function ProfileForm({ user, onSaved }: { user: AuthUser; onSaved?: (u: A
   const removeAvatar = async () => {
     setAvatarBusy(true)
     try {
-      applyAvatar(await api.removeAvatar(), 'Đã xoá ảnh đại diện.')
+      applyAvatar(await api.removeAvatar(), 'Đã xóa ảnh đại diện.')
     } catch (err) {
       toast.fromError(err)
     } finally {
@@ -110,7 +110,7 @@ export function ProfileForm({ user, onSaved }: { user: AuthUser; onSaved?: (u: A
             </Button>
             {avatarUrl && (
               <Button type="button" size="sm" variant="ghost" disabled={avatarBusy} onClick={() => void removeAvatar()}>
-                Xoá ảnh
+                Xóa ảnh
               </Button>
             )}
           </div>

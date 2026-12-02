@@ -37,7 +37,7 @@ function OverBody({ dialog, anonymousHint }: { dialog: Extract<PikachuDialog, { 
         <p>Bạn đã qua hết {PIKACHU_LEVELS} bàn. Tổng điểm: {score}</p>
       )}
       {dialog.reason === 'no_shuffles' && (
-        <p>Không còn cặp nào ghép được và bạn đã hết lượt đổi. Điểm: {score}</p>
+        <p>Không còn cặp nào nối được và bạn đã hết lượt đổi. Điểm: {score}</p>
       )}
       {dialog.reason === 'time_up' && <p>Thời gian của bàn {dialog.level} đã hết. Điểm: {score}</p>}
       {anonymousHint && dialog.score > 0 && (
@@ -137,7 +137,7 @@ export function PikachuDialogs({
           </>
         }
       >
-        <p className="text-paper-200">Ván hiện tại sẽ bị hủy và bắt đầu lại từ bàn 1.</p>
+        <p className="text-paper-200">Trận hiện tại sẽ bị hủy và bạn chơi lại từ bàn 1.</p>
       </Modal>
     )
   }
@@ -167,11 +167,11 @@ export function PikachuDialogs({
           Đang chơi bàn <Strong>{cols}×{rows}</Strong>.
         </p>
         <p>
-          Chế độ tự động chọn bàn lớn nhất mà ngón tay còn bấm chính xác được. Bàn đầy đủ 16×9 giống máy tính sẽ có ô
-          nhỏ hơn nhiều trên điện thoại.
+          Chế độ tự động chọn bàn lớn nhất mà bạn vẫn bấm chính xác được bằng ngón tay. Bàn đầy đủ 16×9 như trên máy tính
+          sẽ có ô nhỏ hơn nhiều trên điện thoại.
         </p>
         <p className="text-paper-300">
-          <i>Đổi cỡ sẽ chơi lại bàn hiện tại, điểm và số bàn được giữ nguyên.</i>
+          <i>Đổi cỡ sẽ chơi lại bàn hiện tại; điểm và số bàn được giữ nguyên.</i>
         </p>
       </div>
     </Modal>

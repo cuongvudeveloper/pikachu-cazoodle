@@ -11,7 +11,7 @@ export function EventDrawer({ open, onClose, state, nameOf }: { open: boolean; o
   }, [open, state.moveCount])
   return (
     <aside
-      aria-label="Diễn biến ván đấu"
+      aria-label="Diễn biến trận"
       aria-hidden={!open}
       inert={!open}
       className={`ludo-drawer absolute bottom-0 right-0 top-11 z-30 flex w-80 max-w-[85%] flex-col gap-2 rounded-tl-2xl border-l border-t border-[#5c1f28] bg-[#17060a]/95 p-3 text-[#fbeee6] shadow-2xl backdrop-blur ${open ? 'translate-x-0' : 'pointer-events-none translate-x-full'}`}
@@ -23,7 +23,7 @@ export function EventDrawer({ open, onClose, state, nameOf }: { open: boolean; o
         </button>
       </div>
       {state.log.length === 0 ? (
-        <p className="rounded-xl bg-black/30 px-3 py-2 text-sm text-[#e3b9ad]/70">Chưa có diễn biến nào. Hãy gieo xúc xắc để bắt đầu!</p>
+        <p className="rounded-xl bg-black/30 px-3 py-2 text-sm text-[#e3b9ad]/70">Chưa có diễn biến nào. Gieo xúc xắc để bắt đầu nhé!</p>
       ) : (
         <ol ref={list} aria-label="Diễn biến" className="min-h-0 flex-1 space-y-1 overflow-y-auto rounded-xl bg-black/30 px-3 py-2 text-sm leading-relaxed">
           {state.log.map((ev, i) => (

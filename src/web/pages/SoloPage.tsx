@@ -16,7 +16,7 @@ export function Component() {
 
   if (loading) return <div className="mx-auto max-w-3xl px-4 py-8"><Skeleton className="h-64" /></div>
   if (error) return <div className="mx-auto max-w-xl px-4 py-12"><ErrorState error={error} onRetry={retry} /></div>
-  if (!meta || !Solo) return <NotFoundView title="Trò chơi này chưa có chế độ chơi đơn" />
+  if (!meta || !Solo) return <NotFoundView title="Trò chơi này chưa có chế độ chơi một mình" />
 
   return (
     <div>
@@ -24,12 +24,12 @@ export function Component() {
         <Link to={`/games/${meta.id}`} className="text-paper-300 hover:text-brass-300">
           &larr; {meta.name}
         </Link>
-        <Badge tone="neutral">Chơi đơn</Badge>
+        <Badge tone="neutral">Chơi một mình</Badge>
         {!authLoading && !user && (
           <span className="text-paper-400">
-            Bạn chưa đăng nhập,{' '}
+            Bạn chưa đăng nhập.{' '}
             <Link to={`/login?next=${encodeURIComponent(`/solo/${meta.id}`)}`} className="text-brass-300 hover:underline">
-              đăng nhập
+              Đăng nhập
             </Link>{' '}
             để lưu kết quả.
           </span>

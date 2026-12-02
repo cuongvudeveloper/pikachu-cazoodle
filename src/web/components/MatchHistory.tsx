@@ -24,7 +24,7 @@ function MatchRow({ match, username }: { match: MatchSummary; username: string }
           {meta?.icon ?? '🎲'}
         </span>
         <div className="min-w-0 flex-1 basis-40">
-          <p className="truncate font-semibold text-paper-50">{match.roomName ?? (match.mode === 'solo' ? 'Chơi đơn' : `Trận #${match.id}`)}</p>
+          <p className="truncate font-semibold text-paper-50">{match.roomName ?? (match.mode === 'solo' ? 'Chơi một mình' : `Trận #${match.id}`)}</p>
           <p className="flex flex-wrap items-center gap-x-3 text-xs text-paper-400">
             <span>{meta?.name ?? match.gameId}</span>
             <span>{formatDateTime(match.endedAt)}</span>
@@ -35,7 +35,7 @@ function MatchRow({ match, username }: { match: MatchSummary; username: string }
         </div>
         {mine && (
           <div className="flex items-center gap-2">
-            <Badge tone={won ? 'brass' : 'neutral'}>{match.mode === 'solo' ? 'Solo' : `Hạng ${mine.placement}/${match.participants.length}`}</Badge>
+            <Badge tone={won ? 'brass' : 'neutral'}>{match.mode === 'solo' ? 'Một mình' : `Hạng ${mine.placement}/${match.participants.length}`}</Badge>
             <span className="font-display text-lg font-semibold tabular-nums text-paper-50">{formatNumber(mine.score)}</span>
             {match.ranked && (
               <Badge tone={mine.ratingDelta > 0 ? 'jade' : mine.ratingDelta < 0 ? 'lacquer' : 'neutral'}>{signed(mine.ratingDelta)}</Badge>
@@ -78,7 +78,7 @@ export function MatchHistory({ username }: { username: string }) {
     <section aria-labelledby="history-h" className="space-y-3">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h2 id="history-h" className="font-display text-2xl font-semibold text-paper-50">
-          Lịch sử trận đấu
+          Lịch sử trận
         </h2>
         <Tabs
           size="sm"
@@ -93,7 +93,7 @@ export function MatchHistory({ username }: { username: string }) {
       ) : first.data === undefined ? (
         <SkeletonList rows={4} />
       ) : items.length === 0 ? (
-        <EmptyState icon={<SwordsIcon />} title="Chưa có trận nào" description="Các trận đã chơi sẽ hiện ở đây." />
+        <EmptyState icon={<SwordsIcon />} title="Chưa có trận nào" description="Các trận bạn đã chơi sẽ hiện ở đây. Vào sảnh để chơi trận đầu tiên nhé." />
       ) : (
         <>
           <ul className="space-y-2">

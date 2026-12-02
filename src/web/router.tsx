@@ -6,8 +6,8 @@ import { Spinner } from './ui'
 /** Shown by the data router while the initial route modules load. */
 function HydrateFallback() {
   return (
-    <div className="grid min-h-dvh place-items-center bg-ink-950" role="status" aria-label="Đang tải">
-      <Spinner size={32} label="Đang tải" />
+    <div className="grid min-h-dvh place-items-center bg-ink-950" role="status" aria-label="Đang tải…">
+      <Spinner size={32} label="Đang tải…" />
     </div>
   )
 }

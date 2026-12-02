@@ -23,7 +23,7 @@ export interface HudProps {
 /** Level, shuffle lives, score, personal best and (in rooms) the room clock. */
 export function Hud({ hud, roomSeconds = null }: HudProps) {
   return (
-    <div className="pk-hud" aria-label="Chỉ số ván chơi">
+    <div className="pk-hud" aria-label="Chỉ số trận">
       <Stat label="Bàn" value={hud?.level ?? 1} tone="level" />
       <Stat label="Lượt đổi" value={hud?.blood ?? 0} tone="blood" />
       <Stat label="Điểm" value={hud?.score ?? 0} tone="score" />

@@ -78,7 +78,7 @@ describe('WaitingView', () => {
   it('offers visitors a join button instead of member controls', () => {
     const { onJoin } = mount(room({ me: null }), null)
     expect(screen.queryByRole('button', { name: 'Bắt đầu trận' })).toBeNull()
-    fireEvent.click(screen.getByRole('button', { name: 'Tham gia chơi' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Vào chơi' }))
     expect(onJoin).toHaveBeenCalledWith(false)
     fireEvent.click(screen.getByRole('button', { name: 'Vào xem' }))
     expect(onJoin).toHaveBeenLastCalledWith(true)

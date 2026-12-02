@@ -32,11 +32,11 @@ describe('calloutFor', () => {
       { type: 'move', user: 'a', horse: 0, from: 1, to: 4, dir: 1 },
       { type: 'capture', user: 'a', victim: 'b', horse: 2 },
     ]
-    expect(calloutFor(events, nameOf, 'b')).toMatchObject({ title: 'Đá ngựa!', tone: 'red', detail: 'A đá ngựa của Bạn về chuồng' })
+    expect(calloutFor(events, nameOf, 'b')).toMatchObject({ title: 'Đá ngựa!', tone: 'red', detail: 'A đá ngựa của bạn về chuồng' })
   })
 
   it('announces entering, home steps, extra rolls and lost turns', () => {
-    expect(calloutFor([{ type: 'enter', user: 'a', horse: 1 }], nameOf, null)?.title).toBe('Xuất quân!')
+    expect(calloutFor([{ type: 'enter', user: 'a', horse: 1 }], nameOf, null)?.title).toBe('Xuất chuồng!')
     expect(calloutFor([{ type: 'home', user: 'a', horse: 0, step: 3 }], nameOf, null)?.title).toBe('Lên bậc 3!')
     expect(calloutFor([roll('a', 6), { type: 'extra', user: 'a' }], nameOf, null)?.title).toBe('Thêm lượt!')
     expect(calloutFor([{ type: 'pass', user: 'a', reason: 'timeout' }], nameOf, null)?.detail).toContain('Hết giờ')

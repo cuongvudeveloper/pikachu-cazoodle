@@ -1,6 +1,6 @@
 import { LinkButton } from '../ui'
 
-export function NotFoundView({ title = 'Không tìm thấy trang', description = 'Đường dẫn này không tồn tại hoặc đã bị di chuyển.' }: { title?: string; description?: string }) {
+export function NotFoundView({ title = 'Không tìm thấy trang', description = 'Trang này không tồn tại hoặc đã được chuyển đi chỗ khác.' }: { title?: string; description?: string }) {
   return (
     <div className="mx-auto flex max-w-lg flex-col items-center gap-4 px-4 py-24 text-center">
       <p className="font-display text-8xl font-semibold text-brass-400/80" aria-hidden="true">

@@ -33,7 +33,7 @@ export function Component() {
       <PageHeader
         eyebrow="Bảng vàng"
         title="Xếp hạng"
-        description={selected.rankingMetric === 'rating' ? 'Xếp theo điểm hạng (Elo) từ các trận có tính hạng.' : 'Xếp theo tổng điểm tích lũy từ các trận có tính hạng.'}
+        description={selected.rankingMetric === 'rating' ? 'Xếp theo điểm Elo từ các trận tính hạng.' : 'Xếp theo tổng điểm tích lũy từ các trận tính hạng.'}
       />
       <div className="flex flex-wrap items-center gap-3">
         <Tabs
@@ -59,7 +59,7 @@ export function Component() {
               <EmptyState
                 icon={<TrophyIcon />}
                 title="Bảng xếp hạng còn trống"
-                description={period === 'week' ? 'Tuần này chưa có trận tính hạng nào. Vào chơi để dẫn đầu!' : 'Chưa ai có trận tính hạng. Vào chơi để ghi tên mình.'}
+                description={period === 'week' ? 'Tuần này chưa có trận tính hạng nào. Vào chơi để dẫn đầu!' : 'Chưa ai chơi trận tính hạng nào. Vào chơi để ghi tên mình lên bảng!'}
               />
             ) : (
               <LeaderboardTable entries={d.entries} metric={d.metric} highlightUserId={user?.id} />

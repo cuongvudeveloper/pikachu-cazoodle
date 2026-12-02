@@ -76,8 +76,8 @@ export function Controls({ hud, onShuffle, onHint, onSize, onReplay }: ControlsP
         label="Gợi ý"
         hint={
           spent
-            ? `Đã dùng hết ${hintLimit} lượt gợi ý của ván này`
-            : `Gợi ý một cặp, còn ${hintsLeft}/${hintLimit} lượt cho cả ván`
+            ? `Đã dùng hết ${hintLimit} lượt gợi ý của trận này`
+            : `Gợi ý một cặp, còn ${hintsLeft}/${hintLimit} lượt cho cả trận`
         }
         onClick={onHint}
         className={cx(spent && 'is-spent')}

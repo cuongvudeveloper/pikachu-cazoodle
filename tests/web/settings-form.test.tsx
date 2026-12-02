@@ -14,7 +14,7 @@ describe('validateSettings', () => {
 
   it('flags out-of-range, off-step, NaN and unknown select values', () => {
     expect(validateSettings(fields, { turnSeconds: 5, extraTurn: true, speed: 'normal' }).turnSeconds).toMatch(/từ 10 đến 60/)
-    expect(validateSettings(fields, { turnSeconds: 33, extraTurn: true, speed: 'normal' }).turnSeconds).toMatch(/bội của 5/)
+    expect(validateSettings(fields, { turnSeconds: 33, extraTurn: true, speed: 'normal' }).turnSeconds).toMatch(/bước 5/)
     expect(hasErrors(validateSettings(fields, { turnSeconds: NaN, extraTurn: true, speed: 'normal' }))).toBe(true)
     expect(validateSettings(fields, { turnSeconds: 30, extraTurn: true, speed: 'warp' }).speed).toBeDefined()
   })
