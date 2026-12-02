@@ -857,8 +857,8 @@ function GDragon() {
       shoes="#f2f2f2"
       head={
         <>
-          <Hair c="#f3e3a1" />
-          <Bx s={[0.2, 0.05, 0.06]} p={[0.02, 0.09, 0.1]} r={[0.3, 0, -0.25]} c="#f3e3a1" rough={0.85} />
+          <Hair c="#facc15" />
+          <Bx s={[0.2, 0.05, 0.06]} p={[0.02, 0.09, 0.1]} r={[0.3, 0, -0.25]} c="#facc15" rough={0.85} />
           <Shades />
           {[-1, 1].map((s) => (
             <Sp key={s} s={0.014} p={[s * 0.15, -0.045, 0]} c={SILVER} metal={0.9} rough={0.2} shadow={false} />
@@ -896,10 +896,10 @@ function Taeyang() {
       shoes="#111111"
       head={
         <>
-          <Sp s={[0.152, 0.13, 0.152]} p={[0, 0.03, -0.03]} c="#2a2a2e" rough={0.9} />
+          <Sp s={[0.152, 0.13, 0.152]} p={[0, 0.03, -0.03]} c="#b91c1c" rough={0.9} />
           {/* Mohawk ridge */}
           <Spikes
-            c="#17171a"
+            c="#dc2626"
             list={[
               [0, 0.14, 0.06, 0.3, 0, 0.1],
               [0, 0.15, 0, 0, 0, 0.12],
@@ -936,7 +936,7 @@ function Daesung() {
       eyes={false}
       head={
         <>
-          <Hair c="#4a3020" />
+          <Hair c="#2563eb" />
           {/* Crescent eye-smile */}
           {[-1, 1].flatMap((s) => [-1, 1].map((d) => <Bx key={`${s}${d}`} s={[0.03, 0.008, 0.01]} p={[s * 0.055 + d * 0.012, 0.012, 0.143]} r={[0, 0, d * -0.6]} c="#1c1c1c" shadow={false} />))}
           <Mouth smile />
@@ -966,8 +966,8 @@ function Top() {
       shoes={BLACK}
       head={
         <>
-          <Hair c="#6d4aa3" y={0.04} />
-          <Bx s={[0.17, 0.035, 0.09]} p={[0, 0.12, 0.04]} r={[0.2, 0, 0]} c="#6d4aa3" rough={0.85} />
+          <Hair c="#f5f5f5" y={0.04} />
+          <Bx s={[0.17, 0.035, 0.09]} p={[0, 0.12, 0.04]} r={[0.2, 0, 0]} c="#f5f5f5" rough={0.85} />
           <Shades c="#1a1030" />
           <Bx s={[0.04, 0.01, 0.01]} p={[0.015, -0.06, 0.14]} r={[0, 0, 0.2]} c="#8a3a2f" shadow={false} />
         </>
