@@ -32,6 +32,17 @@ export function nextDelay(baseMs: number, failures: number, maxMs = 30_000): num
   return Math.min(maxMs, baseMs * 2 ** failures)
 }
 
+/** Cheap deep equality for JSON payloads (poll responses are plain JSON). */
+function sameData(a: unknown, b: unknown): boolean {
+  if (Object.is(a, b)) return true
+  if (typeof a !== 'object' || typeof b !== 'object' || a === null || b === null) return false
+  try {
+    return JSON.stringify(a) === JSON.stringify(b)
+  } catch {
+    return false
+  }
+}
+
 interface State<T> {
   key: string
   data: T | undefined
@@ -96,7 +107,12 @@ export function usePolling<T>(
           return
         }
         failures = 0
-        setState({ key, data, error: null, settled: true, failures: 0 })
+        // An identical payload keeps the previous state object, so React skips the re-render.
+        setState((s) =>
+          s.key === key && s.settled && s.error === null && s.failures === 0 && sameData(s.data, data)
+            ? s
+            : { key, data, error: null, settled: true, failures: 0 },
+        )
       } catch (err) {
         if (cancelled) return
         if (mine.signal.aborted || isAbortError(err)) {

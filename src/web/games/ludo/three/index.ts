@@ -1,7 +1,25 @@
 // Entry point of the 3D Ludo view. Everything here is cheap to import: three.js only loads when
 // `LazyBoard3D` is first rendered (wrap it in <Suspense>).
 import { lazy } from 'react'
+import { webglAvailable } from './ViewToggle'
 
-export const LazyBoard3D = lazy(() => import('./Board3D'))
+const loadBoard3D = () => import('./Board3D')
+export const LazyBoard3D = lazy(loadBoard3D)
+
+/**
+ * Fetches the 3D chunk when the browser is idle so switching to 3D is instant. Skipped on Data Saver
+ * and on devices without WebGL. Safe to call repeatedly (the import is cached).
+ */
+export function prefetchBoard3D(): () => void {
+  const conn = (navigator as Navigator & { connection?: { saveData?: boolean } }).connection
+  if (conn?.saveData || !webglAvailable()) return () => undefined
+  const run = () => void loadBoard3D().catch(() => undefined)
+  if (typeof requestIdleCallback === 'function') {
+    const id = requestIdleCallback(run, { timeout: 5000 })
+    return () => cancelIdleCallback(id)
+  }
+  const t = setTimeout(run, 2000)
+  return () => clearTimeout(t)
+}
 export type { Board3DProps, LegalMove3D } from './Board3D'
 export { ViewToggle, useLudoView, webglAvailable, type LudoView } from './ViewToggle'

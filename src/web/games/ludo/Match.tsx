@@ -24,7 +24,7 @@ import { RulesModal } from './RulesModal'
 import { buildSeatInfos, readLudoState } from './seats'
 import { playSfx, useMuted, type Sfx } from './sound'
 import { TurnHud } from './TurnHud'
-import { LazyBoard3D, ViewToggle, useLudoView } from './three'
+import { LazyBoard3D, ViewToggle, prefetchBoard3D, useLudoView } from './three'
 
 const TYPING = /^(INPUT|TEXTAREA|SELECT|BUTTON|A)$/
 
@@ -62,6 +62,7 @@ export default function LudoMatch({ room, serverNow, me, refresh, onRoomUpdate, 
   const [resultsOpen, setResultsOpen] = useState(true)
 
   const { view } = useLudoView()
+  useEffect(() => prefetchBoard3D(), [])
   const latest = useFreshestState(readLudoState(room))
   // Each snapshot waits until the previous one's animations (dice, walk, kick) have finished.
   const msFor = useCallback(
