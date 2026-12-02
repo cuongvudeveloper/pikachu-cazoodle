@@ -28,6 +28,7 @@ import type { LudoSettings, LudoState } from '../../../../shared/games/ludo/type
 import { GRID, positionCell, positionPoint, spotKey, stableBlock, type Cell, type Point } from '../geometry'
 import { seatScore, textOn, type SeatInfo } from '../seats'
 import { WALK_STEP_MS, horseKey, useTokenWalk } from '../useTokenWalk'
+import { Baked } from './bake'
 import { CharacterFigure } from './Figures'
 import { glossMat, isLowPower, mix } from './parts'
 import { Atmosphere, BRASS, Dust, Lights, TOP, Table, glowTexture } from './Scenery'
@@ -232,15 +233,18 @@ function Stable({ seat, info, viewSeat, active, reducedMotion }: { seat: number;
           raycast={noRaycast}
         />
       )}
-      {[0, 1, 2, 3].map((h) => {
-        const [sx, sz] = toWorld(positionPoint(seat, -1, h, viewSeat))
-        return (
-          <group key={h} position={[sx - cx, 0.068, sz - cz]}>
-            <mesh geometry={HOLE_GEO} material={HOLE_MAT} />
-            <mesh geometry={HOLE_RING_GEO} material={glossMat(BRASS, 0.3, 0.8, 0.4)} />
-          </group>
-        )
-      })}
+      {/* Static: the 8 slot meshes merge into 2 draw calls. */}
+      <Baked cacheKey={`holes|${seat}|${viewSeat}`}>
+        {[0, 1, 2, 3].map((h) => {
+          const [sx, sz] = toWorld(positionPoint(seat, -1, h, viewSeat))
+          return (
+            <group key={h} position={[sx - cx, 0.068, sz - cz]}>
+              <mesh geometry={HOLE_GEO} material={HOLE_MAT} />
+              <mesh geometry={HOLE_RING_GEO} material={glossMat(BRASS, 0.3, 0.8, 0.4)} />
+            </group>
+          )
+        })}
+      </Baked>
     </group>
   )
 }
@@ -261,8 +265,11 @@ const SQUARE_TOP_GEO = new RoundedBoxGeometry(0.72, 0.05, 0.72, 2, 0.02)
 function Cells({ infos, viewSeat }: { infos: SeatInfo[]; viewSeat: number }) {
   const cells = useMemo(() => deriveCells(viewSeat), [viewSeat])
   const colorOf = (seat: number) => infos.find((i) => i.seat.seat === seat)?.color ?? UNUSED
+  // The track is static per view and seat colours: ~150 cell meshes (plus their shadow pass) merge
+  // into one mesh per material.
+  const colors = [0, 1, 2, 3].map(colorOf).join(',')
   return (
-    <>
+    <Baked cacheKey={`cells|${viewSeat}|${colors}`} receiveShadow>
       {cells.map((c) => {
         const x = c.col + 0.5 - HALF
         const z = c.row + 0.5 - HALF
@@ -284,7 +291,7 @@ function Cells({ infos, viewSeat }: { infos: SeatInfo[]; viewSeat: number }) {
           </group>
         )
       })}
-    </>
+    </Baked>
   )
 }
 
@@ -676,6 +683,49 @@ function CameraRig({ reducedMotion }: { reducedMotion: boolean }) {
   return null
 }
 
+// --- adaptive resolution ---------------------------------------------------------------------
+
+const DPR_STEP = 0.25
+
+/**
+ * Keeps the frame rate up on slow GPUs: drops the canvas pixel ratio a step when a second averages
+ * under ~45 fps and climbs back after several smooth seconds. Fast devices never leave full sharpness.
+ */
+function AdaptiveDpr({ max }: { max: number }) {
+  const setDpr = useThree((s) => s.setDpr)
+  const acc = useRef({ time: 0, frames: 0, dpr: max, good: 0, needGood: 4 })
+  useFrame((_, dt) => {
+    const a = acc.current
+    // A hidden tab or a long main-thread task is not GPU load: drop the sample.
+    if (dt > 0.25) {
+      a.time = 0
+      a.frames = 0
+      return
+    }
+    a.time += dt
+    a.frames++
+    if (a.time < 1) return
+    const fps = a.frames / a.time
+    a.time = 0
+    a.frames = 0
+    if (fps < 45 && a.dpr > 1) {
+      a.dpr = Math.max(1, a.dpr - DPR_STEP)
+      a.good = 0
+      a.needGood = Math.min(30, a.needGood * 2) // back off so it does not oscillate
+      setDpr(a.dpr)
+    } else if (fps > 56 && a.dpr < max) {
+      if (++a.good >= a.needGood) {
+        a.dpr = Math.min(max, a.dpr + DPR_STEP)
+        a.good = 0
+        setDpr(a.dpr)
+      }
+    } else {
+      a.good = 0
+    }
+  })
+  return null
+}
+
 // --- scene -----------------------------------------------------------------------------------
 
 function Scene({ state, infos, viewSeat, legalMoves, busy, reducedMotion, diceCount, spins, held = null, onMove }: Board3DProps) {
@@ -689,6 +739,7 @@ function Scene({ state, infos, viewSeat, legalMoves, busy, reducedMotion, diceCo
   // Chosen once: three allocates the shadow map a single time.
   const [small] = useState(isLowPower)
   const shadowSize = small ? 1024 : 2048
+  const [maxDpr] = useState(() => Math.min(typeof window === 'undefined' ? 1 : window.devicePixelRatio || 1, small ? 1.5 : 2))
   const dustCount = small ? 28 : 56
   const turnSeatNo = state.phase === 'over' ? null : (turnInfo?.seat.seat ?? null)
   const seatColors = useMemo(() => [0, 1, 2, 3].map((n) => infos.find((i) => i.seat.seat === n)?.color ?? UNUSED), [infos])
@@ -757,6 +808,7 @@ function Scene({ state, infos, viewSeat, legalMoves, busy, reducedMotion, diceCo
       })}
       <TableDice state={state} infos={infos} viewSeat={viewSeat} diceCount={diceCount} spins={spins} reducedMotion={reducedMotion} />
       <CameraRig reducedMotion={reducedMotion} />
+      <AdaptiveDpr max={maxDpr} />
     </>
   )
 }

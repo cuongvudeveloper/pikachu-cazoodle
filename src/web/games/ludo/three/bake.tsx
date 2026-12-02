@@ -48,9 +48,10 @@ function bake(root: Group): BakedPart[] | null {
 /**
  * Renders `children` once, merges them and from then on draws only the merged meshes. `children`
  * must be static (no animation, no event handlers) and fully determined by `cacheKey`. Falls back
- * to the live tree if merging fails.
+ * to the live tree if merging fails. Every merged mesh casts shadows; pass `receiveShadow` for
+ * static scenery that pieces stand on.
  */
-export function Baked({ cacheKey, children }: { cacheKey: string; children: ReactNode }) {
+export function Baked({ cacheKey, children, receiveShadow = false }: { cacheKey: string; children: ReactNode; receiveShadow?: boolean }) {
   const [, setVersion] = useState(0)
   const src = useRef<Group>(null)
   const parts = cache.get(cacheKey)
@@ -70,7 +71,7 @@ export function Baked({ cacheKey, children }: { cacheKey: string; children: Reac
     return (
       <group>
         {parts.map((p, i) => (
-          <mesh key={i} geometry={p.geometry} material={p.material} castShadow dispose={null} />
+          <mesh key={i} geometry={p.geometry} material={p.material} castShadow receiveShadow={receiveShadow} dispose={null} />
         ))}
       </group>
     )
