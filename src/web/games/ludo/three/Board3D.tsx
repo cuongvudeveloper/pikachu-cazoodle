@@ -142,6 +142,10 @@ function labelMaterial(text: string, bg: string): SpriteMaterial {
 const PLATE_W = 640
 const PLATE_OUT = HALF + 1.2 // plate distance from the board centre along z (table edge is HALF + 0.45)
 const PLATE_H = 120
+// The seat's chosen character stands on the floor right under its plate; the plate floats above its head.
+const FLOOR_Y = -0.05
+const PLATE_FIGURE_SCALE = 1.3
+const PLATE_Y = 1.35 // plate height above the stable surface, clear of the figure's head
 const plateMaterials = new Map<string, SpriteMaterial>()
 function plateMaterial(badge: string, text: string, color: string, active: boolean): SpriteMaterial {
   const key = `${badge}|${text}|${color}|${active}`
@@ -218,8 +222,13 @@ function Stables({ infos, viewSeat, turnSeat }: { infos: SeatInfo[]; viewSeat: n
               <meshStandardMaterial color={color} transparent opacity={info ? (active ? 0.6 : 0.35) : 0.14} roughness={0.8} emissive={active ? color : '#000000'} emissiveIntensity={active ? 0.35 : 0} />
             </mesh>
             {info && (
+              <group position={[0, FLOOR_Y - (TOP + 0.02), Math.sign(cz) * PLATE_OUT - cz]}>
+                <CharacterFigure id={info.member?.choice} color={color} scale={PLATE_FIGURE_SCALE} />
+              </group>
+            )}
+            {info && (
               <sprite
-                position={[0, 0.45, Math.sign(cz) * PLATE_OUT - cz]}
+                position={[0, PLATE_Y, Math.sign(cz) * PLATE_OUT - cz]}
                 scale={[3.6, 0.675, 1]}
                 material={plateMaterial(
                   info.badge,
