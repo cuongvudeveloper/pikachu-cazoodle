@@ -104,3 +104,19 @@ describe('gif chat messages', () => {
     }
   })
 })
+
+describe('multi-line chat messages', () => {
+  it('keeps line breaks, normalises CRLF and caps blank runs; other control chars stay rejected', async () => {
+    const p = await newPlayer('ml')
+    const room = await createRoom(p, 'pikachu')
+    const post = async (text: string) => {
+      advance(2000)
+      return p.client.post(`/api/rooms/${room.id}/chat`, { text })
+    }
+    const ok = await post('dòng 1\r\ndòng 2\n\n\n\ndòng 3')
+    expect(ok.status).toBe(200)
+    expect((ok.body.message as { text: string }).text).toBe('dòng 1\ndòng 2\n\ndòng 3')
+    expect(await post('tab\there')).toMatchObject({ status: 400, body: { error: 'invalid_body' } })
+    expect(await post('\n\n')).toMatchObject({ status: 400, body: { error: 'invalid_body' } })
+  })
+})

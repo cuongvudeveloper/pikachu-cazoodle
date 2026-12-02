@@ -72,7 +72,7 @@ Quick play never starts a match. The owner, who is the creator, still has to sta
 ## Chat
 
 - Members only. Visitors get `not_member`.
-- Plain text, 1-300 characters after trimming. Control characters (U+0000 to U+001F, U+007F) are rejected.
+- Plain text, 1-300 characters after trimming. Line breaks are allowed (CRLF becomes LF, three or more in a row collapse to one blank line); other control characters (U+0000 to U+001F, U+007F) are rejected. The room composer is a textarea: Enter sends, Shift+Enter adds a line, and Enter is ignored while an IME is composing.
 - A message may also be `gif:<url>`, where the URL is https on `media.giphy.com`, `mediaN.giphy.com` or `i.giphy.com`; anything else with the `gif:` prefix gets `400 invalid_body`. The client renders it as an image only when the URL passes the same allow-list. The composer also has an emoji picker (inserts at the caret).
 - **Pacing:** one message per user per room every 1.5 seconds. Faster posts get `429 rate_limited`.
 - **Retention:** the newest 200 messages per room are kept. The first load returns the newest 50, and later loads use `after` to fetch newer messages.
@@ -84,7 +84,7 @@ Quick play never starts a match. The owner, who is the creator, still has to sta
 ## Presence and direct messages
 
 - **Presence:** `users.last_seen_at` is touched by any authenticated request, at most once per 45 seconds per user. A user is online when seen within 120 seconds (no index: `users` is small). The shell polls `GET /api/presence` (see [architecture](architecture.md#polling-cadences)), which doubles as the heartbeat, so a signed-in open tab is online. The list shows each user's open room (`waiting` or `playing`) or "in the lobby". Capped at 100 users.
-- **Direct messages:** 1-to-1, same text rules as room chat (1-300 characters, no control characters, `gif:` allow-list). Pacing: one message per sender per second across all conversations. Cannot message yourself (`400 bad_request`); an unknown recipient is `404 not_found`. Retention: newest 200 messages per conversation.
+- **Direct messages:** 1-to-1, same text rules as room chat (1-300 characters, line breaks only as control characters, `gif:` allow-list). Pacing: one message per sender per second across all conversations. Cannot message yourself (`400 bad_request`); an unknown recipient is `404 not_found`. Retention: newest 200 messages per conversation.
 - **Read state:** opening a thread marks the peer's messages read, up to the last id the client displayed (`POST /api/dm/:userId/read`), only while the tab is visible. The total unread count comes with the presence poll and badges the nav icon.
 - **Entry points:** the online popover and room member lists (messenger button per user) and profile pages (`Nhắn tin`) open the DM dock (`src/web/components/social/`).
 

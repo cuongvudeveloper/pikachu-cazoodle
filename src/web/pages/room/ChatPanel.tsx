@@ -1,5 +1,5 @@
 import { parseGifMessage } from '../../../shared/giphy'
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import type { ChatMessage } from '../../../shared/api'
 import { api } from '../../lib/api'
 import { useAuth } from '../../lib/auth'
@@ -61,7 +61,7 @@ export function ChatPanel({
   // The server answers 410 room_finished once the room is over: chat is then closed, not broken.
   const [closed, setClosed] = useState(false)
   const [panel, setPanel] = useState<Panel>(null)
-  const inputRef = useRef<HTMLInputElement>(null)
+  const inputRef = useRef<HTMLTextAreaElement>(null)
   const composerRef = useRef<HTMLFormElement>(null)
 
   const poll = usePolling(
@@ -121,6 +121,14 @@ export function ChatPanel({
       document.removeEventListener('keydown', onKey)
     }
   }, [panel])
+
+  // Grow the composer with its content (capped by max-h, then it scrolls).
+  useLayoutEffect(() => {
+    const el = inputRef.current
+    if (!el) return
+    el.style.height = 'auto'
+    el.style.height = `${el.scrollHeight + 2}px`
+  }, [text])
 
   const insertEmoji = (emoji: string) => {
     const el = inputRef.current
@@ -233,7 +241,7 @@ export function ChatPanel({
               {panel === 'gif' ? <GifPicker onPick={(url) => void send(`gif:${url}`)} /> : <EmojiPicker onPick={insertEmoji} />}
             </div>
           )}
-          <div className="flex items-center gap-2">
+          <div className="flex items-end gap-2">
             <button
               type="button"
               aria-label="Chọn biểu tượng cảm xúc"
@@ -255,15 +263,22 @@ export function ChatPanel({
             <label htmlFor={`chat-input-${roomId}`} className="sr-only">
               Tin nhắn
             </label>
-            <input
+            <textarea
               ref={inputRef}
               id={`chat-input-${roomId}`}
               value={text}
+              rows={1}
               maxLength={CHAT_MAX}
               autoComplete="off"
-              placeholder="Nhắn gì đó..."
+              placeholder="Nhắn gì đó... (Shift+Enter để xuống dòng)"
               onChange={(e) => setText(e.target.value)}
-              className="h-10 min-w-0 flex-1 rounded-control border border-ink-600 bg-ink-900 px-3 text-sm text-paper-50 placeholder:text-paper-400 focus:border-brass-400 focus:outline-none"
+              onKeyDown={(e) => {
+                // Enter sends, Shift+Enter breaks the line; never while an IME (Telex/VNI) is composing.
+                if (e.key !== 'Enter' || e.shiftKey || e.nativeEvent.isComposing) return
+                e.preventDefault()
+                if (text.trim() && !sending) void send()
+              }}
+              className="max-h-28 min-h-10 min-w-0 flex-1 resize-none rounded-control border border-ink-600 bg-ink-900 px-3 py-2 text-sm leading-5 text-paper-50 placeholder:text-paper-400 focus:border-brass-400 focus:outline-none"
             />
             <IconButton type="submit" label="Gửi tin nhắn" disabled={!text.trim() || sending} className="bg-brass-400 text-ink-950 hover:bg-brass-300 hover:text-ink-950">
               {sending ? <Spinner size={16} /> : <SendIcon size={18} />}
