@@ -16,6 +16,7 @@ export interface AuthUser {
   username: string
   displayName: string
   avatarColor: string
+  avatarUrl: string | null
   bio: string
   createdAt: number
 }

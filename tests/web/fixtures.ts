@@ -2,7 +2,7 @@ import type { RoomMember, RoomView, UserPublic } from '../../src/shared/api'
 import type { GameMeta } from '../../src/shared/games/types'
 
 export function user(id: number, name = `user${id}`): UserPublic {
-  return { id, username: name, displayName: name, avatarColor: '#e1b75a', createdAt: 0 }
+  return { id, username: name, displayName: name, avatarColor: '#e1b75a', avatarUrl: null, createdAt: 0 }
 }
 
 export function member(id: number, over: Partial<RoomMember> = {}): RoomMember {

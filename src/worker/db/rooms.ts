@@ -35,6 +35,7 @@ export interface MemberRow {
   username: string
   display_name: string
   avatar_color: string
+  avatar_updated_at: number | null
   user_created_at: number
 }
 
@@ -49,7 +50,7 @@ export interface RoomRecord {
 
 export const MAX_ROOM_MEMBERS = 20
 
-const MEMBER_SELECT = `SELECT m.*, u.username, u.display_name, u.avatar_color, u.created_at AS user_created_at
+const MEMBER_SELECT = `SELECT m.*, u.username, u.display_name, u.avatar_color, u.avatar_updated_at, u.created_at AS user_created_at
   FROM room_members m INNER JOIN users u ON u.id = m.user_id`
 
 // Explicit columns: secret_json (Pikachu boards) is only read by loadRoomSecret.
@@ -483,6 +484,7 @@ export interface RoomListRow
   owner_username: string | null
   owner_display_name: string | null
   owner_avatar_color: string | null
+  owner_avatar_updated_at: number | null
   owner_created_at: number | null
   players: number
   spectators: number
@@ -492,7 +494,7 @@ export interface RoomListRow
 const LIST_SELECT = `SELECT r.id, r.game_id, r.name, r.password_hash, r.owner_id, r.status, r.duration_minutes,
     r.created_at, r.started_at, r.ended_at,
     o.username AS owner_username, o.display_name AS owner_display_name,
-    o.avatar_color AS owner_avatar_color, o.created_at AS owner_created_at,
+    o.avatar_color AS owner_avatar_color, o.avatar_updated_at AS owner_avatar_updated_at, o.created_at AS owner_created_at,
     (SELECT COUNT(*) FROM room_members m WHERE m.room_id = r.id AND m.role = 'player') AS players,
     (SELECT COUNT(*) FROM room_members m WHERE m.room_id = r.id AND m.role = 'spectator') AS spectators
   FROM rooms r LEFT JOIN users o ON o.id = r.owner_id`

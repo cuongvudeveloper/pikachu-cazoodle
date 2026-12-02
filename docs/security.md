@@ -20,6 +20,7 @@ This is an internal, casual platform for coworkers. Security and anti-cheat are 
 - **CSRF.** Every non-GET request must carry an `Origin` header equal to the request's origin. If `Origin` is absent, `Sec-Fetch-Site` must be `same-origin`. Otherwise `403 csrf`.
 - **Body size.** 64 KB, checked from `Content-Length` and again on the real bytes (`413 payload_too_large`).
 - **Input validation.** Zod schemas at the edge, then app rules. Control and bidirectional-override characters are rejected in names and text. Bios may contain line breaks.
+- **Profile pictures.** Only WebP, JPEG and PNG are accepted (never SVG). The decoded bytes must start with the signature of the declared type and are at most 40 KB. They are served from `/api/avatars/:id` with the stored type, `nosniff` and the API CSP, so a picture cannot run script.
 - **Ids.** Path ids must be positive integers of at most 15 digits.
 - **Errors.** Stable codes only. An unexpected error returns `internal` with no details, and is logged.
 
@@ -33,7 +34,7 @@ Set by the Worker on every API response:
 - `Content-Security-Policy` (below)
 - `Permissions-Policy: camera=(), microphone=(), geolocation=()`
 - `Cross-Origin-Opener-Policy: same-origin`
-- `Cache-Control: no-store` on `/api/*`
+- `Cache-Control: no-store` on `/api/*`, except `/api/avatars/:id` (versioned URL, `public, max-age=31536000, immutable`)
 - `Strict-Transport-Security: max-age=31536000; includeSubDomains` over HTTPS only
 
 Static files (the SPA shell and assets) get the same headers from `public/_headers`, plus `Cache-Control: public, max-age=31536000, immutable` for `/assets/*`. That file has no COOP or HSTS entry, so static responses do not carry them from this repository.
@@ -56,6 +57,7 @@ Only the limits below exist. Everything else is unthrottled.
 |---|---|---|---|
 | Login | client IP + username | 15 attempts per 10 minutes. Every attempt counts; a success clears the counter. | `429 rate_limited` |
 | Game actions | user | 120 per minute, on `POST /api/rooms/:id/action` | `429 rate_limited` |
+| Avatar upload | user | 10 per 10 minutes, on `POST /api/account/avatar` | `429 rate_limited` |
 | Chat | user + room | one message per 1.5 seconds (see [gameplay](gameplay.md#chat)) | `429 rate_limited` |
 | Direct messages | sender | one message per second (see [gameplay](gameplay.md#presence-and-direct-messages)) | `429 rate_limited` |
 

@@ -8,9 +8,16 @@ export interface UserRow {
   display_name: string
   password_hash: string
   avatar_color: string
+  /** Upload time of the profile picture; NULL when the user has none (migration 0004). */
+  avatar_updated_at: number | null
   bio: string
   created_at: number
   last_seen_at: number | null
+}
+
+/** Versioned picture URL (the version changes on every upload, so responses can be cached forever). */
+export function avatarUrl(id: number, updatedAt: number | null): string | null {
+  return updatedAt === null ? null : `/api/avatars/${id}?v=${updatedAt}`
 }
 
 export function toUserPublic(row: {
@@ -18,6 +25,7 @@ export function toUserPublic(row: {
   username: string
   display_name: string
   avatar_color: string
+  avatar_updated_at: number | null
   created_at: number
 }): UserPublic {
   return {
@@ -25,6 +33,7 @@ export function toUserPublic(row: {
     username: row.username,
     displayName: row.display_name,
     avatarColor: row.avatar_color,
+    avatarUrl: avatarUrl(row.id, row.avatar_updated_at),
     createdAt: row.created_at,
   }
 }
@@ -71,6 +80,38 @@ export async function updateProfile(
     )
     .bind(patch.displayName ?? null, patch.bio ?? null, patch.avatarColor ?? null, id)
     .run()
+}
+
+/** Stores (or replaces) the user's picture and bumps the URL version in one batch. */
+export async function setAvatar(db: D1Database, id: number, mime: string, data: Uint8Array, now: number): Promise<void> {
+  await db.batch([
+    db
+      .prepare(
+        `INSERT INTO user_avatars (user_id, mime, data, updated_at) VALUES (?1, ?2, ?3, ?4)
+         ON CONFLICT (user_id) DO UPDATE SET mime = excluded.mime, data = excluded.data, updated_at = excluded.updated_at`
+      )
+      // D1 documents ArrayBuffer for BLOB binds; copy out exactly the view's bytes.
+      .bind(id, mime, data.slice().buffer, now),
+    db.prepare('UPDATE users SET avatar_updated_at = ? WHERE id = ?').bind(now, id),
+  ])
+}
+
+export async function deleteAvatar(db: D1Database, id: number): Promise<void> {
+  await db.batch([
+    db.prepare('DELETE FROM user_avatars WHERE user_id = ?').bind(id),
+    db.prepare('UPDATE users SET avatar_updated_at = NULL WHERE id = ?').bind(id),
+  ])
+}
+
+export async function loadAvatar(db: D1Database, id: number): Promise<{ mime: string; data: ArrayBuffer } | null> {
+  const row = await db
+    .prepare('SELECT mime, data FROM user_avatars WHERE user_id = ?')
+    .bind(id)
+    .first<{ mime: string; data: ArrayBuffer | number[] }>()
+  if (!row) return null
+  // D1 returns BLOBs as an array of byte values (or an ArrayBuffer, depending on the runtime).
+  const data = Array.isArray(row.data) ? new Uint8Array(row.data).buffer : row.data
+  return { mime: row.mime, data }
 }
 
 export async function updatePasswordHash(db: D1Database, id: number, hash: string): Promise<void> {

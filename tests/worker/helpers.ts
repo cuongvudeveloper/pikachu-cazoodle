@@ -99,6 +99,7 @@ export async function resetDb(): Promise<void> {
     db.prepare('DELETE FROM room_members'),
     db.prepare('DELETE FROM rooms'),
     db.prepare('DELETE FROM sessions'),
+    db.prepare('DELETE FROM user_avatars'),
     db.prepare('DELETE FROM users'),
     db.prepare('DELETE FROM rate_limits'),
   ])

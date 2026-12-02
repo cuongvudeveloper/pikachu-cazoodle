@@ -36,6 +36,7 @@ const MESSAGES: Record<ErrorCode, string> = {
   invalid_username: "Tên đăng nhập gồm 3-24 ký tự: chữ, số và các ký tự _ . ' - ở giữa, không có khoảng trắng.",
   invalid_password: 'Mật khẩu phải dài từ 6 đến 128 ký tự.',
   wrong_password: 'Mật khẩu không đúng.',
+  invalid_image: 'Ảnh không hợp lệ. Hãy chọn ảnh JPG, PNG hoặc WebP.',
   room_full: 'Phòng đã đủ người chơi.',
   room_not_waiting: 'Phòng đã bắt đầu hoặc đã kết thúc.',
   room_finished: 'Phòng này đã kết thúc.',

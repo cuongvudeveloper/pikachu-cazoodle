@@ -1,6 +1,7 @@
 // Typed client for the HTTP contract in src/shared/api.ts. Every method returns the response DTO
 // or throws ApiRequestError carrying the server's machine code.
 import type {
+  AvatarBody,
   ChatBody,
   DmBody,
   DmListResponse,
@@ -122,6 +123,8 @@ export const api = {
   login: (b: LoginBody) => request<MeResponse>('POST', '/auth/login', b),
   logout: () => request<OkResponse>('POST', '/auth/logout'),
   updateProfile: (b: ProfileBody) => request<MeResponse>('PATCH', '/account/profile', b),
+  uploadAvatar: (b: AvatarBody) => request<MeResponse>('POST', '/account/avatar', b),
+  removeAvatar: () => request<MeResponse>('POST', '/account/avatar/delete'),
   changePassword: (b: PasswordBody) => request<OkResponse>('POST', '/account/password', b),
   deleteAccount: (b: DeleteAccountBody) => request<OkResponse>('POST', '/account/delete', b),
 

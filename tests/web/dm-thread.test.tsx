@@ -6,7 +6,7 @@ vi.mock('../../src/web/lib/api', () => ({ api: mocks }))
 
 import { DmThread } from '../../src/web/components/social/DmThread'
 
-const peer = { id: 2, username: 'p', displayName: 'Peer', avatarColor: '#ffffff', createdAt: 0 }
+const peer = { id: 2, username: 'p', displayName: 'Peer', avatarColor: '#ffffff', avatarUrl: null, createdAt: 0 }
 const msg = (id: number, fromId: number) => ({ id, fromId, text: `m${id}`, createdAt: 0 })
 
 beforeEach(() => {

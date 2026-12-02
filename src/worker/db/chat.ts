@@ -15,6 +15,7 @@ interface ChatRow {
   username: string
   display_name: string
   avatar_color: string
+  avatar_updated_at: number | null
   user_created_at: number
 }
 
@@ -27,13 +28,13 @@ function toMessage(r: ChatRow): ChatMessage {
       id: r.user_id,
       username: r.username,
       display_name: r.display_name,
-      avatar_color: r.avatar_color,
+      avatar_color: r.avatar_color, avatar_updated_at: r.avatar_updated_at,
       created_at: r.user_created_at,
     }),
   }
 }
 
-const SELECT = `SELECT m.id, m.text, m.created_at, m.user_id, u.username, u.display_name, u.avatar_color,
+const SELECT = `SELECT m.id, m.text, m.created_at, m.user_id, u.username, u.display_name, u.avatar_color, u.avatar_updated_at,
     u.created_at AS user_created_at
   FROM chat_messages m INNER JOIN users u ON u.id = m.user_id`
 

@@ -35,6 +35,7 @@ interface PeerRow {
   username: string
   display_name: string
   avatar_color: string
+  avatar_updated_at: number | null
   created_at: number
 }
 
@@ -49,7 +50,7 @@ export async function loadThread(
   after: number
 ): Promise<{ peer: PeerRow | null; messages: DirectMessage[] }> {
   const [peerRes, msgRes] = await db.batch([
-    db.prepare('SELECT id, username, display_name, avatar_color, created_at FROM users WHERE id = ?').bind(peerId),
+    db.prepare('SELECT id, username, display_name, avatar_color, avatar_updated_at, created_at FROM users WHERE id = ?').bind(peerId),
     threadStatement(db, me, peerId, after),
   ])
   const rows = rowsOf<MsgRow>(msgRes!).map(toMessage)
@@ -128,6 +129,7 @@ interface ConvRow extends MsgRow {
   username: string
   display_name: string
   avatar_color: string
+  avatar_updated_at: number | null
   user_created_at: number
   unread: number
 }
@@ -143,7 +145,7 @@ export async function listConversations(db: D1Database, me: number): Promise<DmC
            SELECT sender_id AS peer, id FROM direct_messages WHERE recipient_id = ?1
          ) GROUP BY peer ORDER BY last_id DESC LIMIT ${DM_CONVERSATIONS}
        )
-       SELECT c.peer, m.id, m.sender_id, m.text, m.created_at, u.username, u.display_name, u.avatar_color,
+       SELECT c.peer, m.id, m.sender_id, m.text, m.created_at, u.username, u.display_name, u.avatar_color, u.avatar_updated_at,
               u.created_at AS user_created_at,
               COALESCE((SELECT r.unread FROM dm_reads r WHERE r.user_id = ?1 AND r.peer_id = c.peer), 0) AS unread
        FROM c INNER JOIN direct_messages m ON m.id = c.last_id INNER JOIN users u ON u.id = c.peer
@@ -152,7 +154,7 @@ export async function listConversations(db: D1Database, me: number): Promise<DmC
     .bind(me)
     .all<ConvRow>()
   return rowsOf<ConvRow>(res).map((r) => ({
-    peer: toUserPublic({ id: r.peer, username: r.username, display_name: r.display_name, avatar_color: r.avatar_color, created_at: r.user_created_at }),
+    peer: toUserPublic({ id: r.peer, username: r.username, display_name: r.display_name, avatar_color: r.avatar_color, avatar_updated_at: r.avatar_updated_at, created_at: r.user_created_at }),
     last: toMessage(r),
     unread: r.unread,
   }))

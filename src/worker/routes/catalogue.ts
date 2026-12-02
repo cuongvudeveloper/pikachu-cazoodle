@@ -10,7 +10,7 @@ import {
   HISTORY_PAGE_SIZE, decodeCursor, emptyStats, encodeCursor, leaderboardAllTime, leaderboardSince, listUserMatchIds,
   loadMatchSummaries, loadUserStats, overviewStats,
 } from '../db/matches'
-import { findUserByKey, toUserPublic } from '../db/users'
+import { findUserByKey, loadAvatar, toUserPublic } from '../db/users'
 import type { AppEnv } from '../env'
 import { fail } from '../http/errors'
 import { requireId } from '../http/validation'
@@ -22,6 +22,18 @@ const DAY_MS = 24 * 60 * 60 * 1000
 export const catalogueRoutes = new Hono<AppEnv>()
 
 catalogueRoutes.get('/games', (c) => c.json<GamesResponse>({ games: listGames() }))
+
+/**
+ * Profile picture bytes. The URL carries a version (`?v=<upload time>`) that changes on every upload,
+ * so the response is cacheable forever.
+ */
+catalogueRoutes.get('/avatars/:id', async (c) => {
+  const avatar = (await loadAvatar(c.env.DB, requireId(c.req.param('id')))) ?? fail('not_found')
+  return c.body(avatar.data, 200, {
+    'Content-Type': avatar.mime,
+    'Cache-Control': 'public, max-age=31536000, immutable',
+  })
+})
 
 catalogueRoutes.get('/users/:username', async (c) => {
   const db = c.env.DB

@@ -1,3 +1,4 @@
+import { useState } from 'react'
 import type { UserPublic } from '../../shared/api'
 import { cx } from '../lib/cx'
 import { initials } from '../lib/format'
@@ -14,22 +15,39 @@ function textOn(hex: string): string {
 }
 
 export interface AvatarProps {
-  user: Pick<UserPublic, 'displayName' | 'avatarColor'> | { displayName: string; avatarColor: string }
+  user: Pick<UserPublic, 'displayName' | 'avatarColor'> & { avatarUrl?: string | null }
   size?: keyof typeof SIZES
   className?: string
   online?: boolean
 }
 
 export function Avatar({ user, size = 'md', className, online }: AvatarProps) {
+  // A picture that fails to load (deleted meanwhile, offline) falls back to the initials.
+  const [failedUrl, setFailedUrl] = useState<string | null>(null)
+  const url = user.avatarUrl && user.avatarUrl !== failedUrl ? user.avatarUrl : null
   return (
     <span className={cx('relative inline-flex shrink-0', className)}>
-      <span
-        aria-hidden="true"
-        className={cx('inline-grid place-items-center rounded-full font-bold ring-2 ring-ink-900', SIZES[size])}
-        style={{ backgroundColor: user.avatarColor, color: textOn(user.avatarColor) }}
-      >
-        {initials(user.displayName)}
-      </span>
+      {url ? (
+        <img
+          src={url}
+          alt=""
+          aria-hidden="true"
+          loading="lazy"
+          decoding="async"
+          draggable={false}
+          onError={() => setFailedUrl(url)}
+          className={cx('rounded-full object-cover ring-2 ring-ink-900', SIZES[size])}
+          style={{ backgroundColor: user.avatarColor }}
+        />
+      ) : (
+        <span
+          aria-hidden="true"
+          className={cx('inline-grid place-items-center rounded-full font-bold ring-2 ring-ink-900', SIZES[size])}
+          style={{ backgroundColor: user.avatarColor, color: textOn(user.avatarColor) }}
+        >
+          {initials(user.displayName)}
+        </span>
+      )}
       {online !== undefined && (
         <span
           role="img"

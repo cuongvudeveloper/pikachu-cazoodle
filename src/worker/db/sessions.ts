@@ -10,6 +10,7 @@ export interface SessionUser {
   username: string
   display_name: string
   avatar_color: string
+  avatar_updated_at: number | null
   bio: string
   created_at: number
 }
@@ -41,7 +42,7 @@ export async function findSession(
   const [found] = await db.batch([
     db
       .prepare(
-        `SELECT u.id, u.username, u.display_name, u.avatar_color, u.bio, u.created_at
+        `SELECT u.id, u.username, u.display_name, u.avatar_color, u.avatar_updated_at, u.bio, u.created_at
          FROM sessions s INNER JOIN users u ON u.id = s.user_id
          WHERE s.token_hash = ?1 AND s.expires_at > ?2`
       )

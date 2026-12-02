@@ -18,6 +18,7 @@ export const ERROR_STATUS: Record<ApiErrorCode, ContentfulStatusCode> = {
   invalid_username: 400,
   invalid_password: 400,
   wrong_password: 403,
+  invalid_image: 400,
   room_full: 409,
   room_not_waiting: 409,
   room_finished: 410,

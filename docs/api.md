@@ -28,6 +28,8 @@ Related: [architecture](architecture.md) (request flow), [security](security.md)
 | POST | `/api/auth/login` | - | `{ username, password }` | `MeResponse` + cookie | `invalid_credentials`, `rate_limited` |
 | POST | `/api/auth/logout` | opt | - | `OkResponse`, cookie cleared | - |
 | PATCH | `/api/account/profile` | user | `{ displayName?, bio?, avatarColor? }` | `MeResponse` | `invalid_body` |
+| POST | `/api/account/avatar` | user | `{ image }`: data URL, `image/webp`, `image/jpeg` or `image/png`, at most 40 KB decoded (the client crops and scales to 256 px first) | `MeResponse` (`avatarUrl` set) | `invalid_image`, `rate_limited`, `invalid_body` |
+| POST | `/api/account/avatar/delete` | user | - | `MeResponse` (`avatarUrl: null`) | - |
 | POST | `/api/account/password` | user | `{ currentPassword, newPassword }` | `OkResponse` (other sessions revoked) | `wrong_password`, `invalid_password` |
 | POST | `/api/account/delete` | user | `{ password }` | `OkResponse` | `wrong_password` |
 
@@ -36,6 +38,7 @@ Related: [architecture](architecture.md) (request flow), [security](security.md)
 | Method | Path | Auth | Query / body | Success | Notable errors |
 |---|---|---|---|---|---|
 | GET | `/api/games` | - | - | `GamesResponse` | - |
+| GET | `/api/avatars/:id` | - | `v` (ignored; versions the URL) | Picture bytes with the stored `Content-Type` and `Cache-Control: public, max-age=31536000, immutable` | `not_found` (no picture) |
 | GET | `/api/users/:username` | opt | - | `ProfileResponse` (stats per game, 10 recent matches) | `not_found` |
 | GET | `/api/users/:username/matches` | opt | `game?`, `cursor?` | `MatchListResponse` (20 per page) | `bad_request` (unknown `game`), `not_found` |
 | GET | `/api/matches/:id` | opt | - | `MatchDetailResponse` | `not_found` |
@@ -142,7 +145,7 @@ Mapping from `ERROR_STATUS` in `src/worker/http/errors.ts`.
 | `forbidden` | 403 | Defined but not raised by current code |
 | `not_found` | 404 | Unknown route, id, user, match, room or game |
 | `conflict` | 409 | Start roster changed twice, or an action lost the version race three times |
-| `rate_limited` | 429 | Login, action, chat or direct-message pacing limit |
+| `rate_limited` | 429 | Login, action, avatar upload, chat or direct-message pacing limit |
 | `payload_too_large` | 413 | Body over 64 KB |
 | `csrf` | 403 | Cross-origin or missing origin on a non-GET request |
 | `internal` | 500 | Unexpected error, or a Pikachu room without stored boards |
@@ -151,6 +154,7 @@ Mapping from `ERROR_STATUS` in `src/worker/http/errors.ts`.
 | `invalid_username` | 400 | Fails username rules |
 | `invalid_password` | 400 | Password length out of range (account 6-128, room 6-64) |
 | `wrong_password` | 403 | Current password wrong (password change, account delete) |
+| `invalid_image` | 400 | Avatar is not a WebP, JPEG or PNG data URL, its bytes do not match the declared type, or it is over 40 KB |
 | `room_full` | 409 | Room at 20 members, or no free player seat when switching role |
 | `room_not_waiting` | 409 | Lifecycle change attempted after the match started |
 | `room_finished` | 410 | Room is over |

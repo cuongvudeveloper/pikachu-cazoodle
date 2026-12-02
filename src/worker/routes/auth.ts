@@ -8,7 +8,7 @@ import {
 import { clearSessionCookie, requireSessionSecret, startSession } from '../auth/session'
 import { now } from '../clock'
 import { deleteSession, purgeExpiredSessions } from '../db/sessions'
-import { findUserByKey, insertUser, type UserRow } from '../db/users'
+import { avatarUrl, findUserByKey, insertUser, type UserRow } from '../db/users'
 import type { AppEnv, AuthUser } from '../env'
 import { fail } from '../http/errors'
 import { parseJson } from '../http/validation'
@@ -23,6 +23,7 @@ export function toMe(u: UserRow | NonNullable<AuthUser>): MeResponse {
       username: u.username,
       displayName: isRow ? u.display_name : u.displayName,
       avatarColor: isRow ? u.avatar_color : u.avatarColor,
+      avatarUrl: isRow ? avatarUrl(u.id, u.avatar_updated_at) : u.avatarUrl,
       createdAt: isRow ? u.created_at : u.createdAt,
       bio: u.bio,
     },

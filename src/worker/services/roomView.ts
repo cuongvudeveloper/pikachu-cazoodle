@@ -26,7 +26,7 @@ export function toRoomView(rec: RoomRecord, viewerId: number | null, matchId: nu
     const raw = parseJsonSafe(m.progress_json)
     const progress = raw !== null && mustRedact && m.user_id !== viewerId ? game.redactProgress!(raw) : raw
     return {
-      user: toUserPublic({ id: m.user_id, username: m.username, display_name: m.display_name, avatar_color: m.avatar_color, created_at: m.user_created_at }),
+      user: toUserPublic({ id: m.user_id, username: m.username, display_name: m.display_name, avatar_color: m.avatar_color, avatar_updated_at: m.avatar_updated_at, created_at: m.user_created_at }),
       role: m.role,
       state: m.state,
       choice: m.choice,
@@ -71,6 +71,7 @@ export function toSummary(row: RoomListRow, now: number): RoomSummary {
             username: row.owner_username,
             display_name: row.owner_display_name ?? row.owner_username,
             avatar_color: row.owner_avatar_color ?? '#c2410c',
+            avatar_updated_at: row.owner_avatar_updated_at,
             created_at: row.owner_created_at ?? 0,
           })
         : null,

@@ -95,7 +95,7 @@ describe('ChatPanel close button', () => {
 })
 
 describe('ChatPanel messages and pickers', () => {
-  const user = { id: 9, username: 'u', displayName: 'U', avatarColor: '#112233', createdAt: 0 }
+  const user = { id: 9, username: 'u', displayName: 'U', avatarColor: '#112233', avatarUrl: null, createdAt: 0 }
   const msg = (id: number, text: string) => ({ id, user, text, createdAt: 1_700_000_000_000 })
 
   it('renders an allowed gif as an image and a spoofed one as plain text', async () => {
@@ -143,7 +143,7 @@ describe('ChatPanel messages and pickers', () => {
 
 describe('ChatPanel with the room poll newest id', () => {
   it('skips chat requests while nothing is newer and fetches at once when the id grows', async () => {
-    const msg = (id: number) => ({ id, text: `m${id}`, createdAt: 0, user: { id: 9, username: 'u', displayName: 'U', avatarColor: '#000000', createdAt: 0 } })
+    const msg = (id: number) => ({ id, text: `m${id}`, createdAt: 0, user: { id: 9, username: 'u', displayName: 'U', avatarColor: '#000000', avatarUrl: null, createdAt: 0 } })
     mocks.chat.mockResolvedValueOnce({ messages: [msg(1), msg(2)] })
     const { rerender } = render(<ChatPanel roomId={6} canPost newestId={2} />)
     await tick(0)

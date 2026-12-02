@@ -84,6 +84,7 @@ export type ApiErrorCode =
   | 'invalid_username'
   | 'invalid_password'
   | 'wrong_password'
+  | 'invalid_image'
   // rooms
   | 'room_full'
   | 'room_not_waiting'
@@ -123,6 +124,8 @@ export interface UserPublic {
   displayName: string
   /** Hex colour of the generated avatar. */
   avatarColor: string
+  /** Uploaded profile picture (same-origin, versioned), or null to show the initials on avatarColor. */
+  avatarUrl: string | null
   createdAt: number
 }
 
@@ -145,6 +148,11 @@ export interface ProfileBody {
   displayName?: string
   bio?: string
   avatarColor?: string
+}
+
+/** POST /api/account/avatar: the picture as a data URL (image/webp, image/jpeg or image/png, at most 40 KB decoded). */
+export interface AvatarBody {
+  image: string
 }
 
 export interface PasswordBody {

@@ -1,12 +1,22 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { api } from '../lib/api'
 import { useAuth, type AuthUser } from '../lib/auth'
+import { AvatarImageError, prepareAvatar } from '../lib/avatarImage'
 import { cx } from '../lib/cx'
 import { Avatar, Button, Input, useToast } from '../ui'
 
 const SWATCHES = ['#e1b75a', '#d24a3e', '#4cc9a0', '#5b8def', '#b07cf0', '#f08a5d', '#3fb4c4', '#e66fa0', '#9aa7c7', '#8bc34a']
 
-/** Edit display name, bio and avatar colour (PATCH /api/account/profile). */
+const IMAGE_ERRORS: Record<AvatarImageError['reason'], string> = {
+  not_image: 'Tệp đã chọn không phải là ảnh.',
+  too_large: 'Ảnh quá lớn. Hãy chọn ảnh dưới 20 MB.',
+  unreadable: 'Không đọc được ảnh này. Hãy thử ảnh JPG hoặc PNG khác.',
+}
+
+/**
+ * Edit display name, bio and avatar colour (PATCH /api/account/profile). The profile picture is uploaded
+ * or removed right away (POST /api/account/avatar, /avatar/delete), independent of the Save button.
+ */
 export function ProfileForm({ user, onSaved }: { user: AuthUser; onSaved?: (u: AuthUser) => void }) {
   const { setUser } = useAuth()
   const toast = useToast()
@@ -14,6 +24,9 @@ export function ProfileForm({ user, onSaved }: { user: AuthUser; onSaved?: (u: A
   const [bio, setBio] = useState(user.bio)
   const [color, setColor] = useState(user.avatarColor)
   const [busy, setBusy] = useState(false)
+  const [avatarUrl, setAvatarUrl] = useState(user.avatarUrl)
+  const [avatarBusy, setAvatarBusy] = useState(false)
+  const fileInput = useRef<HTMLInputElement>(null)
   const nameError = displayName.trim().length === 0 ? 'Tên hiển thị không được để trống.' : null
   const dirty = displayName !== user.displayName || bio !== user.bio || color !== user.avatarColor
 
@@ -34,6 +47,39 @@ export function ProfileForm({ user, onSaved }: { user: AuthUser; onSaved?: (u: A
     }
   }
 
+  const applyAvatar = (res: { user: AuthUser | null }, message: string) => {
+    if (!res.user) return
+    setAvatarUrl(res.user.avatarUrl)
+    // Only the picture changed on the server: unsaved name/bio/colour edits stay in the form, and the
+    // dialog stays open (onSaved is for the Save button).
+    setUser(res.user)
+    toast.success(message)
+  }
+
+  const uploadAvatar = async (file: File) => {
+    setAvatarBusy(true)
+    try {
+      const image = await prepareAvatar(file)
+      applyAvatar(await api.uploadAvatar({ image }), 'Đã cập nhật ảnh đại diện.')
+    } catch (err) {
+      if (err instanceof AvatarImageError) toast.error(IMAGE_ERRORS[err.reason])
+      else toast.fromError(err)
+    } finally {
+      setAvatarBusy(false)
+    }
+  }
+
+  const removeAvatar = async () => {
+    setAvatarBusy(true)
+    try {
+      applyAvatar(await api.removeAvatar(), 'Đã xoá ảnh đại diện.')
+    } catch (err) {
+      toast.fromError(err)
+    } finally {
+      setAvatarBusy(false)
+    }
+  }
+
   return (
     <form
       className="space-y-5"
@@ -42,10 +88,35 @@ export function ProfileForm({ user, onSaved }: { user: AuthUser; onSaved?: (u: A
         void save()
       }}
     >
-      <div className="flex items-center gap-4">
-        <Avatar user={{ displayName: displayName || user.username, avatarColor: color }} size="xl" />
+      <div className="flex flex-wrap items-center gap-4">
+        <div className="flex flex-col items-center gap-2">
+          <Avatar user={{ displayName: displayName || user.username, avatarColor: color, avatarUrl }} size="xl" />
+          <input
+            ref={fileInput}
+            type="file"
+            accept="image/*"
+            className="sr-only"
+            tabIndex={-1}
+            aria-hidden="true"
+            onChange={(e) => {
+              const file = e.target.files?.[0]
+              e.target.value = '' // picking the same file again still fires change
+              if (file) void uploadAvatar(file)
+            }}
+          />
+          <div className="flex gap-1">
+            <Button type="button" size="sm" variant="secondary" loading={avatarBusy} onClick={() => fileInput.current?.click()}>
+              {avatarUrl ? 'Đổi ảnh' : 'Tải ảnh lên'}
+            </Button>
+            {avatarUrl && (
+              <Button type="button" size="sm" variant="ghost" disabled={avatarBusy} onClick={() => void removeAvatar()}>
+                Xoá ảnh
+              </Button>
+            )}
+          </div>
+        </div>
         <fieldset>
-          <legend className="mb-2 text-sm font-medium text-paper-100">Màu ảnh đại diện</legend>
+          <legend className="mb-2 text-sm font-medium text-paper-100">{avatarUrl ? 'Màu nền ảnh đại diện' : 'Màu ảnh đại diện'}</legend>
           <div className="flex flex-wrap gap-2">
             {SWATCHES.map((c) => (
               <button

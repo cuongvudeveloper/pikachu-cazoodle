@@ -8,11 +8,14 @@ import {
 import { clearSessionCookie, requireUser } from '../auth/session'
 import { deleteOtherSessions } from '../db/sessions'
 import { cleanupRooms, findUserOpenRooms } from '../db/rooms'
-import { deleteUserRow, findUserById, updatePasswordHash, updateProfile } from '../db/users'
+import { decodeAvatar } from '../auth/avatarImage'
+import { now } from '../clock'
+import { deleteAvatar, deleteUserRow, findUserById, setAvatar, updatePasswordHash, updateProfile } from '../db/users'
 import type { AppEnv } from '../env'
 import { fail } from '../http/errors'
 import { parseJson } from '../http/validation'
 import { refreshRoom } from '../services/lifecycle'
+import { LIMITS, enforce } from '../services/rateLimit'
 import { toMe } from './auth'
 
 const profileSchema = z.object({
@@ -20,6 +23,7 @@ const profileSchema = z.object({
   bio: z.string().max(2000).optional(),
   avatarColor: z.string().max(16).optional(),
 })
+const avatarSchema = z.object({ image: z.string().max(60_000) })
 const passwordSchema = z.object({ currentPassword: z.string().max(1024), newPassword: z.string().max(1024) })
 const deleteSchema = z.object({ password: z.string().max(1024) })
 
@@ -36,6 +40,22 @@ accountRoutes.patch('/profile', async (c) => {
     patch.avatarColor = body.avatarColor.toLowerCase()
   }
   await updateProfile(c.env.DB, user.id, patch)
+  return c.json<MeResponse>(toMe((await findUserById(c.env.DB, user.id))!))
+})
+
+/** Upload or replace the profile picture (a small data URL; the client resizes before sending). */
+accountRoutes.post('/avatar', async (c) => {
+  const user = requireUser(c)
+  const body = await parseJson(c, avatarSchema)
+  const image = decodeAvatar(body.image) ?? fail('invalid_image')
+  await enforce(c.env.DB, `avatar:${user.id}`, LIMITS.avatar)
+  await setAvatar(c.env.DB, user.id, image.mime, image.bytes, now())
+  return c.json<MeResponse>(toMe((await findUserById(c.env.DB, user.id))!))
+})
+
+accountRoutes.post('/avatar/delete', async (c) => {
+  const user = requireUser(c)
+  await deleteAvatar(c.env.DB, user.id)
   return c.json<MeResponse>(toMe((await findUserById(c.env.DB, user.id))!))
 })
 

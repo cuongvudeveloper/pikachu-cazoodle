@@ -46,7 +46,7 @@ chatRoutes.post('/rooms/:id/chat', async (c) => {
   const body = (await parseJson(c, bodySchema)) as ChatBody
   const text = cleanChatText(body.text)
   const rec = await openChat(c, user.id)
-  const author = { id: user.id, username: user.username, displayName: user.displayName, avatarColor: user.avatarColor, createdAt: user.createdAt }
+  const author = { id: user.id, username: user.username, displayName: user.displayName, avatarColor: user.avatarColor, avatarUrl: user.avatarUrl, createdAt: user.createdAt }
   const message = await insertMessage(c.env.DB, { roomId: rec.room.id, author, text, now: now(), paceMs: CHAT_PACE_MS })
   if (message === null) return fail('rate_limited')
   return c.json<ChatPostResponse>({ message })

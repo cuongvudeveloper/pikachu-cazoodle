@@ -1,7 +1,7 @@
 # Database
 
 **Last updated:** 2026-12-02
-**Source of truth:** `migrations/0001_init.sql` (schema, CHECKs, indexes, ON DELETE rules) and `src/worker/db/*.ts` (queries).
+**Source of truth:** `migrations/*.sql` (schema, CHECKs, indexes, ON DELETE rules; `0001_init.sql` holds the base schema) and `src/worker/db/*.ts` (queries).
 
 Cloudflare D1 (SQLite). Foreign keys are enforced. All times are INTEGER epoch milliseconds.
 
@@ -10,7 +10,8 @@ Cloudflare D1 (SQLite). Foreign keys are enforced. All times are INTEGER epoch m
 | Table | Rows are | Notes |
 |---|---|---|
 | `games` | one per game id | Seeded with `pikachu` and `ludo`. `rooms`, `matches`, `match_participants` and `user_game_stats` reference it. |
-| `users` | an account | `username_key` is the NFKC + lowercase form used for uniqueness. |
+| `users` | an account | `username_key` is the NFKC + lowercase form used for uniqueness. `avatar_updated_at` (migration `0004`) is NULL without a profile picture, otherwise the upload time, used as the picture URL version. |
+| `user_avatars` | a profile picture | One per user (migration `0004`): `mime` and the image `data` BLOB. Kept apart from `users` so user joins never load image bytes. |
 | `sessions` | a login | Keyed by the SHA-256 of the cookie token. |
 | `rooms` | a room, all states | Holds settings, game state and (Pikachu) the server-only boards. |
 | `room_members` | a seat or spectator slot | Composite key `(room_id, user_id)`. |
@@ -29,6 +30,7 @@ The migration tracking table `d1_migrations` is created by Wrangler, not by the 
 | Column | References | ON DELETE |
 |---|---|---|
 | `sessions.user_id` | `users.id` | CASCADE |
+| `user_avatars.user_id` | `users.id` | CASCADE |
 | `rooms.owner_id` | `users.id` | SET NULL (ownership is reassigned by the app) |
 | `rooms.game_id` | `games.id` | none (restricted) |
 | `room_members.room_id` | `rooms.id` | CASCADE |
@@ -52,6 +54,7 @@ Account deletion (`deleteUserRow` in `src/worker/db/users.ts`) also deletes, in 
 - `users`: username 3-24 characters; display name 1-30; password hash must start with `pbkdf2$`; avatar colour is `#` plus 6 characters; bio at most 500.
 - `rooms`: name 1-60; status in `waiting`, `playing`, `finished`; duration 1-180; `is_quickplay` 0 or 1; a non-waiting room must have `started_at`; `recorded_at` may be set only when the room is `finished`.
 - `room_members`: role in `player`, `spectator`; state in `ready`, `playing`, `eliminated`; `progress_json` at most 20,000 characters.
+- `user_avatars`: `mime` in `image/webp`, `image/jpeg`, `image/png`; `data` 1-40,960 bytes.
 - `chat_messages`, `direct_messages`: text 1-300 characters; a direct message cannot be sent to oneself.
 - `matches`: mode in `room`, `solo`; `ranked` 0 or 1; duration at least 0.
 - `match_participants`: placement at least 1; `eliminated`, `win`, `ranked` are 0 or 1.

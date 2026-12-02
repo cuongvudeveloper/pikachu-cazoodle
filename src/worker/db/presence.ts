@@ -13,6 +13,7 @@ interface UserRow {
   username: string
   display_name: string
   avatar_color: string
+  avatar_updated_at: number | null
   created_at: number
 }
 interface ActivityRow {
@@ -37,7 +38,7 @@ export async function listOnline(
   const [userRes, actRes, unreadRes] = await db.batch([
     db
       .prepare(
-        `SELECT id, username, display_name, avatar_color, created_at FROM users
+        `SELECT id, username, display_name, avatar_color, avatar_updated_at, created_at FROM users
          WHERE last_seen_at > ? ORDER BY last_seen_at DESC LIMIT ${ONLINE_LIMIT}`
       )
       .bind(since),

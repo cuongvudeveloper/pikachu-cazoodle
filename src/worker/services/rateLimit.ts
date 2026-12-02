@@ -12,6 +12,7 @@ export const LIMITS = {
   loginUser: { limit: 15, windowMs: 10 * 60_000 },
   giphy: { limit: 30, windowMs: 60_000 },
   action: { limit: 120, windowMs: 60_000 },
+  avatar: { limit: 10, windowMs: 10 * 60_000 },
 } as const satisfies Record<string, Limit>
 
 /** Records a hit; throws `rate_limited` when the key is over its limit. Old rows are purged now and then. */

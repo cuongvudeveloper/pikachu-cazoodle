@@ -3,6 +3,7 @@ import { deleteCookie, getCookie, setCookie } from 'hono/cookie'
 import type { AppContext, AppEnv } from '../env'
 import { now } from '../clock'
 import { findSession, insertSession, SESSION_TTL_MS } from '../db/sessions'
+import { avatarUrl } from '../db/users'
 import { TOUCH_GAP_MS } from '../db/presence'
 import { fail } from '../http/errors'
 import { isHttps } from '../http/middleware'
@@ -71,7 +72,7 @@ export const loadAuth: MiddlewareHandler<AppEnv> = async (c, next) => {
       c.set('sessionHash', hash)
       c.set('user', {
         id: row.id, username: row.username, displayName: row.display_name,
-        avatarColor: row.avatar_color, bio: row.bio, createdAt: row.created_at,
+        avatarColor: row.avatar_color, avatarUrl: avatarUrl(row.id, row.avatar_updated_at), bio: row.bio, createdAt: row.created_at,
       })
     } else {
       clearSessionCookie(c)

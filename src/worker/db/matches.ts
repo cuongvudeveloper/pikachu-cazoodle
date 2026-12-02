@@ -187,6 +187,7 @@ interface ParticipantRow {
   username: string
   display_name: string
   avatar_color: string
+  avatar_updated_at: number | null
   user_created_at: number
 }
 
@@ -207,7 +208,7 @@ export async function loadMatchSummaries(db: D1Database, ids: number[]): Promise
     db.prepare(`SELECT * FROM matches WHERE id IN (${ph})`).bind(...ids),
     db
       .prepare(
-        `SELECT p.*, u.username, u.display_name, u.avatar_color, u.created_at AS user_created_at
+        `SELECT p.*, u.username, u.display_name, u.avatar_color, u.avatar_updated_at, u.created_at AS user_created_at
          FROM match_participants p INNER JOIN users u ON u.id = p.user_id
          WHERE p.match_id IN (${ph}) ORDER BY p.placement ASC, u.username ASC`
       )
@@ -221,7 +222,7 @@ export async function loadMatchSummaries(db: D1Database, ids: number[]): Promise
         id: p.user_id,
         username: p.username,
         display_name: p.display_name,
-        avatar_color: p.avatar_color,
+        avatar_color: p.avatar_color, avatar_updated_at: p.avatar_updated_at,
         created_at: p.user_created_at,
       }),
       placement: p.placement,
@@ -369,6 +370,7 @@ interface BoardRow {
   username: string
   display_name: string
   avatar_color: string
+  avatar_updated_at: number | null
   user_created_at: number
   rating: number
   played: number
@@ -390,7 +392,7 @@ function boardEntries(rows: BoardRow[]): LeaderboardEntry[] {
         id: r.user_id,
         username: r.username,
         display_name: r.display_name,
-        avatar_color: r.avatar_color,
+        avatar_color: r.avatar_color, avatar_updated_at: r.avatar_updated_at,
         created_at: r.user_created_at,
       }),
       rating: r.rating,
@@ -414,7 +416,7 @@ export async function leaderboardAllTime(
   const second = metric === 'rating' ? 's.total_score' : 's.rating'
   const res = await db
     .prepare(
-      `SELECT s.user_id, u.username, u.display_name, u.avatar_color, u.created_at AS user_created_at,
+      `SELECT s.user_id, u.username, u.display_name, u.avatar_color, u.avatar_updated_at, u.created_at AS user_created_at,
               s.rating, s.ranked_played AS played, s.wins, s.best_score, s.total_score, ${col} AS sort_value
        FROM user_game_stats s INNER JOIN users u ON u.id = s.user_id
        WHERE s.game_id = ? AND s.ranked_played > 0
@@ -436,7 +438,7 @@ export async function leaderboardSince(
   const secondary = metric === 'rating' ? 'SUM(p.score)' : 'SUM(p.rating_after - p.rating_before)'
   const res = await db
     .prepare(
-      `SELECT p.user_id, u.username, u.display_name, u.avatar_color, u.created_at AS user_created_at,
+      `SELECT p.user_id, u.username, u.display_name, u.avatar_color, u.avatar_updated_at, u.created_at AS user_created_at,
               COALESCE(s.rating, 1000) AS rating, COUNT(*) AS played,
               SUM(p.win) AS wins,
               MAX(p.score) AS best_score, SUM(p.score) AS total_score, ${sort} AS sort_value
