@@ -25,7 +25,7 @@ import { BoxGeometry, CanvasTexture, CylinderGeometry, Euler, MeshStandardMateri
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js'
 import type { LudoSettings, LudoState } from '../../../../shared/games/ludo/types'
 import { GRID, positionCell, positionPoint, spotKey, stableBlock, type Cell, type Point } from '../geometry'
-import type { SeatInfo } from '../seats'
+import { seatScore, textOn, type SeatInfo } from '../seats'
 import { WALK_STEP_MS, horseKey, useTokenWalk } from '../useTokenWalk'
 import { CharacterFigure } from './Figures'
 import { Bx, mat } from './parts'
@@ -137,6 +137,54 @@ function labelMaterial(text: string, bg: string): SpriteMaterial {
   return m
 }
 
+// Name plate floating over each stable: badge pill in the seat colour, then name and home score
+// (same content as the 2D board's stable label). Cached per text + colour; scores change rarely.
+const PLATE_W = 640
+const PLATE_H = 120
+const plateMaterials = new Map<string, SpriteMaterial>()
+function plateMaterial(badge: string, text: string, color: string, active: boolean): SpriteMaterial {
+  const key = `${badge}|${text}|${color}|${active}`
+  let m = plateMaterials.get(key)
+  if (!m) {
+    const canvas = document.createElement('canvas')
+    canvas.width = PLATE_W
+    canvas.height = PLATE_H
+    const ctx = canvas.getContext('2d')
+    if (ctx) {
+      ctx.font = 'bold 50px system-ui, sans-serif'
+      ctx.textBaseline = 'middle'
+      const badgeW = ctx.measureText(badge).width + 40
+      const textW = Math.min(ctx.measureText(text).width, PLATE_W - badgeW - 70)
+      const w = badgeW + textW + 50
+      const x0 = (PLATE_W - w) / 2
+      ctx.fillStyle = 'rgba(255, 250, 240, 0.94)'
+      ctx.strokeStyle = color
+      ctx.lineWidth = active ? 10 : 5
+      ctx.beginPath()
+      ctx.roundRect(x0, 8, w, PLATE_H - 16, 52)
+      ctx.fill()
+      ctx.stroke()
+      ctx.fillStyle = color
+      ctx.beginPath()
+      ctx.roundRect(x0 + 10, 18, badgeW, PLATE_H - 36, 42)
+      ctx.fill()
+      ctx.fillStyle = textOn(color)
+      ctx.textAlign = 'center'
+      ctx.fillText(badge, x0 + 10 + badgeW / 2, PLATE_H / 2 + 2)
+      ctx.fillStyle = '#2b2418'
+      ctx.textAlign = 'left'
+      ctx.fillText(text, x0 + badgeW + 26, PLATE_H / 2 + 2, textW)
+    }
+    const tex = new CanvasTexture(canvas)
+    tex.colorSpace = SRGBColorSpace
+    m = new SpriteMaterial({ map: tex, transparent: true, depthTest: false })
+    plateMaterials.set(key, m)
+  }
+  return m
+}
+
+const noRaycast = () => null
+
 // --- static scenery --------------------------------------------------------------------------
 
 function Table() {
@@ -168,6 +216,20 @@ function Stables({ infos, viewSeat, turnSeat }: { infos: SeatInfo[]; viewSeat: n
               <boxGeometry args={[block.size - 0.4, 0.05, block.size - 0.4]} />
               <meshStandardMaterial color={color} transparent opacity={info ? (active ? 0.6 : 0.35) : 0.14} roughness={0.8} emissive={active ? color : '#000000'} emissiveIntensity={active ? 0.35 : 0} />
             </mesh>
+            {info && (
+              <sprite
+                position={[0, 2.1, 0]}
+                scale={[3.6, 0.675, 1]}
+                material={plateMaterial(
+                  info.badge,
+                  `${info.name.length > 14 ? `${info.name.slice(0, 13)}…` : info.name} · ${seatScore(info.seat).home} điểm`,
+                  color,
+                  active,
+                )}
+                renderOrder={9}
+                raycast={noRaycast}
+              />
+            )}
             {[0, 1, 2, 3].map((h) => {
               const [sx, sz] = toWorld(positionPoint(seat, -1, h, viewSeat))
               return (
