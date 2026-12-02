@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { LudoEvent } from '../../src/shared/games/ludo/types'
-import { calloutFor, newEvents } from '../../src/web/games/ludo/announce'
+import { calloutFor, lastActionRolled, newEvents } from '../../src/web/games/ludo/announce'
 import { seatProgress } from '../../src/web/games/ludo/TurnHud'
 
 const roll = (user: string, v: number): LudoEvent => ({ type: 'roll', user, values: [v] })
@@ -53,5 +53,20 @@ describe('seatProgress', () => {
     expect(seatProgress([-1, -1, -1, -1])).toBe(0)
     expect(seatProgress([58, 59, 60, 61])).toBe(1)
     expect(seatProgress([28, -1, -1, -1])).toBeGreaterThan(0)
+  })
+})
+
+describe('lastActionRolled', () => {
+  const pass = (reason: 'no_move' | 'extra_cap' | 'timeout'): LudoEvent => ({ type: 'pass', user: 'a', reason })
+  it('is true for a plain roll', () => expect(lastActionRolled([roll('a', 3)])).toBe(true))
+  it('is true for a roll with no legal move', () => expect(lastActionRolled([roll('a', 3), pass('no_move')])).toBe(true))
+  it('is true for a roll that earns or caps an extra roll', () => {
+    expect(lastActionRolled([roll('a', 6), { type: 'extra', user: 'a' }])).toBe(true)
+    expect(lastActionRolled([roll('a', 6), pass('no_move'), pass('extra_cap')])).toBe(true)
+  })
+  it('is false after a move or a timeout', () => {
+    expect(lastActionRolled([roll('a', 6), { type: 'enter', user: 'a', horse: 0 }, { type: 'extra', user: 'a' }])).toBe(false)
+    expect(lastActionRolled([roll('a', 3), pass('timeout')])).toBe(false)
+    expect(lastActionRolled([])).toBe(false)
   })
 })

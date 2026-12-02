@@ -55,3 +55,17 @@ export function calloutFor(events: readonly LudoEvent[], nameOf: (username: stri
   if (extra) return { title: 'Thêm lượt!', detail: `${who(extra.user)} được gieo tiếp`, tone: 'gold', user: extra.user }
   return null
 }
+
+/**
+ * Whether the newest action in `log` was a roll. A roll may be followed in the same action by a
+ * 'pass' (no move / extra cap) or an 'extra' event, so those are skipped; a timeout pass is not.
+ */
+export function lastActionRolled(log: readonly LudoEvent[]): boolean {
+  for (let i = log.length - 1; i >= 0; i--) {
+    const e = log[i]
+    if (e.type === 'roll') return true
+    if (e.type === 'extra' || (e.type === 'pass' && e.reason !== 'timeout')) continue
+    return false
+  }
+  return false
+}

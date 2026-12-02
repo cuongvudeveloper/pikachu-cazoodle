@@ -14,6 +14,7 @@ import { useFreshestState } from './freshest'
 import { HorseIcon } from './HorsePiece'
 import { BookIcon, LogIcon, SpeakerIcon } from './icons'
 import { LudoStyles } from './LudoStyles'
+import { lastActionRolled } from './announce'
 import { Ambient, MatchFx } from './MatchFx'
 import { actionOf, toBoardMoves } from './moves'
 import { ResultsDialog } from './ResultsDialog'
@@ -33,8 +34,7 @@ function cueFor(state: LudoState): Sfx | null {
   const tail = state.log.slice(-4)
   if (tail.some((e) => e.type === 'capture')) return 'capture'
   if (tail.some((e) => e.type === 'home' || e.type === 'win')) return 'finish'
-  const last = state.log[state.log.length - 1]
-  return last?.type === 'roll' ? 'roll' : 'move'
+  return lastActionRolled(state.log) ? 'roll' : 'move'
 }
 
 export default function LudoMatch({ room, serverNow, me, refresh, onRoomUpdate, toolbar }: MatchProps) {
@@ -90,10 +90,10 @@ export default function LudoMatch({ room, serverNow, me, refresh, onRoomUpdate, 
 
   // Newest roll identity (the log only keeps the last events, so remember when one arrived).
   const moveCount = state?.moveCount
-  const lastType = state?.log[state.log.length - 1]?.type
+  const rolled = state ? lastActionRolled(state.log) : false
   useEffect(() => {
-    if (lastType === 'roll' && moveCount !== undefined) setSpins((n) => n + 1)
-  }, [lastType, moveCount])
+    if (rolled && moveCount !== undefined) setSpins((n) => n + 1)
+  }, [rolled, moveCount])
 
   // Sound cues: one per accepted action, plus a ping when the turn becomes mine.
   const seenMoves = useRef<number | null>(null)
