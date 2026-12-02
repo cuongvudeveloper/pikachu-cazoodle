@@ -49,6 +49,8 @@ export type LudoSettings = GameSettings & {
   startWithHorse: boolean
   /** Time limit per action in seconds (platform rule, not a game rule). */
   turnSeconds: number
+  /** Cosmetic backdrop of the 3D table: 'room' (wooden room) or 'sea'. Not a game rule. */
+  scene: string
 }
 
 export interface LudoSeatState {

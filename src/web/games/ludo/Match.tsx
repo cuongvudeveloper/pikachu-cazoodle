@@ -197,7 +197,7 @@ export default function LudoMatch({ room, serverNow, me, refresh, onRoomUpdate, 
   return (
     <div
       className="relative h-full w-full overflow-hidden text-[#fbeee6]"
-      style={{ background: 'radial-gradient(ellipse at 50% 30%, #5a1620 0%, #17060a 75%)' }}
+      style={{ background: settings.scene === 'sea' ? 'radial-gradient(ellipse at 50% 30%, #2a86b4 0%, #062536 75%)' : 'radial-gradient(ellipse at 50% 30%, #5a1620 0%, #17060a 75%)' }}
     >
       <LudoStyles />
       <Ambient reduced={reduced} />

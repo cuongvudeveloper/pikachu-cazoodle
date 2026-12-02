@@ -1,7 +1,8 @@
 // Cờ cá ngựa per-room settings: the declarative form fields and the total parser. Most options are
 // house rules of the real game (labels and hints follow the reference project's rule dialog).
-// Exceptions: `turnSeconds` is only a time limit, and `allowPass` and `startWithHorse` were added
-// at the owner's explicit request (they are not taken from the reference project).
+// Exceptions: `turnSeconds` is only a time limit, `scene` only picks the table backdrop, and
+// `allowPass` and `startWithHorse` were added at the owner's explicit request (they are not taken
+// from the reference project).
 import { makeParseSettings } from '../settings'
 import type { SettingField } from '../types'
 import type { LudoSettings } from './types'
@@ -91,6 +92,17 @@ export const LUDO_FIELDS: ReadonlyArray<SettingField> = [
     max: 120,
     step: 5,
     default: 45,
+  },
+  {
+    key: 'scene',
+    type: 'select',
+    label: 'Phông nền',
+    help: 'Không phải luật chơi. Khung cảnh quanh bàn cờ ở chế độ 3D.',
+    options: [
+      { value: 'room', label: 'Phòng gỗ' },
+      { value: 'sea', label: 'Biển' },
+    ],
+    default: 'room',
   },
 ]
 

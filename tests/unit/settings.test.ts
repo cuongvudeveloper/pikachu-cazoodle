@@ -172,9 +172,9 @@ describe('Pikachu settings', () => {
 describe('Ludo settings', () => {
   it('defaults are the standard rules of the reference game', () => {
     expect(parseLudoSettings(undefined)).toEqual({
-      exit: '6', jump: false, home: 'exact', dice: '1', reverse: 'off', captureOnStart: true, allowPass: false, startWithHorse: false, turnSeconds: 45,
+      exit: '6', jump: false, home: 'exact', dice: '1', reverse: 'off', captureOnStart: true, allowPass: false, startWithHorse: false, turnSeconds: 45, scene: 'room',
     })
-    expect(LUDO_FIELDS.map((f) => f.key)).toEqual(['exit', 'jump', 'home', 'dice', 'reverse', 'captureOnStart', 'allowPass', 'startWithHorse', 'turnSeconds'])
+    expect(LUDO_FIELDS.map((f) => f.key)).toEqual(['exit', 'jump', 'home', 'dice', 'reverse', 'captureOnStart', 'allowPass', 'startWithHorse', 'turnSeconds', 'scene'])
   })
 
   it('validates values and drops removed (invented) keys', () => {
@@ -182,7 +182,9 @@ describe('Ludo settings', () => {
       exit: '1-6', jump: 'on', home: 'bogus', dice: '2', reverse: 'capture', captureOnStart: false, turnSeconds: 17,
       blockade: true, safeSquares: true, finishMode: 'first', horsesPerPlayer: 2,
     })
-    expect(s).toEqual({ exit: '1-6', jump: true, home: 'exact', dice: '2', reverse: 'capture', captureOnStart: false, allowPass: false, startWithHorse: false, turnSeconds: 15 })
+    expect(s).toEqual({ exit: '1-6', jump: true, home: 'exact', dice: '2', reverse: 'capture', captureOnStart: false, allowPass: false, startWithHorse: false, turnSeconds: 15, scene: 'room' })
     expect(parseLudoSettings({ dice: 2, exit: 6 })).toMatchObject({ dice: '1', exit: '6' })
+    expect(parseLudoSettings({ scene: 'sea' }).scene).toBe('sea')
+    expect(parseLudoSettings({ scene: 'space' }).scene).toBe('room')
   })
 })

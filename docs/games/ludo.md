@@ -52,8 +52,9 @@ The rules are those of the Vietnamese board game as implemented by the reference
 | `allowPass` | Cho phép không đi | boolean | false |
 | `startWithHorse` | Có sẵn 1 ngựa ở cửa | boolean | false |
 | `turnSeconds` | Giới hạn thời gian mỗi lượt (giây) | 15-120 (5) | 45 |
+| `scene` | Phông nền | `room`, `sea` | `room` |
 
-`turnSeconds` is a time limit, not a rule. `allowPass` and `startWithHorse` are not from the reference project; they were added at the owner's request.
+`turnSeconds` is a time limit, not a rule. `scene` is cosmetic (added at the owner's request): it picks the 3D backdrop, a wooden room or the board on a sand island in an animated sea, and tints the match page behind the 2D board. `allowPass` and `startWithHorse` are not from the reference project; they were added at the owner's request.
 
 - **`allowPass`.** In the move phase the current player may send `{type:"pass"}` instead of moving, even with legal moves. It forfeits every unused die of that roll and ends the turn outright: no bonus roll, even after a 6 or a double (otherwise a player could decline a move just to reroll). The no-legal-move and timeout paths are unchanged. The log gets `pass` with reason `skip`. The server refuses it as `illegal_move` when the setting is off. The turn-timeout bot never passes, and the client does not auto-play a forced single move (the player gets the choice).
 - **`startWithHorse`.** At match start each seat has horse 0 on its start square (progress 0) and the other three in the stable. Captures, blocking and winning work as usual.

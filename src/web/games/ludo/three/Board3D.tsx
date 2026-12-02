@@ -8,7 +8,7 @@
 //
 // Props (same data as the 2D `Board`, but moves are generic so two dice / reverse moves work):
 //   state          LudoState (public game state)
-//   settings       LudoSettings (unused for drawing, kept so both boards share a signature)
+//   settings       LudoSettings (only `scene` is used for drawing: the backdrop theme)
 //   infos          SeatInfo[] (seat colours, names, member.choice = character id)
 //   viewSeat       seat whose point of view is shown (its stable is nearest the viewer)
 //   legalMoves     moves the viewer can play now: { key, horse, targetCell, label, capture };
@@ -31,7 +31,7 @@ import { WALK_STEP_MS, horseKey, useTokenWalk } from '../useTokenWalk'
 import { Baked } from './bake'
 import { CharacterFigure } from './Figures'
 import { glossMat, isLowPower, mix } from './parts'
-import { Atmosphere, BRASS, Dust, Lights, TOP, Table, glowTexture } from './Scenery'
+import { Atmosphere, BRASS, Dust, Lights, TOP, Table, glowTexture, sceneTheme } from './Scenery'
 
 export interface LegalMove3D {
   key: string
@@ -728,7 +728,8 @@ function AdaptiveDpr({ max }: { max: number }) {
 
 // --- scene -----------------------------------------------------------------------------------
 
-function Scene({ state, infos, viewSeat, legalMoves, busy, reducedMotion, diceCount, spins, held = null, onMove }: Board3DProps) {
+function Scene({ state, settings, infos, viewSeat, legalMoves, busy, reducedMotion, diceCount, spins, held = null, onMove }: Board3DProps) {
+  const theme = sceneTheme(settings.scene)
   const walk = useTokenWalk(state, reducedMotion)
   const shown = useMemo(() => (held ? { ...walk.shown, ...held } : walk.shown), [walk.shown, held])
   const turnInfo = infos[state.turn]
@@ -783,10 +784,10 @@ function Scene({ state, infos, viewSeat, legalMoves, busy, reducedMotion, diceCo
 
   return (
     <>
-      <Atmosphere />
-      <Lights active={activeSeat} reducedMotion={reducedMotion} shadowSize={shadowSize} seatLight={!small} />
-      <Dust count={dustCount} reducedMotion={reducedMotion} />
-      <Table seatColors={seatColors} viewSeat={viewSeat} />
+      <Atmosphere theme={theme} />
+      <Lights active={activeSeat} reducedMotion={reducedMotion} shadowSize={shadowSize} seatLight={!small} theme={theme} />
+      <Dust count={dustCount} reducedMotion={reducedMotion} theme={theme} />
+      <Table seatColors={seatColors} viewSeat={viewSeat} theme={theme} reducedMotion={reducedMotion} />
       <Stables infos={infos} viewSeat={viewSeat} turnSeat={turnSeatNo} reducedMotion={reducedMotion} />
       <Cells infos={infos} viewSeat={viewSeat} />
       {interactive && legalMoves.map((m) => <TargetMarker key={m.key} move={m} onMove={onMove} />)}
