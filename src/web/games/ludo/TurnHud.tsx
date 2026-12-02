@@ -31,6 +31,8 @@ export interface TurnHudProps {
   dice: LudoDie[]
   /** Dice of the room's setting (1 or 2), shown even before the first roll. */
   diceCount: number
+  /** Draw the dice in the HUD (2D); in 3D they land on the table instead. */
+  showDice: boolean
   spins: number
   canRoll: boolean
   busy: boolean
@@ -38,8 +40,8 @@ export interface TurnHudProps {
   onRoll: () => void
 }
 
-/** Small floating control: whose colour plays, status, turn timer, die and the roll button. */
-export function TurnHud({ state, turn, mine, legalCount, dice, diceCount, spins, canRoll, busy, now, onRoll }: TurnHudProps) {
+/** Small floating control: whose colour plays, status, turn timer, the roll button and (2D only) the dice. */
+export function TurnHud({ state, turn, mine, legalCount, dice, diceCount, showDice, spins, canRoll, busy, now, onRoll }: TurnHudProps) {
   const seconds = useSecondsLeft(state.deadline, now)
   const status = hudStatus(state, turn, mine, legalCount)
   const urgent = seconds !== null && seconds <= 5
@@ -69,11 +71,13 @@ export function TurnHud({ state, turn, mine, legalCount, dice, diceCount, spins,
       {turn && state.phase !== 'over' && <p className="mt-0.5 truncate pl-5 text-xs text-[#e3b9ad]">Đang chơi: {turn.name}</p>}
       {bonus && <p className="pl-5 text-xs text-[#e3b9ad]">Được gieo thêm lượt ({state.extraTurns}/{LUDO_MAX_EXTRA_TURNS})</p>}
       <div className="mt-2.5 flex items-center gap-3">
-        <div className="flex gap-2">
-          {Array.from({ length: diceCount }, (_, i) => (
-            <Dice key={i} value={dice[i]?.value ?? null} spins={spins} second={i === 1} dimmed={!dice[i] || state.phase === 'roll' || dice[i].used} />
-          ))}
-        </div>
+        {showDice && (
+          <div className="flex gap-2">
+            {Array.from({ length: diceCount }, (_, i) => (
+              <Dice key={i} value={dice[i]?.value ?? null} spins={spins} second={i === 1} dimmed={!dice[i] || state.phase === 'roll' || dice[i].used} />
+            ))}
+          </div>
+        )}
         <button
           type="button"
           onClick={onRoll}

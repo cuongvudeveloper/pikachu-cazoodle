@@ -36,7 +36,7 @@ function cueFor(state: LudoState): Sfx | null {
   return last?.type === 'roll' ? 'roll' : 'move'
 }
 
-export default function LudoMatch({ room, serverNow, me, refresh, onRoomUpdate }: MatchProps) {
+export default function LudoMatch({ room, serverNow, me, refresh, onRoomUpdate, toolbar }: MatchProps) {
   const toast = useToast()
   const now = useServerClock(serverNow)
   const reduced = useMediaQuery('(prefers-reduced-motion: reduce)')
@@ -140,6 +140,7 @@ export default function LudoMatch({ room, serverNow, me, refresh, onRoomUpdate }
   }
 
   const lastEvent = state.log[state.log.length - 1]
+  const diceCount = settings.dice === '2' ? 2 : 1
 
   return (
     <div
@@ -147,22 +148,26 @@ export default function LudoMatch({ room, serverNow, me, refresh, onRoomUpdate }
       style={{ background: 'radial-gradient(ellipse at 50% 30%, #5a1620 0%, #17060a 75%)' }}
     >
       <LudoStyles />
-      <div className="ludo-area absolute inset-x-0 bottom-0 top-11">
-        <div className="ludo-board">
-          {view === '3d' ? (
-            <Suspense fallback={<div className="grid h-full place-items-center"><Spinner size={32} label="Đang tải bàn cờ 3D" /></div>}>
-              <LazyBoard3D state={state} settings={settings} infos={infos} viewSeat={viewSeat} legalMoves={legal} busy={busy} reducedMotion={reduced} onMove={move} />
-            </Suspense>
-          ) : (
-            <Board state={state} infos={infos} viewSeat={viewSeat} legalMoves={legal} busy={busy} reducedMotion={reduced} onMove={move} />
-          )}
+      {view === '3d' ? (
+        // The 3D table fills the whole screen; the dice are thrown onto it.
+        <div className="absolute inset-0">
+          <Suspense fallback={<div className="grid h-full place-items-center"><Spinner size={32} label="Đang tải bàn cờ 3D" /></div>}>
+            <LazyBoard3D state={state} settings={settings} infos={infos} viewSeat={viewSeat} legalMoves={legal} busy={busy} reducedMotion={reduced} diceCount={diceCount} spins={spins} onMove={move} />
+          </Suspense>
         </div>
-      </div>
+      ) : (
+        <div className="ludo-area absolute inset-x-0 bottom-0 top-11">
+          <div className="ludo-board">
+            <Board state={state} infos={infos} viewSeat={viewSeat} legalMoves={legal} busy={busy} reducedMotion={reduced} onMove={move} />
+          </div>
+        </div>
+      )}
 
       <header className="pointer-events-none absolute inset-x-0 top-0 z-10 flex h-11 items-center gap-3 px-3 sm:px-4 [&>*]:pointer-events-auto">
         <HorseIcon color="#f5c842" className="size-6" />
         <span className="hidden whitespace-nowrap font-display text-lg font-bold sm:inline">Cờ Cá Ngựa</span>
         <span className="ml-auto" />
+        {toolbar}
         <ViewToggle />
         <Tooltip text={muted ? 'Bật âm thanh' : 'Tắt âm thanh'}>
           <button type="button" className={HEADER_BTN} aria-label={muted ? 'Bật âm thanh' : 'Tắt âm thanh'} aria-pressed={muted} onClick={toggleMuted}>
@@ -183,7 +188,8 @@ export default function LudoMatch({ room, serverNow, me, refresh, onRoomUpdate }
         mine={mine}
         legalCount={legal.length}
         dice={state.dice}
-        diceCount={settings.dice === '2' ? 2 : 1}
+        diceCount={diceCount}
+        showDice={view !== '3d'}
         spins={spins}
         canRoll={canRoll}
         busy={busy}

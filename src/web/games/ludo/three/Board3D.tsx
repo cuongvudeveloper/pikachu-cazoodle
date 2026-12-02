@@ -15,11 +15,13 @@
 //                  empty when it is not the viewer's turn
 //   busy           true while an action is being sent (disables clicks)
 //   reducedMotion  snap instead of hopping/bobbing
+//   diceCount      dice of the room's setting (1 or 2), drawn even before the first roll
+//   spins          number of rolls seen; each increment throws the dice onto the table
 //   onMove(key)    called with the chosen move's key; clicking a horse plays its first move,
 //                  clicking a target marker plays that exact move
 import { Canvas, useFrame, useThree } from '@react-three/fiber'
 import { Component, useEffect, useMemo, useRef, useState, type ErrorInfo, type ReactNode } from 'react'
-import { CanvasTexture, CylinderGeometry, PCFSoftShadowMap, SRGBColorSpace, SpriteMaterial, Vector3, type Group } from 'three'
+import { BoxGeometry, CanvasTexture, CylinderGeometry, Euler, MeshStandardMaterial, PCFSoftShadowMap, Quaternion, SRGBColorSpace, SpriteMaterial, Vector3, type Group, type Mesh } from 'three'
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js'
 import type { LudoSettings, LudoState } from '../../../../shared/games/ludo/types'
 import { GRID, positionCell, positionPoint, spotKey, stableBlock, type Cell, type Point } from '../geometry'
@@ -44,6 +46,8 @@ export interface Board3DProps {
   legalMoves: LegalMove3D[]
   busy: boolean
   reducedMotion: boolean
+  diceCount: number
+  spins: number
   onMove: (key: string) => void
 }
 
@@ -361,6 +365,179 @@ function TargetMarker({ move, onMove }: { move: LegalMove3D; onMove: (key: strin
   )
 }
 
+// --- dice ------------------------------------------------------------------------------------
+
+const PIP_LAYOUT: Record<number, number[]> = { 1: [4], 2: [0, 8], 3: [0, 4, 8], 4: [0, 2, 6, 8], 5: [0, 2, 4, 6, 8], 6: [0, 2, 3, 5, 6, 8] }
+/** Face value per BoxGeometry material slot: +x, -x, +y, -y, +z, -z. */
+const FACE_VALUES = [3, 4, 1, 6, 2, 5]
+/** Euler rotation bringing each value to the top. */
+const UP: Record<number, [number, number, number]> = {
+  1: [0, 0, 0],
+  6: [Math.PI, 0, 0],
+  2: [-Math.PI / 2, 0, 0],
+  5: [Math.PI / 2, 0, 0],
+  3: [0, 0, Math.PI / 2],
+  4: [0, 0, -Math.PI / 2],
+}
+
+let dieMaterialCache: MeshStandardMaterial[] | null = null
+function dieMaterials(): MeshStandardMaterial[] {
+  if (!dieMaterialCache) {
+    dieMaterialCache = FACE_VALUES.map((n) => {
+      const c = document.createElement('canvas')
+      c.width = c.height = 128
+      const ctx = c.getContext('2d')
+      if (ctx) {
+        ctx.fillStyle = '#fffdf6'
+        ctx.fillRect(0, 0, 128, 128)
+        ctx.fillStyle = n === 1 ? '#c81e3a' : '#2b2418'
+        for (const i of PIP_LAYOUT[n]) {
+          ctx.beginPath()
+          ctx.arc(28 + (i % 3) * 36, 28 + Math.floor(i / 3) * 36, n === 1 ? 17 : 12, 0, Math.PI * 2)
+          ctx.fill()
+        }
+      }
+      const tex = new CanvasTexture(c)
+      tex.colorSpace = SRGBColorSpace
+      return new MeshStandardMaterial({ map: tex, roughness: 0.4 })
+    })
+  }
+  return dieMaterialCache
+}
+
+const DIE = 0.6
+const DIE_GEO = new BoxGeometry(DIE, DIE, DIE)
+const REST_Y = TOP + 0.07 + DIE / 2 // lying on the board, just above the raised squares
+
+// A throw: the die drops from above, bounces a few times with less height each time and slides
+// into its landing spot while its tumbling slows to a stop on the rolled face. The path is
+// computed, not simulated, so it always ends exactly where it should, face up.
+const GRAVITY = 34
+const DROP = 3.1
+const BOUNCES = [0.45, 0.12, 0.03]
+const fallTime = (h: number) => Math.sqrt((2 * h) / GRAVITY)
+const SEGMENTS = [{ kind: 'fall', h: DROP, dur: fallTime(DROP) }, ...BOUNCES.map((h) => ({ kind: 'bounce', h, dur: 2 * fallTime(h) }))]
+const THROW_SECONDS = SEGMENTS.reduce((t, seg) => t + seg.dur, 0)
+
+/** Height above the resting position at time `time` into the throw. */
+function throwHeight(time: number): number {
+  let t = time
+  for (const seg of SEGMENTS) {
+    if (t < seg.dur) {
+      if (seg.kind === 'fall') return seg.h - 0.5 * GRAVITY * t * t
+      return Math.sqrt(2 * GRAVITY * seg.h) * t - 0.5 * GRAVITY * t * t
+    }
+    t -= seg.dur
+  }
+  return 0
+}
+
+const Y_AXIS = new Vector3(0, 1, 0)
+const _spin = new Quaternion()
+const _final = new Quaternion()
+const _yaw = new Quaternion()
+const _up = new Quaternion()
+const _euler = new Euler()
+
+interface Die3DProps {
+  value: number
+  nonce: number
+  land: [number, number]
+  from: [number, number]
+  used: boolean
+  reducedMotion: boolean
+}
+
+function Die3D({ value, nonce, land, from, used, reducedMotion }: Die3DProps) {
+  const mesh = useRef<Mesh>(null)
+  const materials = useMemo(() => dieMaterials().map((m) => m.clone()), [])
+  const st = useRef({ t: Infinity, yaw: Math.random() * Math.PI * 2, axis: new Vector3(1, 0, 0), turns: 0 })
+
+  useEffect(() => () => materials.forEach((m) => m.dispose()), [materials])
+
+  useEffect(() => {
+    if (!nonce) return
+    const s = st.current
+    s.t = reducedMotion ? Infinity : 0
+    s.yaw = Math.random() * Math.PI * 2
+    s.axis.set(Math.random() - 0.5, Math.random() - 0.5, Math.random() - 0.5).normalize()
+    s.turns = (3 + Math.random() * 3) * Math.PI * 2
+  }, [nonce, reducedMotion])
+
+  useEffect(() => {
+    for (const m of materials) {
+      m.transparent = used
+      m.opacity = used ? 0.45 : 1
+    }
+  }, [used, materials])
+
+  useFrame((_, dt) => {
+    const m = mesh.current
+    if (!m) return
+    const s = st.current
+    if (s.t < THROW_SECONDS) s.t = Math.min(THROW_SECONDS, s.t + dt)
+    const t = Math.min(s.t, THROW_SECONDS)
+    const k = t / THROW_SECONDS
+    // Slide from the throwing point to the landing spot, slowing down as it goes.
+    const glide = 1 - (1 - k) ** 2
+    m.position.set(from[0] + (land[0] - from[0]) * glide, REST_Y + throwHeight(t), from[1] + (land[1] - from[1]) * glide)
+    // Tumble around a random axis, unwinding to exactly the rolled face up.
+    const [rx, ry, rz] = UP[value] ?? UP[1]
+    _up.setFromEuler(_euler.set(rx, ry, rz))
+    _yaw.setFromAxisAngle(Y_AXIS, s.yaw)
+    _final.multiplyQuaternions(_yaw, _up)
+    _spin.setFromAxisAngle(s.axis, s.turns * (1 - k) ** 2.2)
+    m.quaternion.multiplyQuaternions(_spin, _final)
+  })
+
+  return <mesh ref={mesh} geometry={DIE_GEO} material={materials} castShadow receiveShadow position={[land[0], REST_Y, land[1]]} />
+}
+
+interface TableDiceProps {
+  state: LudoState
+  infos: SeatInfo[]
+  viewSeat: number
+  diceCount: number
+  spins: number
+  reducedMotion: boolean
+}
+
+/**
+ * The dice are thrown onto the roller's own stable, into its outer corner where no horse stands,
+ * and stay there until the next roll.
+ */
+function TableDice({ state, infos, viewSeat, diceCount, spins, reducedMotion }: TableDiceProps) {
+  const lastRoll = [...state.log].reverse().find((e) => e.type === 'roll')
+  const roller = (lastRoll && infos.find((i) => i.seat.username === lastRoll.user)) ?? infos[state.turn] ?? infos[0]
+  const block = stableBlock(roller?.seat.seat ?? viewSeat, viewSeat)
+  const sx = block.col + block.size / 2 - HALF
+  const sz = block.row + block.size / 2 - HALF
+  const len = Math.hypot(sx, sz) || 1
+  const out: [number, number] = [sx / len, sz / len] // board centre -> this stable's outer corner
+  const side: [number, number] = [-out[1], out[0]]
+  const showUsed = state.dice.length > 0 && state.phase !== 'roll'
+  return (
+    <>
+      {Array.from({ length: diceCount }, (_, i) => {
+        const spread = (i - (diceCount - 1) / 2) * 0.9
+        const land: [number, number] = [sx + out[0] * 2.5 + side[0] * spread, sz + out[1] * 2.5 + side[1] * spread]
+        const from: [number, number] = [land[0] - out[0] * 1.8 + side[0] * spread * 0.4, land[1] - out[1] * 1.8 + side[1] * spread * 0.4]
+        return (
+          <Die3D
+            key={i}
+            value={state.dice[i]?.value ?? 1}
+            nonce={spins}
+            land={land}
+            from={from}
+            used={showUsed && !!state.dice[i]?.used}
+            reducedMotion={reducedMotion}
+          />
+        )
+      })}
+    </>
+  )
+}
+
 // --- camera ----------------------------------------------------------------------------------
 
 /** Orbit camera: limited zoom, tilt and swing so the viewer's side always stays at the bottom. */
@@ -405,7 +582,7 @@ function CameraRig({ reducedMotion }: { reducedMotion: boolean }) {
 
 // --- scene -----------------------------------------------------------------------------------
 
-function Scene({ state, infos, viewSeat, legalMoves, busy, reducedMotion, onMove }: Board3DProps) {
+function Scene({ state, infos, viewSeat, legalMoves, busy, reducedMotion, diceCount, spins, onMove }: Board3DProps) {
   const { shown } = useTokenWalk(state, reducedMotion)
   const turnInfo = infos[state.turn]
   const interactive = legalMoves.length > 0 && !busy
@@ -480,6 +657,7 @@ function Scene({ state, infos, viewSeat, legalMoves, busy, reducedMotion, onMove
           />
         )
       })}
+      <TableDice state={state} infos={infos} viewSeat={viewSeat} diceCount={diceCount} spins={spins} reducedMotion={reducedMotion} />
       <CameraRig reducedMotion={reducedMotion} />
     </>
   )

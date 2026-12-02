@@ -1,4 +1,4 @@
-import type { ComponentType, LazyExoticComponent } from 'react'
+import type { ComponentType, LazyExoticComponent, ReactNode } from 'react'
 import type { RoomMember, RoomResponse, RoomView, UserPublic } from '../../shared/api'
 
 /** Props the room page passes to a game's match component while the room is `playing`. */
@@ -13,6 +13,8 @@ export interface MatchProps {
   refresh: () => Promise<void>
   /** Hand an action/progress response back so the room page updates without waiting for the next poll. */
   onRoomUpdate: (response: RoomResponse) => void
+  /** Immersive games only: the room controls (clock, standings, chat, leave) to place in the game's own header. */
+  toolbar?: ReactNode
 }
 
 /** Props of the optional solo (offline) component, mounted at /solo/:gameId. */
@@ -30,4 +32,6 @@ export interface WebGame {
   Match: LazyExoticComponent<ComponentType<MatchProps>>
   Solo?: LazyExoticComponent<ComponentType<SoloProps>>
   MemberProgress?: ComponentType<MemberProgressProps>
+  /** Full-viewport match without the site nav or the room top bar; the game renders `toolbar` itself. */
+  immersive?: boolean
 }

@@ -15,7 +15,13 @@ import { RoomErrorBoundary } from './RoomErrorBoundary'
 
 type Panel = 'chat' | 'standings' | null
 
-/** Full-bleed match: slim top bar, the game's Match component, collapsible standings and chat. */
+/** Room buttons sitting in an immersive game's own header. */
+const IMMERSIVE_BTN = 'size-8 rounded-full bg-ink-900/80 text-paper-50'
+
+/**
+ * Full-bleed match: slim top bar, the game's Match component, collapsible standings and chat.
+ * Immersive games cover the whole viewport (site nav included) and show the room controls in their own header.
+ */
 export function PlayingView({
   room,
   meta,
@@ -37,7 +43,9 @@ export function PlayingView({
   const [panel, setPanel] = useState<Panel>(null)
   const [leaving, setLeaving] = useState(false)
   const [busy, setBusy] = useState(false)
-  const Match = WEB_GAMES[room.gameId].Match
+  const game = WEB_GAMES[room.gameId]
+  const Match = game.Match
+  const immersive = game.immersive === true
   const contestant = room.me?.role === 'player' && room.me.state !== 'eliminated'
 
   const onClockDone = useCallback(() => void refresh(), [refresh])
@@ -68,35 +76,50 @@ export function PlayingView({
       </div>
     ) : null
 
-  return (
-    <div className="flex h-[calc(100dvh-var(--nav-h))] flex-col">
-      <div className="flex items-center gap-3 border-b border-ink-700 bg-ink-900/90 px-3 py-2 sm:px-4">
-        <span aria-hidden="true" className="text-xl">{meta?.icon}</span>
-        <h1 className="min-w-0 flex-1 truncate font-display text-base font-semibold text-paper-50 sm:text-lg">{room.name}</h1>
-        {room.endsAt !== null && <Countdown endsAt={room.endsAt} now={now} onDone={onClockDone} />}
-        <Tooltip text="Bảng điểm">
-          <IconButton label="Bảng điểm" aria-pressed={panel === 'standings'} className={cx(panel === 'standings' && 'bg-ink-700 text-brass-300')} onClick={() => toggle('standings')}>
-            <UsersIcon size={20} />
-          </IconButton>
-        </Tooltip>
-        <Tooltip text="Trò chuyện">
-          <IconButton label="Trò chuyện" aria-pressed={panel === 'chat'} className={cx(panel === 'chat' && 'bg-ink-700 text-brass-300')} onClick={() => toggle('chat')}>
-            <ChatIcon size={20} />
-          </IconButton>
-        </Tooltip>
-        {room.me && (
+  const controls = (
+    <>
+      {room.endsAt !== null && <Countdown endsAt={room.endsAt} now={now} onDone={onClockDone} />}
+      <Tooltip text="Bảng điểm">
+        <IconButton label="Bảng điểm" aria-pressed={panel === 'standings'} className={cx(immersive && IMMERSIVE_BTN, panel === 'standings' && 'bg-ink-700 text-brass-300')} onClick={() => toggle('standings')}>
+          <UsersIcon size={immersive ? 16 : 20} />
+        </IconButton>
+      </Tooltip>
+      <Tooltip text="Trò chuyện">
+        <IconButton label="Trò chuyện" aria-pressed={panel === 'chat'} className={cx(immersive && IMMERSIVE_BTN, panel === 'chat' && 'bg-ink-700 text-brass-300')} onClick={() => toggle('chat')}>
+          <ChatIcon size={immersive ? 16 : 20} />
+        </IconButton>
+      </Tooltip>
+      {room.me &&
+        (immersive ? (
+          <Tooltip text={contestant ? 'Bỏ cuộc' : 'Rời phòng'}>
+            <IconButton label={contestant ? 'Bỏ cuộc' : 'Rời phòng'} className={IMMERSIVE_BTN} onClick={() => setLeaving(true)}>
+              <DoorIcon size={16} />
+            </IconButton>
+          </Tooltip>
+        ) : (
           <Button variant="ghost" size="sm" iconLeft={<DoorIcon size={16} />} onClick={() => setLeaving(true)}>
             {contestant ? 'Bỏ cuộc' : 'Rời phòng'}
           </Button>
-        )}
-      </div>
+        ))}
+    </>
+  )
+
+  return (
+    <div className={immersive ? 'fixed inset-0 z-[35] flex flex-col bg-ink-950' : 'flex h-[calc(100dvh-var(--nav-h))] flex-col'}>
+      {!immersive && (
+        <div className="flex items-center gap-3 border-b border-ink-700 bg-ink-900/90 px-3 py-2 sm:px-4">
+          <span aria-hidden="true" className="text-xl">{meta?.icon}</span>
+          <h1 className="min-w-0 flex-1 truncate font-display text-base font-semibold text-paper-50 sm:text-lg">{room.name}</h1>
+          {controls}
+        </div>
+      )}
 
       <div className="flex min-h-0 flex-1">
         <div className="relative min-w-0 flex-1 overflow-hidden">
           {room.me ? (
             <RoomErrorBoundary>
               <Suspense fallback={<div className="grid h-full place-items-center"><Spinner size={32} label="Đang tải trận đấu" /></div>}>
-                <Match room={room} serverNow={serverNow} me={me} refresh={refresh} onRoomUpdate={onRoomUpdate} />
+                <Match room={room} serverNow={serverNow} me={me} refresh={refresh} onRoomUpdate={onRoomUpdate} toolbar={immersive ? controls : undefined} />
               </Suspense>
             </RoomErrorBoundary>
           ) : (
@@ -105,7 +128,9 @@ export function PlayingView({
             </div>
           )}
         </div>
-        {desktop && panel && <aside className="w-80 shrink-0 animate-fade-in p-3 pl-0">{panelBody}</aside>}
+        {desktop && panel && (
+          <aside className={immersive ? 'absolute top-12 right-3 bottom-3 z-30 w-80 animate-fade-in' : 'w-80 shrink-0 animate-fade-in p-3 pl-0'}>{panelBody}</aside>
+        )}
       </div>
 
       {!desktop && (

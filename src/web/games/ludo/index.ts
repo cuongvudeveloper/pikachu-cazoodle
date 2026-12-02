@@ -5,4 +5,5 @@ import LudoMemberProgress from './MemberProgress'
 export const ludoGame: WebGame = {
   Match: lazy(() => import('./Match')),
   MemberProgress: LudoMemberProgress,
+  immersive: true,
 }

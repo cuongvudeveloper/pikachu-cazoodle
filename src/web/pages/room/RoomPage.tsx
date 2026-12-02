@@ -155,7 +155,8 @@ function RoomBody({ roomId }: { roomId: number }) {
   if (room.status === 'playing' && isMember) {
     return (
       <div style={accentStyle(meta?.accent ?? '#e1b75a')}>
-        {banner}
+        {/* Floats above immersive (full-viewport) matches too. */}
+        {banner && <div className="fixed top-12 left-1/2 z-[36] -translate-x-1/2 overflow-hidden rounded-full shadow-lg">{banner}</div>}
         <PlayingView room={room} meta={meta} serverNow={data.serverNow} me={user} refresh={refresh} onRoomUpdate={applyUpdate} />
         {actions.dialog}
       </div>
