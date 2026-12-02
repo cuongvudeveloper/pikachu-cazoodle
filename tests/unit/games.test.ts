@@ -89,7 +89,7 @@ describe('Ludo characters', () => {
   it('keeps the 8 original ids and adds the 3D roster with distinct ids, badges and colours', () => {
     const ids = LUDO_CHARACTERS.map((c) => c.id)
     for (const id of ['ronaldo', 'messi', 'faker', 'neymar', 'mbappe', 'haaland', 'quanghai', 'son']) expect(ids).toContain(id)
-    for (const id of ['naruto', 'sasuke', 'sakura', 'doraemon', 'nobita', 'xuka', 'trump', 'vuong', 'ironman', 'captain', 'thor', 'batman', 'superman', 'wonderwoman', 'jensen', 'kratos', 'spiderman', 'gdragon', 'taeyang', 'daesung', 'top', 'horse'])
+    for (const id of ['naruto', 'sasuke', 'sakura', 'doraemon', 'nobita', 'xuka', 'trump', 'vuong', 'ironman', 'captain', 'thor', 'batman', 'superman', 'wonderwoman', 'jensen', 'kratos', 'spiderman', 'gdragon', 'taeyang', 'daesung', 'top', 'jennie', 'jisoo', 'horse'])
       expect(ids).toContain(id)
     expect(new Set(ids).size).toBe(ids.length)
     for (const id of ids) expect(id).toMatch(/^[a-z]+$/)

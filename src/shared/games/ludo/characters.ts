@@ -39,6 +39,8 @@ export const LUDO_CHARACTERS: ReadonlyArray<MemberChoiceOption> = [
   { id: 'taeyang', label: 'Taeyang', badge: 'TY', effect: 'rocket', color: '#ea580c' },
   { id: 'daesung', label: 'Daesung', badge: 'DS', effect: 'ball', color: '#fde047' },
   { id: 'top', label: 'T.O.P', badge: 'TOP', effect: 'skill', color: '#7c3aed' },
+  { id: 'jennie', label: 'Jennie', badge: 'JN', effect: 'skill', color: '#ec4899' },
+  { id: 'jisoo', label: 'Jisoo', badge: 'JS', effect: 'ball', color: '#be123c' },
   // Team members.
   { id: 'vuphan', label: 'Vu Phan', badge: 'VU', effect: 'skill', color: '#0891b2' },
   { id: 'vuongpham', label: 'Vuong Pham', badge: 'VG', effect: 'rocket', color: '#65a30d' },

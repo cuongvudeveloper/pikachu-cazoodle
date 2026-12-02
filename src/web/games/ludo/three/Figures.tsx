@@ -993,6 +993,75 @@ function Top() {
   )
 }
 
+function Jennie() {
+  return (
+    <Chibi
+      top="#17171a"
+      bottom="#f9a8d4"
+      dress
+      shoes="#f5f5f5"
+      head={
+        <>
+          {/* Long dark hair with wispy bangs and a pink bow. */}
+          <Hair c="#2b1a12" back={0.2} />
+          <Bx s={[0.2, 0.045, 0.05]} p={[0, 0.09, 0.115]} r={[0.35, 0, 0]} c="#2b1a12" rough={0.85} />
+          {[-1, 1].map((s) => (
+            <Sp key={s} s={[0.04, 0.12, 0.05]} p={[s * 0.13, -0.08, 0.02]} c="#2b1a12" rough={0.85} />
+          ))}
+          {[-1, 1].map((s) => (
+            <Sp key={`b${s}`} s={[0.035, 0.025, 0.02]} p={[0.07 + s * 0.03, 0.13, 0.08]} c="#ec4899" shadow={false} />
+          ))}
+          <Mouth smile />
+        </>
+      }
+      chest={
+        <>
+          {/* White collar over the black top. */}
+          <Bx s={[0.16, 0.04, 0.008]} p={[0, 0.11, 0]} c="#ffffff" />
+          <Pearls />
+        </>
+      }
+      // Mic in one hand, a cheeky wave with the other.
+      right="forward"
+      rightItem={<Mic c="#f9a8d4" />}
+      left="up"
+    />
+  )
+}
+
+function Jisoo() {
+  return (
+    <Chibi
+      top="#be123c"
+      bottom="#881337"
+      dress
+      shoes={BLACK}
+      head={
+        <>
+          {/* Sleek black hair with straight-cut bangs and red lips. */}
+          <Hair c="#121014" back={0.22} />
+          <Bx s={[0.22, 0.05, 0.05]} p={[0, 0.085, 0.12]} r={[0.25, 0, 0]} c="#121014" rough={0.85} />
+          {[-1, 1].map((s) => (
+            <Sp key={s} s={[0.04, 0.13, 0.05]} p={[s * 0.135, -0.08, 0.02]} c="#121014" rough={0.85} />
+          ))}
+          <Sp s={[0.03, 0.014, 0.01]} p={[0, -0.06, 0.14]} c="#c81e3c" shadow={false} />
+        </>
+      }
+      chest={<Bx s={[0.12, 0.03, 0.01]} p={[0, 0.11, 0]} c="#fecdd3" />}
+      // Red rose held up, mic in the other hand.
+      right="forward"
+      rightItem={
+        <Held>
+          <Cy s={[0.006, 0.1]} p={[0, 0.05, 0]} c="#15803d" shadow={false} />
+          <Sp s={0.03} p={[0, 0.11, 0]} c="#dc2626" rough={0.6} />
+        </Held>
+      }
+      left="forward"
+      leftItem={<Mic />}
+    />
+  )
+}
+
 // --- team -------------------------------------------------------------------------------------
 
 /** Company lanyard with a name card showing the badge text (torso-local). */
@@ -1817,6 +1886,8 @@ export const FIGURES: Readonly<Record<string, ComponentType<FigureProps>>> = {
   taeyang: Taeyang,
   daesung: Daesung,
   top: Top,
+  jennie: Jennie,
+  jisoo: Jisoo,
   vuphan: VuPhan,
   vuongpham: VuongPham,
   dacbui: DacBui,
