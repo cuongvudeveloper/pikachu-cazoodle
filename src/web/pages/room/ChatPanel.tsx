@@ -8,7 +8,7 @@ import { errorMessage, isErrorCode } from '../../lib/errors'
 import { usePolling } from '../../lib/usePolling'
 import { CHAT_MAX } from '../../lib/validation'
 import { Avatar, IconButton, Spinner } from '../../ui'
-import { ChatIcon, SendIcon } from '../../ui/icons'
+import { ChatIcon, SendIcon, XIcon } from '../../ui/icons'
 import { EmojiPicker } from './EmojiPicker'
 import { GifPicker } from './GifPicker'
 
@@ -26,8 +26,8 @@ function time(ts: number): string {
   return new Date(ts).toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' })
 }
 
-/** Room chat. Messages render as React text nodes only (never as HTML). */
-export function ChatPanel({ roomId, canPost, className }: { roomId: number; canPost: boolean; className?: string }) {
+/** Room chat. Messages render as React text nodes only (never as HTML). `onClose` adds a close button to the header. */
+export function ChatPanel({ roomId, canPost, className, onClose }: { roomId: number; canPost: boolean; className?: string; onClose?: () => void }) {
   const { user } = useAuth()
   const [messages, setMessages] = useState<ChatMessage[]>([])
   const lastId = useRef(0)
@@ -131,12 +131,18 @@ export function ChatPanel({ roomId, canPost, className }: { roomId: number; canP
     }
   }
 
+  const offline = !closed && poll.failures > 0
   return (
     <section aria-label="Trò chuyện trong phòng" className={cx('flex min-h-0 flex-col rounded-card border border-ink-700 bg-ink-850', className)}>
       <header className="flex items-center gap-2 border-b border-ink-700 px-4 py-3">
         <ChatIcon size={18} className="text-brass-400" />
         <h2 className="font-display text-base font-semibold text-paper-50">Trò chuyện</h2>
-        {!closed && poll.failures > 0 && <span className="ml-auto text-xs text-amber-400">Mất kết nối...</span>}
+        {offline && <span className="ml-auto text-xs text-amber-400">Mất kết nối...</span>}
+        {onClose && (
+          <IconButton label="Đóng trò chuyện" size="sm" className={cx('-my-1 -mr-2', !offline && 'ml-auto')} onClick={onClose}>
+            <XIcon size={16} />
+          </IconButton>
+        )}
       </header>
       <div ref={listRef} onScroll={onScroll} className="min-h-40 flex-1 space-y-3 overflow-y-auto px-4 py-3" role="log" aria-live="polite">
         {!canPost ? (

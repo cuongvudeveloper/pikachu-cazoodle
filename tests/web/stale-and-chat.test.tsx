@@ -81,6 +81,19 @@ describe('ChatPanel in a finished room', () => {
   })
 })
 
+describe('ChatPanel close button', () => {
+  it('renders only with onClose and calls it', async () => {
+    mocks.chat.mockResolvedValue({ messages: [] })
+    const onClose = vi.fn()
+    const { rerender } = render(<ChatPanel roomId={5} canPost />)
+    expect(screen.queryByRole('button', { name: 'Đóng trò chuyện' })).toBeNull()
+    rerender(<ChatPanel roomId={5} canPost onClose={onClose} />)
+    fireEvent.click(screen.getByRole('button', { name: 'Đóng trò chuyện' }))
+    expect(onClose).toHaveBeenCalledTimes(1)
+    await tick(0)
+  })
+})
+
 describe('ChatPanel messages and pickers', () => {
   const user = { id: 9, username: 'u', displayName: 'U', avatarColor: '#112233', createdAt: 0 }
   const msg = (id: number, text: string) => ({ id, user, text, createdAt: 1_700_000_000_000 })
