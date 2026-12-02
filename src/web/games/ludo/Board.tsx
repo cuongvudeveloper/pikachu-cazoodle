@@ -1,4 +1,4 @@
-import { useMemo, useState, type CSSProperties, type KeyboardEvent, type ReactNode } from 'react'
+import { memo, useMemo, useState, type CSSProperties, type KeyboardEvent, type ReactNode } from 'react'
 import { LUDO_HOME_START, LUDO_QUARTER, LUDO_STABLE, LUDO_TRACK_LENGTH, type LudoState } from '../../../shared/games/ludo/types'
 import { BoardFxLayer, useBoardFx } from './BoardFx'
 import { KICK_IMPACT_S, KICK_STAGGER_S, type ActiveKick } from './kick'
@@ -85,7 +85,8 @@ function tokenLabel(t: TokenModel, movable: boolean, hint: string | null): strin
   return `Ngựa ${t.horse + 1} của ${t.info.name}, ${where}${action}`
 }
 
-export function Board({ state, infos, viewSeat, legalMoves, busy, reducedMotion, held = null, kick = null, onMove }: BoardProps) {
+/** Memoised: the match re-renders every second for its clock, the board only when its props change. */
+export const Board = memo(function Board({ state, infos, viewSeat, legalMoves, busy, reducedMotion, held = null, kick = null, onMove }: BoardProps) {
   const walk = useTokenWalk(state, reducedMotion)
   const walking = walk.walking
   const shown = useMemo(() => (held ? { ...walk.shown, ...held } : walk.shown), [walk.shown, held])
@@ -400,4 +401,4 @@ export function Board({ state, infos, viewSeat, legalMoves, busy, reducedMotion,
       <BoardFxLayer fx={fx} kick={kick} viewSeat={viewSeat} />
     </svg>
   )
-}
+})

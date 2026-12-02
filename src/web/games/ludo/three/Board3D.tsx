@@ -20,7 +20,7 @@
 //   onMove(key)    called with the chosen move's key; clicking a horse plays its first move,
 //                  clicking a target marker plays that exact move
 import { Canvas, useFrame, useThree } from '@react-three/fiber'
-import { Component, useEffect, useMemo, useRef, useState, type ErrorInfo, type ReactNode } from 'react'
+import { Component, memo, useEffect, useMemo, useRef, useState, type ErrorInfo, type ReactNode } from 'react'
 import { ACESFilmicToneMapping, AdditiveBlending, CanvasTexture, CylinderGeometry, Euler, MeshBasicMaterial, MeshPhysicalMaterial, PCFShadowMap, Quaternion, SRGBColorSpace, SpriteMaterial, Vector3, type Group, type Mesh } from 'three'
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js'
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js'
@@ -783,7 +783,8 @@ class GlBoundary extends Component<{ children: ReactNode }, { failed: boolean }>
   }
 }
 
-export default function Board3D(props: Board3DProps) {
+// Memoised: the match re-renders every second for its clock, the 3D scene only when its props change.
+export default memo(function Board3D(props: Board3DProps) {
   const { legalMoves, busy, onMove, infos, state } = props
   const turnName = infos[state.turn]?.name ?? ''
   return (
@@ -814,4 +815,4 @@ export default function Board3D(props: Board3DProps) {
       </div>
     </div>
   )
-}
+})

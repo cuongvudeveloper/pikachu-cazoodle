@@ -50,6 +50,16 @@ function ludo(over: Partial<LudoState>): LudoState {
 }
 
 describe('useFreshestState', () => {
+  it('keeps the previous object when a poll brings identical content', () => {
+    const first = ludo({})
+    const { result, rerender } = renderHook(({ s }) => useFreshestState(s), { initialProps: { s: first } })
+    rerender({ s: ludo({}) })
+    expect(result.current).toBe(first)
+    const changed = ludo({ turn: 1 })
+    rerender({ s: changed })
+    expect(result.current).toBe(changed)
+  })
+
   it('keeps a snapshot with more eliminations over a later one with the same moveCount', () => {
     const fresh = ludo({ seats: ludo({}).seats.map((s, i) => ({ ...s, eliminated: i === 1 })) })
     const stale = ludo({})

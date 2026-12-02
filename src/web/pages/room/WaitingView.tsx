@@ -7,6 +7,7 @@ import { getRoomPermissions } from '../../lib/room'
 import { validateRoomName } from '../../lib/validation'
 import { Badge, Button, Card, CardTitle, ConfirmDialog, hasErrors, Input, Select, SettingsForm, Tabs, Tooltip, useToast, validateSettings } from '../../ui'
 import { LockIcon, UsersIcon } from '../../ui/icons'
+import { WEB_GAMES } from '../../games'
 import { MemberList } from './MemberList'
 
 interface WaitingViewProps {
@@ -34,6 +35,8 @@ export function WaitingView({ room, meta, myUserId, onUpdate, onJoin, joining }:
   const [busy, setBusy] = useState<string | null>(null)
   const [kicking, setKicking] = useState<RoomMember | null>(null)
   const [draft, setDraft] = useState<{ settings?: GameSettings; duration?: string; name?: string } | null>(null)
+  // Option shown in the large preview while the pointer or focus is on it (else the current choice).
+  const [previewId, setPreviewId] = useState<string | null>(null)
 
   const run = async (key: string, fn: () => Promise<RoomResponse>, ok?: string): Promise<boolean> => {
     setBusy(key)
@@ -51,6 +54,9 @@ export function WaitingView({ room, meta, myUserId, onUpdate, onJoin, joining }:
 
   const me = room.me
   const choiceCfg = meta?.memberChoice
+  const ChoicePreview = WEB_GAMES[room.gameId]?.ChoicePreview
+  const myChoice = room.members.find((m) => m.user.id === myUserId)?.choice ?? null
+  const previewOption = choiceCfg?.options.find((o) => o.id === (previewId ?? myChoice)) ?? null
   const settings = draft?.settings ?? room.settings
   const duration = draft?.duration ?? String(room.durationMinutes)
   const name = draft?.name ?? room.name
@@ -145,9 +151,32 @@ export function WaitingView({ room, meta, myUserId, onUpdate, onJoin, joining }:
                 <fieldset>
                   <legend className="text-sm font-medium text-paper-100">{choiceCfg.label}</legend>
                   {choiceCfg.help && <p className="mb-2 text-xs text-paper-400">{choiceCfg.help}</p>}
-                  <div className="mt-2 grid max-h-72 grid-cols-2 gap-2 overflow-y-auto pr-1 sm:grid-cols-3">
+                  <div className="mt-2 overflow-hidden rounded-card border border-ink-600 bg-[radial-gradient(ellipse_at_50%_35%,#3a2a20_0%,#120d0a_75%)]">
+                    <div className="h-64 sm:h-72" aria-hidden="true">
+                      {previewOption ? (
+                        ChoicePreview ? (
+                          <ChoicePreview id={previewOption.id} label={previewOption.label} color={previewOption.color ?? '#b3ad9d'} />
+                        ) : (
+                          <div className="grid h-full place-items-center">
+                            <span className="grid size-28 place-items-center rounded-full text-3xl font-bold text-ink-950" style={{ backgroundColor: previewOption.color ?? '#b3ad9d' }}>
+                              {previewOption.badge}
+                            </span>
+                          </div>
+                        )
+                      ) : (
+                        <p className="grid h-full place-items-center px-6 text-center text-sm text-paper-400">Rê chuột hoặc chọn một nhân vật để xem trước.</p>
+                      )}
+                    </div>
+                    {previewOption && (
+                      <p className="border-t border-ink-700 px-3 py-2 text-center text-sm font-medium text-paper-50" aria-live="polite">
+                        {previewOption.label}
+                        {previewOption.id === myChoice && <span className="ml-2 text-xs font-normal text-brass-300">(đã chọn)</span>}
+                      </p>
+                    )}
+                  </div>
+                  <div className="mt-2 grid max-h-72 grid-cols-2 gap-2 overflow-y-auto pr-1 sm:grid-cols-3" onPointerLeave={() => setPreviewId(null)}>
                     {choiceCfg.options.map((o) => {
-                      const mine = room.members.find((m) => m.user.id === myUserId)?.choice === o.id
+                      const mine = myChoice === o.id
                       const taken = perm.takenChoices.has(o.id)
                       return (
                         <button
@@ -156,6 +185,9 @@ export function WaitingView({ room, meta, myUserId, onUpdate, onJoin, joining }:
                           aria-pressed={mine}
                           disabled={taken || busy === 'choice'}
                           title={taken ? 'Đã có người chọn' : o.label}
+                          onPointerEnter={() => setPreviewId(o.id)}
+                          onFocus={() => setPreviewId(o.id)}
+                          onBlur={() => setPreviewId(null)}
                           onClick={() => void run('choice', () => api.setChoice(room.id, { choice: mine ? null : o.id }))}
                           className={cx(
                             'flex items-center gap-2 rounded-control border px-3 py-2 text-left text-sm transition',

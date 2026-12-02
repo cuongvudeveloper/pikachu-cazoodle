@@ -28,10 +28,21 @@ export interface MemberProgressProps {
   room: RoomView
 }
 
+/** Props of the optional large preview of a memberChoice option (e.g. a Ludo character). */
+export interface ChoicePreviewProps {
+  /** memberChoice option id. */
+  id: string
+  label: string
+  /** Option colour, when the option defines one. */
+  color: string
+}
+
 export interface WebGame {
   Match: LazyExoticComponent<ComponentType<MatchProps>>
   Solo?: LazyExoticComponent<ComponentType<SoloProps>>
   MemberProgress?: ComponentType<MemberProgressProps>
+  /** Large preview of a memberChoice option, shown in the waiting room while picking. */
+  ChoicePreview?: ComponentType<ChoicePreviewProps>
   /** Full-viewport match without the site nav or the room top bar; the game renders `toolbar` itself. */
   immersive?: boolean
 }

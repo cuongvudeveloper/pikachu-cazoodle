@@ -5,6 +5,8 @@ import { webglAvailable } from './ViewToggle'
 
 const loadBoard3D = () => import('./Board3D')
 export const LazyBoard3D = lazy(loadBoard3D)
+/** Big turntable view of one character for the waiting-room picker (shares the three.js chunk). */
+export const LazyCharacterPreview3D = lazy(() => import('./CharacterPreview3D'))
 
 /**
  * Fetches the 3D chunk when the browser is idle so switching to 3D is instant. Skipped on Data Saver

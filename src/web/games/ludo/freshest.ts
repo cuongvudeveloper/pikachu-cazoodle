@@ -14,9 +14,17 @@ function isAtLeastAsFresh(a: LudoState, b: LudoState): boolean {
   return true
 }
 
-/** Returns the newest state seen so far; older snapshots (even with the same moveCount) are ignored. */
+/** Same progress and same content: a poll that brought nothing new. */
+function isSameSnapshot(a: LudoState, b: LudoState): boolean {
+  return a.moveCount === b.moveCount && JSON.stringify(a) === JSON.stringify(b)
+}
+
+/**
+ * Returns the newest state seen so far; older snapshots (even with the same moveCount) are ignored.
+ * A poll returning identical content keeps the previous object, so the board does not re-render.
+ */
 export function useFreshestState(incoming: LudoState | null): LudoState | null {
   const [latest, setLatest] = useState<LudoState | null>(incoming)
-  if (incoming && incoming !== latest && (!latest || isAtLeastAsFresh(incoming, latest))) setLatest(incoming)
+  if (incoming && incoming !== latest && (!latest || (isAtLeastAsFresh(incoming, latest) && !isSameSnapshot(incoming, latest)))) setLatest(incoming)
   return incoming ? latest : null
 }

@@ -76,7 +76,12 @@ export default function LudoMatch({ room, serverNow, me, refresh, onRoomUpdate, 
   )
   const { state, animating } = usePlayback(latest, msFor)
   const settings = useMemo(() => parseLudoSettings(room.settings), [room.settings])
-  const infos = useMemo(() => (state ? buildSeatInfos(state, room) : []), [state, room])
+  // Rebuilt on every poll (new room object); keep the old array while its content is unchanged so the
+  // boards (memoised) skip the re-render.
+  const builtInfos = useMemo(() => (state ? buildSeatInfos(state, room) : []), [state, room])
+  const infosRef = useRef(builtInfos)
+  if (infosRef.current !== builtInfos && JSON.stringify(infosRef.current) !== JSON.stringify(builtInfos)) infosRef.current = builtInfos
+  const infos = infosRef.current
   const kick = useKickSequence(state, infos, reduced)
 
   const mine = infos.find((i) => i.seat.username === me?.username)

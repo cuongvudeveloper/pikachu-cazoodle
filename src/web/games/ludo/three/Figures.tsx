@@ -3,6 +3,7 @@
 // low-poly models, not likenesses. Feet at y = 0, about 0.8 tall; the dispatcher also adds a
 // base disc in the seat colour so every piece reads as "whose it is".
 import type { ComponentType, ReactNode } from 'react'
+import { Baked } from './bake'
 import { Chibi, Cape, Glasses, Hair, Headband, Spikes, type Pose } from './Chibi'
 import { Bx, Co, Cy, Label, Sp, mat } from './parts'
 
@@ -2050,13 +2051,16 @@ export interface CharacterFigureProps {
 /** A character on a coloured base disc; falls back to the horse for unknown ids. */
 export function CharacterFigure({ id, color, scale = 1 }: CharacterFigureProps) {
   const Model = figureFor(id)
+  // Figures are static, so each look is merged into a few meshes (see ./bake).
   return (
     <group scale={scale}>
-      <Cy s={[0.27, 0.05]} p={[0, 0.025, 0]} c={color} rough={0.5} />
-      <Cy s={[0.29, 0.015]} p={[0, 0.007, 0]} c="#2b2418" rough={0.8} shadow={false} />
-      <group position={[0, 0.05, 0]}>
-        <Model color={color} />
-      </group>
+      <Baked cacheKey={`${id ?? ''}|${color}`}>
+        <Cy s={[0.27, 0.05]} p={[0, 0.025, 0]} c={color} rough={0.5} />
+        <Cy s={[0.29, 0.015]} p={[0, 0.007, 0]} c="#2b2418" rough={0.8} shadow={false} />
+        <group position={[0, 0.05, 0]}>
+          <Model color={color} />
+        </group>
+      </Baked>
     </group>
   )
 }
