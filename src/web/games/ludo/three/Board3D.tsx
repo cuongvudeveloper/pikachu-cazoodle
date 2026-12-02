@@ -137,9 +137,10 @@ function labelMaterial(text: string, bg: string): SpriteMaterial {
   return m
 }
 
-// Name plate floating over each stable: badge pill in the seat colour, then name and home score
+// Name plate beside each stable, just off the board edge so pieces and dice never cover it: badge pill in the seat colour, then name and home score
 // (same content as the 2D board's stable label). Cached per text + colour; scores change rarely.
 const PLATE_W = 640
+const PLATE_OUT = HALF + 1.2 // plate distance from the board centre along z (table edge is HALF + 0.45)
 const PLATE_H = 120
 const plateMaterials = new Map<string, SpriteMaterial>()
 function plateMaterial(badge: string, text: string, color: string, active: boolean): SpriteMaterial {
@@ -218,7 +219,7 @@ function Stables({ infos, viewSeat, turnSeat }: { infos: SeatInfo[]; viewSeat: n
             </mesh>
             {info && (
               <sprite
-                position={[0, 2.1, 0]}
+                position={[0, 0.45, Math.sign(cz) * PLATE_OUT - cz]}
                 scale={[3.6, 0.675, 1]}
                 material={plateMaterial(
                   info.badge,
@@ -632,7 +633,7 @@ function CameraRig({ reducedMotion }: { reducedMotion: boolean }) {
     const aspect = size.width / Math.max(1, size.height)
     const fov = 38
     const tan = Math.tan((fov * Math.PI) / 360)
-    const dist = Math.max(10, Math.max(8.7 / (tan * aspect), 8 / tan) * 1.08)
+    const dist = Math.max(10, Math.max(8.7 / (tan * aspect), 9.4 / tan) * 1.08)
     const dir = new Vector3(0, 0.78, 0.62).normalize()
     camera.position.copy(dir.multiplyScalar(dist)).add(new Vector3(0, 0, 0.4))
     controls.current?.update()
