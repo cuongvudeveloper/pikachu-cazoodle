@@ -149,6 +149,8 @@ function Frame() {
   const { setUser } = useAuth()
   const navigate = useNavigate()
   const pathRef = useRef(location.pathname + location.search)
+  // The page frame is locked to the viewport; <main> is the scroll container.
+  const mainRef = useRef<HTMLElement>(null)
   useEffect(() => {
     pathRef.current = location.pathname + location.search
   })
@@ -167,11 +169,11 @@ function Frame() {
   // Close the mobile menu on navigation and scroll to top on page change.
   useEffect(() => {
     setMenuOpen(false)
-    if (!inRoom) window.scrollTo(0, 0)
+    if (!inRoom) mainRef.current?.scrollTo(0, 0)
   }, [location.pathname, inRoom])
 
   return (
-    <div className="flex min-h-dvh flex-col">
+    <div className="flex h-dvh w-full flex-col overflow-hidden">
       <LoadingBar />
       <a
         href="#main"
@@ -179,7 +181,7 @@ function Frame() {
       >
         Bỏ qua điều hướng
       </a>
-      <header className="sticky top-0 z-30 border-b border-ink-700/80 bg-ink-900/85 backdrop-blur-md">
+      <header className="relative z-30 flex-none border-b border-ink-700/80 bg-ink-900/85 backdrop-blur-md">
         <div className="mx-auto flex h-(--nav-h) max-w-7xl items-center gap-3 px-4">
           <IconButton label={menuOpen ? 'Đóng menu' : 'Mở menu'} className="md:hidden" onClick={() => setMenuOpen((o) => !o)} aria-expanded={menuOpen}>
             {menuOpen ? <XIcon /> : <MenuIcon />}
@@ -208,14 +210,21 @@ function Frame() {
       </header>
       <CurrentRoomBanner />
       <DmDock />
-      <main id="main" tabIndex={-1} className="flex-1 focus:outline-none">
-        <Outlet />
+      <main
+        ref={mainRef}
+        id="main"
+        tabIndex={-1}
+        className="flex min-h-0 flex-1 flex-col overflow-x-hidden overflow-y-auto overscroll-contain focus:outline-none"
+      >
+        <div className="flex-1">
+          <Outlet />
+        </div>
+        {!inRoom && (
+          <footer className="border-t border-ink-800 py-6 text-center text-xs text-paper-400">
+            Cazoodle - sân chơi board game nội bộ. Chúc bạn chơi vui!
+          </footer>
+        )}
       </main>
-      {!inRoom && (
-        <footer className="border-t border-ink-800 py-6 text-center text-xs text-paper-400">
-          Cazoodle - sân chơi board game nội bộ. Chúc bạn chơi vui!
-        </footer>
-      )}
     </div>
   )
 }

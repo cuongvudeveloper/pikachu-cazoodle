@@ -224,7 +224,7 @@ function RoomBody({ roomId }: { roomId: number }) {
         </div>
 
         {desktop && (
-          <aside className="sticky top-[calc(var(--nav-h)+1rem)] h-[calc(100dvh-var(--nav-h)-2rem)]">
+          <aside className="sticky top-6 h-[calc(100dvh-var(--nav-h)-3rem)]">
             <ChatPanel roomId={room.id} canPost={isMember} className="h-full" newestId={chatNewest} />
           </aside>
         )}

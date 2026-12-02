@@ -103,14 +103,18 @@
     --accent: var(--color-brass-400);
   }
 
+  /* The document never scrolls: the app fills exactly one viewport and inner regions scroll. */
   html {
     -webkit-text-size-adjust: 100%;
-    scroll-behavior: smooth;
+    height: 100%;
+    overflow: hidden;
   }
 
   body {
     margin: 0;
-    min-height: 100dvh;
+    height: 100dvh;
+    overflow: hidden;
+    overscroll-behavior: none;
     background-color: var(--color-ink-950);
     background-image:
       radial-gradient(60rem 30rem at 85% -10%, rgb(225 183 90 / 0.07), transparent 60%),
@@ -144,7 +148,6 @@
   }
 
   @media (prefers-reduced-motion: reduce) {
-    html { scroll-behavior: auto; }
     *, *::before, *::after {
       animation-duration: 0.01ms !important;
       animation-iteration-count: 1 !important;
