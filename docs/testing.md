@@ -16,7 +16,7 @@ Vitest runs three projects, defined in `vitest.config.ts` (the worker project in
 ### What the suites assert
 
 - **unit.** Engine behaviour in detail: 55 Ludo engine tests (state creation, exit rolls, captures, jump, exact and free home climb, reverse, two dice and doubles, extra-turn cap, win and scoring, strict action parsing, timeouts, auto-play, drops) plus a random simulation of about 2000 games over every rule combination; 41 Pikachu game-flow tests (scoring, levels, solo versus room, pick, hint, shuffle, deadlock, clock, resize, determinism); 22 progress-check tests; 17 engine and 8 board tests; 8 ranking tests; 20 settings tests.
-- **web.** Polling backoff and hidden-tab behaviour, the settings form and its validation, Pikachu solo and room match views (including spectating), Ludo match and geometry, waiting-room permissions, API error mapping, dialog and button accessibility.
+- **web.** Polling backoff and hidden-tab behaviour, the settings form and its validation, Pikachu solo and room match views (including spectating), Ludo match, geometry, event callouts and animation playback order, waiting-room permissions, API error mapping, dialog and button accessibility.
 - **worker.** Auth flows and HTTP guards (CSRF, body shape, JSON 404, security headers, login rate limit); room setup, seats, roles, choices, owner rules, locks, ownership transfer, idle eviction, quick play and chat; Pikachu entry, progress checks, redaction, clock-finished recording, idempotent recording, solo bounds; Ludo turn validation, timeouts, forfeit and Elo.
 
 ## Commands

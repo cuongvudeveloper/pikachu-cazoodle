@@ -77,6 +77,7 @@ Quick play never starts a match. The owner, who is the creator, still has to sta
 - **Pacing:** one message per user per room every 1.5 seconds. Faster posts get `429 rate_limited`.
 - **Retention:** the newest 200 messages per room are kept. The first load returns the newest 50, and later loads use `after` to fetch newer messages.
 - **Finished rooms:** the next member read or post wipes the chat and returns `410 room_finished`.
+- **Layout during a match:** the chat and standings panel never covers the game. On desktop it takes its own column beside the game, and on mobile a strip below it. The game area shrinks to fit (`src/web/pages/room/PlayingView.tsx`).
 
 ## Match recording
 
