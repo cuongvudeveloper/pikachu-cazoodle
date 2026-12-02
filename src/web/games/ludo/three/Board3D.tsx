@@ -412,6 +412,11 @@ function Piece({ piece, movable, capturing, reducedMotion, onClick }: PieceProps
           </mesh>
         </group>
       )}
+      {/* seat-coloured footprint on the board, so every piece shows whose it is from any angle */}
+      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, TOP + 0.012, 0]} raycast={noRaycast} renderOrder={1}>
+        <circleGeometry args={[0.46 * piece.scale + 0.06, 28]} />
+        <meshBasicMaterial color={piece.color} transparent opacity={0.6} depthWrite={false} toneMapped={false} polygonOffset polygonOffsetFactor={-1} polygonOffsetUnits={-1} />
+      </mesh>
       <group ref={inner} position={[0, TOP, 0]}>
         <group scale={hover ? 1.08 : 1}>
           <CharacterFigure id={piece.characterId} color={piece.color} scale={piece.scale} />
