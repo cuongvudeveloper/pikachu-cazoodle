@@ -26,6 +26,11 @@ import { LazyBoard3D, ViewToggle, useLudoView } from './three'
 
 const TYPING = /^(INPUT|TEXTAREA|SELECT|BUTTON|A)$/
 
+// How long a roll's dice animation runs before the move hints appear: the 3D throw
+// (drop + three bounces, ~1.0s in Board3D) and the 2D CSS tumble (700ms in LudoStyles).
+const DICE_SETTLE_3D_MS = 1050
+const DICE_SETTLE_2D_MS = 700
+
 const HEADER_BTN =
   'inline-flex h-8 items-center gap-1.5 rounded-full bg-[#3d1218]/90 px-2.5 text-sm font-semibold text-[#fbeee6] transition hover:bg-[#5c1f28] aria-pressed:ring-2 aria-pressed:ring-[#f5c842]'
 
@@ -60,6 +65,20 @@ export default function LudoMatch({ room, serverNow, me, refresh, onRoomUpdate, 
   const canRoll = myTurn && state?.phase === 'roll'
   const viewSeat = mine?.seat.seat ?? 0
   const { view } = useLudoView()
+
+  // Hide the move hints until the dice of the newest roll have stopped tumbling.
+  const moveCount = state?.moveCount
+  const rolled = state ? lastActionRolled(state.log) : false
+  const rollKey = rolled && moveCount !== undefined ? moveCount : null
+  const [settledRoll, setSettledRoll] = useState<number | null>(null)
+  const settleMs = reduced ? 0 : view === '3d' ? DICE_SETTLE_3D_MS : DICE_SETTLE_2D_MS
+  useEffect(() => {
+    if (rollKey === null) return
+    const id = window.setTimeout(() => setSettledRoll(rollKey), settleMs)
+    return () => window.clearTimeout(id)
+  }, [rollKey, settleMs])
+  const diceSettling = rollKey !== null && settledRoll !== rollKey
+  const shownLegal = useMemo(() => (diceSettling ? [] : legal), [diceSettling, legal])
   const nameOf = useCallback((username: string) => infos.find((i) => i.seat.username === username)?.name ?? username, [infos])
 
   const act = useCallback(
@@ -82,15 +101,13 @@ export default function LudoMatch({ room, serverNow, me, refresh, onRoomUpdate, 
   const roll = useCallback(() => void act({ type: 'roll' }), [act])
   const move = useCallback(
     (key: string) => {
-      const found = legal.find((m) => m.key === key)
+      const found = shownLegal.find((m) => m.key === key)
       if (found) void act(actionOf(found.move))
     },
-    [act, legal],
+    [act, shownLegal],
   )
 
   // Newest roll identity (the log only keeps the last events, so remember when one arrived).
-  const moveCount = state?.moveCount
-  const rolled = state ? lastActionRolled(state.log) : false
   useEffect(() => {
     if (rolled && moveCount !== undefined) setSpins((n) => n + 1)
   }, [rolled, moveCount])
@@ -121,7 +138,7 @@ export default function LudoMatch({ room, serverNow, me, refresh, onRoomUpdate, 
         e.preventDefault()
         roll()
       } else if (/^[1-4]$/.test(e.key)) {
-        const first = legal.find((m) => m.horse === Number(e.key) - 1)
+        const first = shownLegal.find((m) => m.horse === Number(e.key) - 1)
         if (first) {
           e.preventDefault()
           move(first.key)
@@ -130,7 +147,7 @@ export default function LudoMatch({ room, serverNow, me, refresh, onRoomUpdate, 
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [canRoll, legal, roll, move])
+  }, [canRoll, shownLegal, roll, move])
 
   if (!state) {
     return (
@@ -154,13 +171,13 @@ export default function LudoMatch({ room, serverNow, me, refresh, onRoomUpdate, 
         // The 3D table fills the whole screen; the dice are thrown onto it.
         <div className="absolute inset-0">
           <Suspense fallback={<div className="grid h-full place-items-center"><Spinner size={32} label="Đang tải bàn cờ 3D" /></div>}>
-            <LazyBoard3D state={state} settings={settings} infos={infos} viewSeat={viewSeat} legalMoves={legal} busy={busy} reducedMotion={reduced} diceCount={diceCount} spins={spins} onMove={move} />
+            <LazyBoard3D state={state} settings={settings} infos={infos} viewSeat={viewSeat} legalMoves={shownLegal} busy={busy} reducedMotion={reduced} diceCount={diceCount} spins={spins} onMove={move} />
           </Suspense>
         </div>
       ) : (
         <div className="ludo-area absolute inset-x-0 bottom-0 top-11">
           <div className="ludo-board">
-            <Board state={state} infos={infos} viewSeat={viewSeat} legalMoves={legal} busy={busy} reducedMotion={reduced} onMove={move} />
+            <Board state={state} infos={infos} viewSeat={viewSeat} legalMoves={shownLegal} busy={busy} reducedMotion={reduced} onMove={move} />
           </div>
         </div>
       )}
