@@ -1,9 +1,9 @@
 // Stylised toy figures for the Ludo characters (see shared/games/ludo/characters.ts). Each is the
-// shared chibi body plus outfit colours, headgear and one signature prop; they are original
+// shared chibi body plus outfit colours, headgear, signature props and a trademark pose; they are original
 // low-poly models, not likenesses. Feet at y = 0, about 0.8 tall; the dispatcher also adds a
 // base disc in the seat colour so every piece reads as "whose it is".
 import type { ComponentType, ReactNode } from 'react'
-import { Chibi, Cape, Glasses, Hair, Headband, Spikes } from './Chibi'
+import { Chibi, Cape, Glasses, Hair, Headband, Spikes, type Pose } from './Chibi'
 import { Bx, Co, Cy, Label, Sp, mat } from './parts'
 
 const BLACK = '#17171a'
@@ -15,6 +15,83 @@ export interface FigureProps {
   color: string
 }
 
+// --- shared props -----------------------------------------------------------------------------
+
+/** Wraps a hand-held item for the 'forward' pose so its local y points up and z points ahead. */
+function Held({ children, p }: { children: ReactNode; p?: [number, number, number] }) {
+  return (
+    <group position={p} rotation={[Math.PI / 2, 0, 0]}>
+      {children}
+    </group>
+  )
+}
+
+/** Football resting by the right foot (body-local). */
+function Ball({ p = [0.13, 0.055, 0.15] }: { p?: [number, number, number] }) {
+  return (
+    <group position={p}>
+      <Sp s={0.055} c="#f6f6f6" rough={0.5} />
+      {(
+        [
+          [0, 0.03, 0.046],
+          [0.045, 0.005, 0.03],
+          [-0.042, 0.01, 0.032],
+          [0.02, -0.035, 0.04],
+          [0, 0.054, 0],
+        ] as const
+      ).map((q, i) => (
+        <Sp key={i} s={0.016} p={[q[0], q[1], q[2]]} c={BLACK} shadow={false} />
+      ))}
+    </group>
+  )
+}
+
+/** Beard covering the jaw (head-local); `full` adds a moustache. */
+function Beard({ c, full = false }: { c: string; full?: boolean }) {
+  return (
+    <>
+      <Sp s={full ? [0.125, 0.08, 0.1] : [0.115, 0.06, 0.09]} p={[0, -0.085, 0.07]} c={c} rough={0.9} />
+      {full && <Bx s={[0.07, 0.014, 0.01]} p={[0, -0.03, 0.142]} c={c} rough={0.9} shadow={false} />}
+    </>
+  )
+}
+
+/** Small mouth (head-local); `smile` draws a wide grin with teeth. */
+function Mouth({ smile = false }: { smile?: boolean }) {
+  return smile ? (
+    <>
+      <Sp s={[0.055, 0.03, 0.012]} p={[0, -0.06, 0.135]} c="#7a1f1f" shadow={false} />
+      <Bx s={[0.07, 0.014, 0.01]} p={[0, -0.05, 0.142]} c="#ffffff" shadow={false} />
+    </>
+  ) : (
+    <Bx s={[0.045, 0.01, 0.01]} p={[0, -0.06, 0.14]} c="#8a3a2f" shadow={false} />
+  )
+}
+
+/** Coloured irises over the default eyes (head-local), e.g. Sharingan red. */
+function Irises({ c, pupil = BLACK }: { c: string; pupil?: string }) {
+  return (
+    <>
+      {[-1, 1].map((s) => (
+        <group key={s}>
+          <Sp s={[0.024, 0.028, 0.012]} p={[s * 0.055, 0.01, 0.144]} c={c} shadow={false} />
+          <Sp s={[0.01, 0.012, 0.01]} p={[s * 0.055, 0.01, 0.153]} c={pupil} shadow={false} />
+        </group>
+      ))}
+    </>
+  )
+}
+
+/** Glowing energy ball held in the palm (arm-local). */
+function EnergyBall({ c, core = '#ffffff', r = 0.07 }: { c: string; core?: string; r?: number }) {
+  return (
+    <group position={[0, -0.06, 0]}>
+      <Sp s={r} c={c} glow={c} rough={0.2} shadow={false} />
+      <Sp s={r * 0.5} c={core} glow={core} shadow={false} />
+    </group>
+  )
+}
+
 // --- sport ------------------------------------------------------------------------------------
 
 function Messi() {
@@ -24,11 +101,24 @@ function Messi() {
       shorts="#101a3a"
       socks="#7ec8f0"
       shoes="#222222"
-      head={<Hair c="#5b3a22" />}
+      head={
+        <>
+          <Hair c="#5b3a22" />
+          <Beard c="#5b3a22" full />
+        </>
+      }
       chest={[-0.09, 0, 0.09].map((x) => (
         <Bx key={x} s={[0.045, 0.27, 0.012]} p={[x, 0, 0]} c="#ffffff" />
       ))}
-      body={<Label text="10" color="#101a3a" p={[0, 0.37, -0.088]} r={[0, Math.PI, 0]} />}
+      body={
+        <>
+          <Label text="10" color="#101a3a" p={[0, 0.37, -0.088]} r={[0, Math.PI, 0]} />
+          <Ball />
+        </>
+      }
+      // Both hands pointing to the sky: his trademark celebration.
+      right="up"
+      left="up"
     />
   )
 }
@@ -39,10 +129,28 @@ function Ronaldo() {
       top="#c1121f"
       shorts="#1b7a3a"
       socks="#c1121f"
-      head={<Hair c="#241811" />}
-      chest={<Bx s={[0.1, 0.03, 0.01]} p={[0, 0.08, 0]} c={GOLD} />}
-      body={<Label text="7" p={[0, 0.37, -0.088]} r={[0, Math.PI, 0]} />}
-      right="hip"
+      head={
+        <>
+          <Hair c="#241811" y={0.04} />
+          <Bx s={[0.14, 0.05, 0.08]} p={[0, 0.13, 0.07]} r={[0.45, 0, 0]} c="#241811" rough={0.4} />
+          <Mouth smile />
+        </>
+      }
+      chest={
+        <>
+          <Bx s={[0.1, 0.03, 0.01]} p={[0, 0.08, 0]} c={GOLD} />
+          <Label text="CR7" color={GOLD} p={[0, -0.04, 0.008]} size={0.12} />
+        </>
+      }
+      body={
+        <>
+          <Label text="7" p={[0, 0.37, -0.088]} r={[0, Math.PI, 0]} />
+          <Ball />
+        </>
+      }
+      // The "Siuuu" landing: arms flung wide and down.
+      right="wide"
+      left="wide"
     />
   )
 }
@@ -69,10 +177,20 @@ function Naruto() {
             ]}
           />
           <Headband c="#1d3b8f" />
+          <Irises c="#3a8dde" />
+          <Mouth smile />
           {[-1, 1].flatMap((s) => [-0.02, 0.012].map((y) => <Bx key={`${s}${y}`} s={[0.05, 0.007, 0.006]} p={[s * 0.1, y - 0.02, 0.108]} r={[0, s * -0.7, 0]} c="#6b3f2a" shadow={false} />))}
         </>
       }
-      right="out"
+      chest={
+        <>
+          <Bx s={[0.28, 0.07, 0.01]} p={[0, 0.1, 0]} c="#17171a" />
+          <Bx s={[0.02, 0.2, 0.012]} p={[0, -0.02, 0]} c="#e6e6e6" metal={0.5} />
+        </>
+      }
+      // Rasengan spinning in his palm.
+      right="forward"
+      rightItem={<EnergyBall c="#4cc9f0" />}
     />
   )
 }
@@ -87,12 +205,29 @@ function Sasuke() {
           <Hair c="#17171a" />
           <Spikes c="#17171a" list={[[-0.04, 0.14, -0.06, -0.5, 0.3, 0.14], [0.05, 0.14, -0.06, -0.5, -0.3, 0.14], [0, 0.12, -0.12, -0.9, 0, 0.14]]} />
           <Headband c="#1d3b8f" />
+          {/* Sharingan */}
+          <Irises c="#d62828" />
         </>
       }
+      chest={<Bx s={[0.08, 0.14, 0.008]} p={[0, 0.06, 0]} c="#f1c7a1" />}
       body={
-        <group position={[0, 0.4, -0.12]} rotation={[0, 0, 0.7]}>
-          <Bx s={[0.022, 0.5, 0.03]} c="#8f98a5" metal={0.8} rough={0.3} />
-          <Bx s={[0.04, 0.12, 0.04]} p={[0, -0.28, 0]} c="#2b1d3d" />
+        <>
+          <group position={[0, 0.4, -0.12]} rotation={[0, 0, 0.7]}>
+            <Bx s={[0.022, 0.5, 0.03]} c="#8f98a5" metal={0.8} rough={0.3} />
+            <Bx s={[0.04, 0.12, 0.04]} p={[0, -0.28, 0]} c="#2b1d3d" />
+          </group>
+          {/* Purple rope belt */}
+          <Cy s={[0.16, 0.035]} p={[0, 0.245, 0]} c="#6d3fa8" rough={0.9} />
+        </>
+      }
+      // Chidori crackling in his hand.
+      left="forward"
+      leftItem={
+        <group>
+          <EnergyBall c="#9fd8ff" r={0.06} />
+          {[0, 1.2, 2.4, 3.6, 4.8].map((a) => (
+            <Bx key={a} s={[0.012, 0.012, 0.11]} p={[0, -0.06, 0]} r={[a, a * 0.7, 0]} c="#e0f4ff" glow="#9fd8ff" shadow={false} />
+          ))}
         </group>
       }
     />
@@ -106,13 +241,23 @@ function Sakura() {
       bottom="#d6336c"
       dress
       shoes="#2a2a2a"
+      hand="#2a2a2a"
       head={
         <>
-          <Hair c="#f48fb1" back={0.12} />
+          <Hair c="#f48fb1" back={0.16} />
+          <Bx s={[0.12, 0.08, 0.04]} p={[-0.07, 0.07, 0.11]} r={[0.3, 0, 0.3]} c="#f48fb1" rough={0.85} />
           <Headband c="#d62828" plate="#d62828" />
+          <Irises c="#3fae5a" />
+          {/* Forehead seal */}
+          <Sp s={[0.016, 0.016, 0.006]} p={[0, 0.03, 0.147]} r={[0, 0, Math.PI / 4]} c="#8b3fd1" shadow={false} />
         </>
       }
       chest={<Bx s={[0.1, 0.07, 0.01]} p={[0, 0, 0]} c="#f7c6d8" />}
+      // White circle crest on her back.
+      body={<Cy s={[0.06, 0.008]} p={[0, 0.38, -0.088]} r={[Math.PI / 2, 0, 0]} c="#ffffff" shadow={false} />}
+      // Super-strength punch: fist raised and glowing.
+      right="up"
+      rightItem={<Sp s={0.055} c="#ffd1e3" glow="#ff8fc0" shadow={false} />}
     />
   )
 }
@@ -133,12 +278,19 @@ function Doraemon() {
       <Sp s={0.015} p={[-0.03, 0.66, 0.2]} c={BLACK} shadow={false} />
       <Sp s={0.015} p={[0.03, 0.66, 0.2]} c={BLACK} shadow={false} />
       <Sp s={0.032} p={[0, 0.61, 0.21]} c="#e63946" />
+      {/* Big smile */}
+      <Sp s={[0.08, 0.04, 0.02]} p={[0, 0.5, 0.2]} c="#c1121f" shadow={false} />
       {[-1, 1].flatMap((s) => [0.57, 0.53].map((y) => <Bx key={`${s}${y}`} s={[0.1, 0.006, 0.006]} p={[s * 0.12, y, 0.19]} r={[0, 0, s * (y > 0.55 ? 0.15 : -0.15)]} c={BLACK} shadow={false} />))}
       <Cy s={[0.115, 0.03]} p={[0, 0.425, 0]} c="#e63946" />
       <Sp s={0.032} p={[0, 0.41, 0.115]} c={GOLD} metal={0.6} />
       <Sp s={0.04} p={[-0.2, 0.3, 0]} c="#ffffff" />
       <Sp s={0.04} p={[0.2, 0.3, 0]} c="#ffffff" />
+      {/* Dorayaki in the right paw */}
+      <Cy s={[0.055, 0.035]} p={[0.2, 0.36, 0.04]} r={[1.2, 0, 0]} c="#b0702c" />
       <Sp s={0.04} p={[0, 0.16, -0.19]} c="#e63946" />
+      {/* Bamboo-copter on top */}
+      <Cy s={[0.012, 0.07]} p={[0, 0.8, 0]} c={GOLD} />
+      <Bx s={[0.24, 0.012, 0.03]} p={[0, 0.84, 0]} r={[0, 0.4, 0]} c="#f4d03f" />
     </group>
   )
 }
@@ -155,7 +307,17 @@ function Nobita() {
         <>
           <Hair c="#17171a" />
           <Glasses />
+          <Mouth />
         </>
+      }
+      chest={<Bx s={[0.16, 0.035, 0.012]} p={[0, 0.115, 0]} c="#ffffff" />}
+      // Holding up yet another zero-mark test paper.
+      right="forward"
+      body={
+        <group position={[0.18, 0.47, 0.22]} rotation={[-0.2, 0, 0]}>
+          <Bx s={[0.15, 0.18, 0.006]} c="#fbfbf4" />
+          <Label text="0" color="#d62828" p={[0, 0, 0.005]} size={0.14} />
+        </group>
       }
     />
   )
@@ -170,24 +332,65 @@ function Xuka() {
       shoes="#c0392b"
       head={
         <>
-          <Hair c="#3a2415" back={0.1} />
-          <Sp s={[0.03, 0.03, 0.03]} p={[0.12, 0.12, -0.02]} c="#f7a1b5" />
+          <Hair c="#3a2415" />
+          {/* Low pigtails with pink ribbons */}
+          {[-1, 1].map((s) => (
+            <group key={s}>
+              <Sp s={[0.05, 0.07, 0.05]} p={[s * 0.15, -0.05, -0.04]} c="#3a2415" rough={0.85} />
+              <Sp s={[0.03, 0.022, 0.03]} p={[s * 0.15, 0.015, -0.04]} c="#f7a1b5" />
+            </group>
+          ))}
+          <Mouth smile />
         </>
       }
       chest={<Bx s={[0.1, 0.03, 0.01]} p={[0, 0.07, 0]} c="#ffffff" />}
-      right="wide"
+      // Violin under the chin, bow in hand.
+      body={
+        <group position={[-0.1, 0.5, 0.12]} rotation={[0.2, 0, 0.9]}>
+          <Sp s={[0.06, 0.085, 0.025]} c="#8b4513" rough={0.4} />
+          <Bx s={[0.02, 0.14, 0.012]} p={[0, 0.13, 0]} c="#3a2415" />
+        </group>
+      }
+      left="forward"
+      right="forward"
+      rightItem={<Cy s={[0.006, 0.26]} p={[0, -0.02, 0]} r={[0, 0, 1.3]} c="#d9c7a0" shadow={false} />}
     />
   )
 }
 
 // --- business ---------------------------------------------------------------------------------
 
-function Suit({ jacket, tie, hair, extra, glasses = false, right }: { jacket: string; tie: string; hair: ReactNode; extra?: ReactNode; glasses?: boolean; right?: ReactNode }) {
+function Suit({
+  jacket,
+  tie,
+  hair,
+  extra,
+  glasses = false,
+  skin,
+  tieLen = 0.17,
+  right,
+  rightPose,
+  left,
+  leftPose,
+}: {
+  jacket: string
+  tie: string
+  hair: ReactNode
+  extra?: ReactNode
+  glasses?: boolean
+  skin?: string
+  tieLen?: number
+  right?: ReactNode
+  rightPose?: Pose
+  left?: ReactNode
+  leftPose?: Pose
+}) {
   return (
     <Chibi
       top={jacket}
       bottom={jacket}
       shoes={BLACK}
+      skin={skin}
       head={
         <>
           {hair}
@@ -197,10 +400,13 @@ function Suit({ jacket, tie, hair, extra, glasses = false, right }: { jacket: st
       chest={
         <>
           <Bx s={[0.07, 0.2, 0.008]} p={[0, 0.03, 0]} c="#f6f6f6" />
-          <Bx s={[0.032, 0.17, 0.014]} p={[0, 0.01, 0.004]} c={tie} />
+          <Bx s={[0.032, tieLen, 0.014]} p={[0, 0.095 - tieLen / 2, 0.004]} c={tie} />
         </>
       }
       rightItem={right}
+      right={rightPose}
+      leftItem={left}
+      left={leftPose}
       body={extra}
     />
   )
@@ -211,12 +417,23 @@ function Trump() {
     <Suit
       jacket="#1c2541"
       tie="#c1121f"
+      tieLen={0.27}
+      skin="#f0b27a"
       hair={
         <>
           <Hair c="#f2c75c" y={0.045} />
           <Bx s={[0.17, 0.04, 0.1]} p={[0, 0.125, 0.05]} r={[0.25, 0, 0]} c="#f2c75c" rough={0.85} />
+          <Bx s={[0.05, 0.012, 0.01]} p={[0, -0.06, 0.14]} c="#c0604a" shadow={false} />
         </>
       }
+      // Thumbs up.
+      rightPose="forward"
+      right={
+        <Held>
+          <Cy s={[0.016, 0.06]} p={[0, 0.05, 0]} c="#f0b27a" />
+        </Held>
+      }
+      extra={<Bx s={[0.02, 0.025, 0.01]} p={[-0.08, 0.44, 0.092]} c="#c1121f" />}
     />
   )
 }
@@ -234,23 +451,43 @@ function Vuong() {
           <Bx s={[0.05, 0.02, 0.045]} p={[0, 0.06, 0]} c={GOLD} metal={0.6} />
         </group>
       }
+      // Showing off a small electric car model.
+      leftPose="forward"
+      left={
+        <Held p={[0, -0.02, 0]}>
+          <Bx s={[0.09, 0.04, 0.16]} p={[0, 0.04, 0]} c="#0f766e" metal={0.5} rough={0.3} />
+          <Bx s={[0.08, 0.035, 0.08]} p={[0, 0.075, -0.01]} c="#b8e1dc" rough={0.2} />
+          {[-1, 1].flatMap((x) => [-0.05, 0.05].map((z) => <Cy key={`${x}${z}`} s={[0.018, 0.012]} p={[x * 0.047, 0.02, z]} r={[0, 0, Math.PI / 2]} c={BLACK} />))}
+        </Held>
+      }
     />
   )
 }
 
 function Jensen() {
+  const leather = '#0d0d10'
   return (
     <Chibi
-      top={BLACK}
+      top={leather}
       bottom="#2a2d34"
       shoes="#111111"
       head={
         <>
-          <Hair c="#15151a" />
+          <Hair c="#3b3b42" y={0.03} />
           <Glasses rim="#5a5f6a" />
+          <Mouth smile />
         </>
       }
-      chest={<Bx s={[0.07, 0.2, 0.008]} p={[0, 0.03, 0]} c="#efefef" />}
+      chest={
+        <>
+          <Bx s={[0.07, 0.2, 0.008]} p={[0, 0.03, 0]} c="#1f1f24" />
+          {/* Signature leather jacket: glossy lapels and a silver zip */}
+          {[-1, 1].map((s) => (
+            <Bx key={s} s={[0.06, 0.16, 0.012]} p={[s * 0.06, 0.05, 0.004]} r={[0, 0, s * -0.25]} c="#26262c" rough={0.2} metal={0.3} />
+          ))}
+          <Bx s={[0.01, 0.22, 0.012]} p={[0.04, -0.02, 0.006]} c={SILVER} metal={0.8} rough={0.3} />
+        </>
+      }
       right="forward"
       rightItem={
         <group position={[0, -0.02, 0.05]}>
@@ -289,7 +526,10 @@ function IronMan() {
           <Bx s={[0.28, 0.06, 0.01]} p={[0, -0.09, 0]} c={GOLD} metal={0.6} />
         </>
       }
-      right="out"
+      // Repulsor blast from the palm, boot thruster glowing.
+      right="forward"
+      rightItem={<EnergyBall c="#7be0ff" r={0.045} />}
+      body={<Sp s={[0.05, 0.02, 0.05]} p={[-0.065, 0.005, 0.02]} c="#ffd27a" glow="#ffb347" shadow={false} />}
     />
   )
 }
@@ -303,15 +543,19 @@ function Captain() {
       head={
         <>
           <Sp s={[0.16, 0.15, 0.16]} p={[0, 0.03, -0.02]} c="#1d4ed8" />
-          <Bx s={[0.03, 0.04, 0.012]} p={[0, 0.1, 0.12]} c="#ffffff" />
-          <Bx s={[0.02, 0.12, 0.02]} p={[-0.145, -0.01, 0.02]} c="#ffffff" />
+          <Label text="A" p={[0, 0.1, 0.135]} r={[-0.5, 0, 0]} size={0.08} />
+          {/* Helmet wings */}
+          {[-1, 1].map((s) => (
+            <Bx key={s} s={[0.012, 0.05, 0.07]} p={[s * 0.16, 0.06, 0]} r={[0.5, 0, 0]} c="#ffffff" />
+          ))}
+          <Mouth />
         </>
       }
       chest={
         <>
-          <Cy s={[0.06, 0.01]} p={[0, 0.04, 0.003]} r={[Math.PI / 2, 0, 0]} c="#ffffff" />
-          <Bx s={[0.28, 0.035, 0.01]} p={[0, -0.04, 0]} c="#c1121f" />
-          <Bx s={[0.28, 0.035, 0.01]} p={[0, -0.09, 0]} c="#ffffff" />
+          <Label text="★" p={[0, 0.04, 0.008]} size={0.15} />
+          <Bx s={[0.28, 0.035, 0.01]} p={[0, -0.06, 0]} c="#c1121f" />
+          <Bx s={[0.28, 0.035, 0.01]} p={[0, -0.1, 0]} c="#ffffff" />
         </>
       }
       leftItem={
@@ -320,6 +564,7 @@ function Captain() {
           <Cy s={[0.115, 0.034]} c="#ffffff" metal={0.4} />
           <Cy s={[0.08, 0.038]} c="#c1121f" metal={0.4} />
           <Cy s={[0.05, 0.042]} c="#1d4ed8" metal={0.4} />
+          <Label text="★" p={[0, 0.023, 0]} r={[-Math.PI / 2, 0, 0]} size={0.07} />
         </group>
       }
     />
@@ -333,7 +578,12 @@ function Thor() {
       bottom="#2b2f38"
       shoes="#3a2a1d"
       sleeve="#5a6270"
-      head={<Hair c="#f0cd6a" back={0.16} />}
+      head={
+        <>
+          <Hair c="#f0cd6a" back={0.16} />
+          <Beard c="#d9b14f" full />
+        </>
+      }
       chest={
         <>
           <Cy s={[0.04, 0.01]} p={[-0.06, 0.03, 0.003]} r={[Math.PI / 2, 0, 0]} c={SILVER} metal={0.7} />
@@ -341,13 +591,17 @@ function Thor() {
         </>
       }
       body={<Cape c="#c1121f" len={0.5} />}
+      // Hammer raised and crackling with lightning.
       rightItem={
         <group position={[0, 0.02, 0]}>
-          <Cy s={[0.014, 0.26]} p={[0, 0.06, 0]} c="#6b4423" />
-          <Bx s={[0.16, 0.09, 0.09]} p={[0, 0.2, 0]} c="#8d96a3" metal={0.8} rough={0.3} />
+          <Cy s={[0.014, 0.12]} p={[0, -0.04, 0]} c="#6b4423" />
+          <Bx s={[0.16, 0.09, 0.09]} p={[0, -0.13, 0]} c="#8d96a3" metal={0.8} rough={0.3} />
+          {[-1, 1].map((s) => (
+            <Bx key={s} s={[0.01, 0.12, 0.01]} p={[s * 0.1, -0.17, 0]} r={[0, 0, s * 0.6]} c="#e0f4ff" glow="#9fd8ff" shadow={false} />
+          ))}
         </group>
       }
-      right="hip"
+      right="up"
     />
   )
 }
@@ -359,20 +613,38 @@ function Batman() {
       bottom="#23262e"
       shoes={BLACK}
       sleeve="#2b2e37"
+      hand={BLACK}
       head={
         <>
           <Sp s={[0.16, 0.15, 0.16]} p={[0, 0.04, -0.02]} c={BLACK} />
           <Co s={[0.035, 0.1]} p={[-0.07, 0.17, 0]} c={BLACK} />
           <Co s={[0.035, 0.1]} p={[0.07, 0.17, 0]} c={BLACK} />
           <Bx s={[0.17, 0.05, 0.02]} p={[0, 0.04, 0.12]} c={BLACK} />
+          <Bx s={[0.04, 0.01, 0.01]} p={[0, -0.065, 0.135]} c="#8a3a2f" shadow={false} />
         </>
       }
-      chest={<Sp s={[0.06, 0.035, 0.01]} p={[0, 0.04, 0]} c={GOLD} />}
+      chest={
+        <>
+          <Sp s={[0.075, 0.04, 0.01]} p={[0, 0.04, 0]} c={GOLD} />
+          {/* Bat emblem */}
+          <Bx s={[0.02, 0.03, 0.012]} p={[0, 0.04, 0.004]} c={BLACK} shadow={false} />
+          {[-1, 1].map((s) => (
+            <Bx key={s} s={[0.045, 0.015, 0.012]} p={[s * 0.03, 0.045, 0.004]} r={[0, 0, s * -0.3]} c={BLACK} shadow={false} />
+          ))}
+        </>
+      }
       body={
         <>
-          <Cape c="#101014" len={0.5} w={0.34} />
+          <Cape c="#101014" len={0.55} w={0.4} />
           <Bx s={[0.29, 0.03, 0.18]} p={[0, 0.25, 0]} c={GOLD} />
         </>
+      }
+      // Batarang ready to throw.
+      right="forward"
+      rightItem={
+        <Held>
+          <Bx s={[0.12, 0.02, 0.006]} p={[0, 0.04, 0]} c="#2b2e37" metal={0.6} />
+        </Held>
       }
     />
   )
@@ -384,10 +656,18 @@ function Superman() {
       top="#1f5fd0"
       bottom="#1f5fd0"
       shoes="#c1121f"
-      head={<Hair c="#14141a" />}
+      head={
+        <>
+          <Hair c="#14141a" />
+          {/* Forehead curl */}
+          <Sp s={[0.02, 0.03, 0.015]} p={[0.02, 0.1, 0.13]} r={[0, 0, 0.5]} c="#14141a" shadow={false} />
+          <Mouth smile />
+        </>
+      }
       chest={
         <>
-          <Bx s={[0.09, 0.09, 0.01]} p={[0, 0.04, 0]} r={[0, 0, Math.PI / 4]} c={GOLD} />
+          <Bx s={[0.1, 0.1, 0.01]} p={[0, 0.04, 0]} r={[0, 0, Math.PI / 4]} c={GOLD} />
+          <Label text="S" color="#c1121f" p={[0, 0.04, 0.008]} size={0.11} />
           <Bx s={[0.29, 0.03, 0.01]} p={[0, -0.1, 0]} c="#c1121f" />
         </>
       }
@@ -410,16 +690,28 @@ function WonderWoman() {
         <>
           <Hair c="#17171a" back={0.2} />
           <Bx s={[0.14, 0.02, 0.012]} p={[0, 0.085, 0.142]} c={GOLD} metal={0.7} rough={0.3} />
+          <Label text="★" color="#d62828" p={[0, 0.088, 0.152]} size={0.05} />
         </>
       }
-      chest={<Bx s={[0.2, 0.05, 0.01]} p={[0, 0.07, 0]} c={GOLD} metal={0.6} />}
-      leftItem={<Cy s={[0.05, 0.03]} p={[0, 0.06, 0]} c={GOLD} metal={0.7} />}
+      chest={
+        <>
+          <Bx s={[0.2, 0.05, 0.01]} p={[0, 0.07, 0]} c={GOLD} metal={0.6} />
+          <Bx s={[0.08, 0.05, 0.012]} p={[0, 0.03, 0.002]} r={[0, 0, Math.PI / 4]} c={GOLD} metal={0.6} />
+        </>
+      }
+      body={<Bx s={[0.12, 0.04, 0.01]} p={[0, 0.25, 0.088]} c={GOLD} metal={0.6} />}
+      // Bracelet raised to block, glowing lasso in the other hand.
+      left="up"
+      leftItem={<Cy s={[0.05, 0.03]} p={[0, 0.06, 0]} c={SILVER} metal={0.8} rough={0.3} />}
       rightItem={
-        <group position={[0.02, -0.02, 0.02]} rotation={[Math.PI / 2, 0, 0]}>
-          <mesh material={mat(GOLD, 0.3, 0.7)} castShadow>
-            <torusGeometry args={[0.08, 0.012, 6, 18]} />
-          </mesh>
-        </group>
+        <>
+          <Cy s={[0.05, 0.03]} p={[0, 0.06, 0]} c={SILVER} metal={0.8} rough={0.3} />
+          <group position={[0.02, -0.02, 0.02]} rotation={[Math.PI / 2, 0, 0]}>
+            <mesh material={mat('#ffd75e', 0.3, 0.4, '#ffb000')} castShadow>
+              <torusGeometry args={[0.08, 0.012, 6, 18]} />
+            </mesh>
+          </group>
+        </>
       }
       right="out"
     />
@@ -439,22 +731,34 @@ function Kratos() {
       head={
         <>
           <Bx s={[0.03, 0.17, 0.012]} p={[0, 0.0, 0.147]} c="#b3141c" shadow={false} />
+          <Bx s={[0.03, 0.12, 0.012]} p={[-0.11, 0.04, 0.1]} r={[0, -0.8, 0]} c="#b3141c" shadow={false} />
           <Sp s={[0.12, 0.07, 0.1]} p={[0, -0.085, 0.07]} c="#4a3322" />
+          <Bx s={[0.1, 0.012, 0.01]} p={[0, 0.045, 0.14]} c="#3a2a1d" shadow={false} />
         </>
       }
       chest={
         <>
           <Bx s={[0.29, 0.04, 0.01]} p={[0, 0.0, 0]} r={[0, 0, 0.5]} c="#6b4423" />
           <Bx s={[0.28, 0.04, 0.01]} p={[0, -0.1, 0]} c="#4a3322" />
+          <Bx s={[0.04, 0.27, 0.01]} p={[0.06, 0, 0]} c="#b3141c" />
         </>
       }
+      // Silver pauldron over the left shoulder.
+      body={<Sp s={[0.08, 0.05, 0.09]} p={[-0.18, 0.49, 0]} c={SILVER} metal={0.8} rough={0.35} />}
+      // Frost axe in one hand...
       rightItem={
         <group position={[0, -0.02, 0]}>
           <Bx s={[0.02, 0.2, 0.02]} p={[0, 0.02, 0]} c="#6b4423" />
-          <Bx s={[0.12, 0.08, 0.02]} p={[0.05, 0.1, 0]} c="#aeb6c2" metal={0.8} rough={0.3} />
+          <Bx s={[0.12, 0.08, 0.02]} p={[0.05, 0.1, 0]} c="#c9e7ff" metal={0.8} rough={0.3} glow="#4a8fd1" />
         </group>
       }
-      leftItem={<Cy s={[0.012, 0.3]} p={[0, -0.1, 0]} c="#c1121f" glow="#c1121f" />}
+      // ...and a chained fire blade in the other.
+      leftItem={
+        <group>
+          <Cy s={[0.012, 0.3]} p={[0, -0.1, 0]} c="#c1121f" glow="#ff5a1f" />
+          <Co s={[0.03, 0.12]} p={[0, -0.3, 0]} r={[Math.PI, 0, 0]} c="#d9d9d9" metal={0.8} glow="#ff5a1f" />
+        </group>
+      }
       right="hip"
     />
   )
@@ -475,12 +779,24 @@ function Spiderman() {
         <>
           <Sp s={[0.045, 0.06, 0.02]} p={[-0.06, 0.02, 0.134]} r={[0, 0, 0.35]} c="#ffffff" shadow={false} />
           <Sp s={[0.045, 0.06, 0.02]} p={[0.06, 0.02, 0.134]} r={[0, 0, -0.35]} c="#ffffff" shadow={false} />
-          <Cy s={[0.153, 0.005]} p={[0, 0.0, 0]} c="#7a0d17" shadow={false} />
-          <Cy s={[0.153, 0.005]} p={[0, 0.07, 0]} c="#7a0d17" shadow={false} />
+          {/* Web lines: latitude rings plus meridians */}
+          {[-0.07, 0, 0.07].map((y) => (
+            <Cy key={y} s={[Math.sqrt(0.0234 - y * y), 0.005]} p={[0, y, 0]} c="#7a0d17" shadow={false} />
+          ))}
+          {[0, Math.PI / 3, (2 * Math.PI) / 3].map((a) => (
+            <Cy key={a} s={[0.153, 0.005]} r={[Math.PI / 2, a, 0]} c="#7a0d17" shadow={false} />
+          ))}
         </>
       }
-      chest={<Sp s={[0.035, 0.05, 0.01]} p={[0, 0.03, 0]} c={BLACK} />}
+      chest={
+        <>
+          <Sp s={[0.035, 0.05, 0.01]} p={[0, 0.03, 0]} c={BLACK} />
+          {[-1, 1].flatMap((s) => [0.5, -0.5].map((a) => <Bx key={`${s}${a}`} s={[0.08, 0.008, 0.008]} p={[s * 0.04, 0.03 + a * 0.04, 0.004]} r={[0, 0, s * a]} c={BLACK} shadow={false} />))}
+        </>
+      }
+      // Web-shooter pose with a strand of web.
       right="forward"
+      rightItem={<Cy s={[0.006, 0.3]} p={[0, -0.18, 0]} c="#f2f2f2" shadow={false} />}
       left="hip"
     />
   )
@@ -509,15 +825,27 @@ function Shades({ c = '#111114' }: { c?: string }) {
   )
 }
 
-/** Small flower pin on the chest (torso-local). */
-function Daisy({ p }: { p: [number, number, number] }) {
+/** Small flower pin (local xy plane, facing +z). */
+function Daisy({ p, r = 0.022 }: { p: [number, number, number]; r?: number }) {
   return (
     <group position={p}>
       {[0, 1, 2, 3, 4].map((i) => (
-        <Sp key={i} s={[0.018, 0.018, 0.006]} p={[Math.cos((i * 2 * Math.PI) / 5) * 0.022, Math.sin((i * 2 * Math.PI) / 5) * 0.022, 0]} c="#ffffff" shadow={false} />
+        <Sp key={i} s={[r * 0.8, r * 0.8, 0.006]} p={[Math.cos((i * 2 * Math.PI) / 5) * r, Math.sin((i * 2 * Math.PI) / 5) * r, 0]} c="#ffffff" shadow={false} />
       ))}
-      <Sp s={[0.014, 0.014, 0.008]} p={[0, 0, 0.004]} c={GOLD} shadow={false} />
+      <Sp s={[r * 0.65, r * 0.65, 0.008]} p={[0, 0, 0.004]} c={GOLD} shadow={false} />
     </group>
+  )
+}
+
+/** Pearl necklace hanging from the collar (torso-local). */
+function Pearls() {
+  return (
+    <>
+      {Array.from({ length: 9 }, (_, i) => {
+        const t = -Math.PI / 2 + (i * Math.PI) / 8
+        return <Sp key={i} s={0.013} p={[0.09 * Math.sin(t), 0.125 - 0.07 * Math.cos(t), 0.008]} c="#f5f1e6" rough={0.25} shadow={false} />
+      })}
+    </>
   )
 }
 
@@ -532,13 +860,25 @@ function GDragon() {
           <Hair c="#f3e3a1" />
           <Bx s={[0.2, 0.05, 0.06]} p={[0.02, 0.09, 0.1]} r={[0.3, 0, -0.25]} c="#f3e3a1" rough={0.85} />
           <Shades />
+          {[-1, 1].map((s) => (
+            <Sp key={s} s={0.014} p={[s * 0.15, -0.045, 0]} c={SILVER} metal={0.9} rough={0.2} shadow={false} />
+          ))}
         </>
       }
       chest={
         <>
           <Bx s={[0.07, 0.2, 0.008]} p={[0, 0.02, 0]} c="#2e2e36" />
-          <Daisy p={[-0.075, 0.06, 0.008]} />
+          <Pearls />
+          <Daisy p={[-0.085, -0.03, 0.008]} r={0.028} />
         </>
+      }
+      // Daisy-print bucket hat.
+      body={
+        <group position={[0, 0.79, -0.01]}>
+          <Cy s={[0.13, 0.08]} c="#f3f0e6" />
+          <Cy s={[0.19, 0.012]} p={[0, -0.04, 0]} c="#f3f0e6" />
+          <Daisy p={[0, 0, 0.13]} r={0.018} />
+        </group>
       }
       right="forward"
       rightItem={<Mic />}
@@ -551,22 +891,35 @@ function Taeyang() {
     <Chibi
       top="#f4f4f4"
       bottom="#2c2c34"
-      sleeve="#f1c7a1"
+      sleeve="#e8b48a"
+      skin="#e8b48a"
       shoes="#111111"
       head={
         <>
           <Sp s={[0.152, 0.13, 0.152]} p={[0, 0.03, -0.03]} c="#2a2a2e" rough={0.9} />
+          {/* Mohawk ridge */}
           <Spikes
             c="#17171a"
             list={[
               [0, 0.14, 0.06, 0.3, 0, 0.1],
               [0, 0.15, 0, 0, 0, 0.12],
               [0, 0.13, -0.07, -0.3, 0, 0.1],
+              [0, 0.08, -0.13, -0.8, 0, 0.09],
             ]}
           />
+          <Mouth smile />
         </>
       }
-      chest={<Bx s={[0.14, 0.018, 0.01]} p={[0, 0.08, 0]} r={[0, 0, 0.15]} c={GOLD} metal={0.7} rough={0.3} />}
+      chest={
+        <>
+          <Bx s={[0.14, 0.018, 0.01]} p={[0, 0.08, 0]} r={[0, 0, 0.15]} c={GOLD} metal={0.7} rough={0.3} />
+          {/* Sun emblem (his name means "sun") */}
+          <Sp s={[0.035, 0.035, 0.008]} p={[0, -0.02, 0.004]} c="#ffb020" glow="#ff8c00" shadow={false} />
+          {[0, 1, 2, 3, 4, 5, 6, 7].map((i) => (
+            <Bx key={i} s={[0.008, 0.025, 0.006]} p={[Math.sin((i * Math.PI) / 4) * 0.055, -0.02 + Math.cos((i * Math.PI) / 4) * 0.055, 0.004]} r={[0, 0, (-i * Math.PI) / 4]} c="#ffb020" glow="#ff8c00" shadow={false} />
+          ))}
+        </>
+      }
       right="up"
       left="forward"
       leftItem={<Mic />}
@@ -580,21 +933,27 @@ function Daesung() {
       top="#2a2f45"
       bottom="#2a2f45"
       shoes={BLACK}
+      eyes={false}
       head={
         <>
           <Hair c="#4a3020" />
-          <Bx s={[0.07, 0.012, 0.01]} p={[0, -0.05, 0.142]} c="#7a2a2a" shadow={false} />
+          {/* Crescent eye-smile */}
+          {[-1, 1].flatMap((s) => [-1, 1].map((d) => <Bx key={`${s}${d}`} s={[0.03, 0.008, 0.01]} p={[s * 0.055 + d * 0.012, 0.012, 0.143]} r={[0, 0, d * -0.6]} c="#1c1c1c" shadow={false} />))}
+          <Mouth smile />
         </>
       }
       chest={
         <>
           <Bx s={[0.07, 0.2, 0.008]} p={[0, 0.03, 0]} c="#f6f6f6" />
-          <Bx s={[0.06, 0.03, 0.014]} p={[0, 0.115, 0.004]} c="#c1121f" />
+          {[-1, 1].map((s) => (
+            <Bx key={s} s={[0.035, 0.03, 0.014]} p={[s * 0.02, 0.115, 0.004]} r={[0, 0, s * 0.3]} c="#c1121f" />
+          ))}
         </>
       }
       right="forward"
       rightItem={<Mic />}
-      left="wide"
+      // Cheerful wave.
+      left="up"
     />
   )
 }
@@ -610,11 +969,24 @@ function Top() {
           <Hair c="#6d4aa3" y={0.04} />
           <Bx s={[0.17, 0.035, 0.09]} p={[0, 0.12, 0.04]} r={[0.2, 0, 0]} c="#6d4aa3" rough={0.85} />
           <Shades c="#1a1030" />
+          <Bx s={[0.04, 0.01, 0.01]} p={[0.015, -0.06, 0.14]} r={[0, 0, 0.2]} c="#8a3a2f" shadow={false} />
         </>
       }
-      chest={<Bx s={[0.07, 0.2, 0.008]} p={[0, 0.03, 0]} c="#d9d2e6" />}
+      chest={
+        <>
+          <Bx s={[0.07, 0.2, 0.008]} p={[0, 0.03, 0]} c="#d9d2e6" />
+          <Bx s={[0.025, 0.04, 0.012]} p={[0, 0.115, 0.004]} c={GOLD} metal={0.7} />
+        </>
+      }
       body={<Cape c="#2a1d3a" len={0.42} w={0.3} />}
-      right="hip"
+      // Collector's glass of red wine.
+      right="forward"
+      rightItem={
+        <Held>
+          <Cy s={[0.006, 0.06]} p={[0, 0.03, 0]} c="#e8f1f5" rough={0.1} shadow={false} />
+          <Co s={[0.04, 0.06]} p={[0, 0.09, 0]} r={[Math.PI, 0, 0]} c="#7a1030" rough={0.2} />
+        </Held>
+      }
       left="forward"
       leftItem={<Mic />}
     />
