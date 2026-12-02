@@ -1,12 +1,17 @@
-import type { UserRow } from './users'
+import { rowsOf } from './util'
 
 export const SESSION_TTL_MS = 30 * 24 * 60 * 60 * 1000
 /** A session's expiry slides forward at most this often. */
 export const SESSION_REFRESH_MS = 24 * 60 * 60 * 1000
 
-export interface SessionWithUser extends UserRow {
-  session_expires_at: number
-  session_last_used_at: number
+/** The caller as the session middleware needs it (never the password hash). */
+export interface SessionUser {
+  id: number
+  username: string
+  display_name: string
+  avatar_color: string
+  bio: string
+  created_at: number
 }
 
 export async function insertSession(
@@ -22,15 +27,34 @@ export async function insertSession(
     .run()
 }
 
-export function findSession(db: D1Database, tokenHash: string, now: number): Promise<SessionWithUser | null> {
-  return db
-    .prepare(
-      `SELECT u.*, s.expires_at AS session_expires_at, s.last_used_at AS session_last_used_at
-       FROM sessions s INNER JOIN users u ON u.id = s.user_id
-       WHERE s.token_hash = ? AND s.expires_at > ?`
-    )
-    .bind(tokenHash, now)
-    .first<SessionWithUser>()
+/**
+ * Resolves a session in ONE round trip: the user lookup and the guarded `users.last_seen_at` touch run in
+ * the same batch. The touch only writes when the stored value is older than `touchGapMs`, so most polls
+ * write nothing.
+ */
+export async function findSession(
+  db: D1Database,
+  tokenHash: string,
+  now: number,
+  touchGapMs: number
+): Promise<SessionUser | null> {
+  const [found] = await db.batch([
+    db
+      .prepare(
+        `SELECT u.id, u.username, u.display_name, u.avatar_color, u.bio, u.created_at
+         FROM sessions s INNER JOIN users u ON u.id = s.user_id
+         WHERE s.token_hash = ?1 AND s.expires_at > ?2`
+      )
+      .bind(tokenHash, now),
+    db
+      .prepare(
+        `UPDATE users SET last_seen_at = ?2
+         WHERE id = (SELECT user_id FROM sessions WHERE token_hash = ?1 AND expires_at > ?2)
+           AND (last_seen_at IS NULL OR last_seen_at < ?3)`
+      )
+      .bind(tokenHash, now, now - touchGapMs),
+  ])
+  return rowsOf<SessionUser>(found!)[0] ?? null
 }
 
 export async function slideSession(db: D1Database, tokenHash: string, now: number): Promise<void> {

@@ -87,6 +87,7 @@ The application applies stricter limits (room name 40, room password 6-64, displ
 | `idx_stats_ranked` | user_game_stats(game_id) WHERE ranked_played > 0 | All-time leaderboard. |
 | `idx_rate_limits_key_ts` | rate_limits(key, ts) | Window count per key. |
 | `idx_rate_limits_ts` | rate_limits(ts) | Purge of old hits. |
+| `idx_users_last_seen` | users(last_seen_at) | Presence poll: most recently seen users without a table scan (migration `0003`). |
 
 `matches.room_id` is `UNIQUE`. This makes recording a room idempotent (see [gameplay](gameplay.md#match-recording)). Several solo matches may have `NULL`.
 
@@ -124,7 +125,7 @@ The sweep runs on `GET /api/rooms`, `GET /api/leaderboard/:gameId` and `GET /api
 
 ## Migrations
 
-- Migrations live in `migrations/`, applied in name order. Today there are two: `0001_init.sql` and `0002_direct_messages.sql` (direct messages and read markers).
+- Migrations live in `migrations/`, applied in name order. Today there are three: `0001_init.sql`, `0002_direct_messages.sql` (direct messages and read markers) and `0003_presence_index.sql` (presence index).
 - Apply locally: `npm run db:migrate:local`. Apply to the remote database: `npm run db:migrate:remote`. Both wrap `wrangler d1 migrations apply pikachu-cazoodle`.
 - Wrangler records applied files in `d1_migrations`. Do not edit a migration that has already run; add a new numbered file.
 - A new game needs a migration that inserts its id into `games`, because `rooms.game_id` references that table. See [architecture](architecture.md#adding-a-game).
@@ -167,3 +168,14 @@ npm run db:migrate:local      # or db:migrate:remote
 ```
 
 For the remote database, confirm the target before running the command. Once it has run, the migration recreates an empty schema with no users.
+
+## Query cost on the polled paths
+
+The client polls constantly, so each hot request is kept to few D1 round trips (a batch is one trip) and guarded writes:
+
+- Session load: one batch holding the session/user lookup and the `users.last_seen_at` touch (written at most every 45 s).
+- Room read (`loadRoom`): one batch with the room (including the recorded match id and newest chat id as index-seek subqueries) and its members. `sync` adds the guarded member heartbeat (at most every 10 s) to the same batch.
+- Pikachu progress: room read, then one guarded `UPDATE`; the actor's row is patched in memory instead of re-reading the room.
+- Presence: one batch (online users, their open rooms, unread total). Overview: one batch. Sweep scan: one batch.
+- Direct messages: a thread read loads the peer and messages together; a send is a single batch (insert, unread bump, trim, recount).
+- Chat read: an idle poll (`after` at or above the room's newest id) runs no chat query.

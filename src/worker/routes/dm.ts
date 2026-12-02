@@ -3,7 +3,7 @@ import { z } from 'zod'
 import type { DmBody, DmListResponse, DmPostResponse, DmThreadResponse, OkResponse, PresenceResponse } from '../../shared/api'
 import { requireUser } from '../auth/session'
 import { now } from '../clock'
-import { countUnread, insertDm, listConversations, listThread, markRead, pruneThread } from '../db/directMessages'
+import { insertDm, listConversations, loadThread, markRead } from '../db/directMessages'
 import { listOnline } from '../db/presence'
 import { findUserById, toUserPublic } from '../db/users'
 import type { AppContext, AppEnv } from '../env'
@@ -21,7 +21,7 @@ export const dmRoutes = new Hono<AppEnv>()
 dmRoutes.get('/presence', async (c) => {
   const user = requireUser(c)
   const t = now()
-  const [users, unreadDm] = await Promise.all([listOnline(c.env.DB, t), countUnread(c.env.DB, user.id)])
+  const { users, unreadDm } = await listOnline(c.env.DB, t, user.id)
   return c.json<PresenceResponse>({ users, unreadDm, serverNow: t })
 })
 
@@ -39,9 +39,12 @@ async function loadPeer(c: AppContext, me: number) {
 
 dmRoutes.get('/dm/:userId', async (c) => {
   const user = requireUser(c)
-  const peer = await loadPeer(c, user.id)
+  const peerId = requireId(c.req.param('userId'))
+  if (peerId === user.id) fail('bad_request')
   const after = Number(c.req.query('after') ?? 0)
-  const messages = await listThread(c.env.DB, user.id, peer.id, Number.isSafeInteger(after) && after > 0 ? after : 0)
+  // Peer lookup and messages in one round trip.
+  const { peer, messages } = await loadThread(c.env.DB, user.id, peerId, Number.isSafeInteger(after) && after > 0 ? after : 0)
+  if (!peer) fail('not_found')
   return c.json<DmThreadResponse>({ peer: toUserPublic(peer), messages })
 })
 
@@ -49,10 +52,14 @@ dmRoutes.post('/dm/:userId', async (c) => {
   const user = requireUser(c)
   const body = (await parseJson(c, bodySchema)) as DmBody
   const text = cleanChatText(body.text)
-  const peer = await loadPeer(c, user.id)
-  const message = await insertDm(c.env.DB, { from: user.id, to: peer.id, text, now: now(), paceMs: DM_PACE_MS })
-  if (!message) return fail('rate_limited')
-  await pruneThread(c.env.DB, user.id, peer.id)
+  const peerId = requireId(c.req.param('userId'))
+  if (peerId === user.id) fail('bad_request')
+  const message = await insertDm(c.env.DB, { from: user.id, to: peerId, text, now: now(), paceMs: DM_PACE_MS })
+  if (!message) {
+    // Nothing inserted: an unknown recipient is a 404, otherwise the sender was paced out.
+    if (!(await findUserById(c.env.DB, peerId))) fail('not_found')
+    return fail('rate_limited')
+  }
   return c.json<DmPostResponse>({ message })
 })
 

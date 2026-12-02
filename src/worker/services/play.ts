@@ -1,12 +1,12 @@
 // In-match traffic: server-authoritative actions, client-authoritative entry/progress, forfeit.
 import type { EnterResponse } from '../../shared/api'
-import { finishRoomRow, loadRoomSecret, touchMember, type RoomRecord } from '../db/rooms'
+import { finishRoomRow, loadRoomSecret, type RoomRecord } from '../db/rooms'
 import { secureRng } from '../auth/crypto'
 import { now as clock } from '../clock'
 import { getServerGame } from '../games'
 import type { MemberSnapshot } from '../games/types'
 import { fail } from '../http/errors'
-import { applyEliminations, refreshRoom, reload } from './lifecycle'
+import { applyEliminations, refreshRoom, reload, settle } from './lifecycle'
 import { findMember, parseRoomSettings, toMemberSnapshot, toSnapshot } from './roomState'
 
 const MAX_ACTION_ATTEMPTS = 3
@@ -72,7 +72,17 @@ export async function submitProgress(db: D1Database, userId: number, roomId: num
     if (res.eliminate) await applyEliminations(db, roomId, res.eliminate, now)
     return fail(res.error)
   }
-  return (await reload(db, roomId, now)) ?? fail('not_found')
+  // The room was loaded a moment ago, so only the actor's own row changed: patch it in memory
+  // instead of paying a second full read on every progress poll (1.5 s per contestant).
+  if (res.saved) {
+    const mine = findMember(rec, userId)
+    if (mine) {
+      mine.progress_json = res.saved.progressJson
+      mine.last_progress_at = res.saved.at
+      mine.last_seen_at = res.saved.at
+    }
+  }
+  return settle(db, rec, now)
 }
 
 /** A contestant quits the running match: out, with their score kept. Anything else is a no-op. */
@@ -92,8 +102,7 @@ export async function forfeitMatch(db: D1Database, userId: number, roomId: numbe
 /** Heartbeat + lazy reconcile for a member. */
 export async function syncRoom(db: D1Database, userId: number, roomId: number): Promise<RoomRecord> {
   const now = clock()
-  await touchMember(db, roomId, userId, now)
-  const rec = (await refreshRoom(db, roomId, now)) ?? fail('not_found')
+  const rec = (await refreshRoom(db, roomId, now, userId)) ?? fail('not_found')
   if (!findMember(rec, userId)) fail('not_member')
   return rec
 }

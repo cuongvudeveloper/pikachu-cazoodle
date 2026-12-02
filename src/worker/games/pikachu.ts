@@ -116,8 +116,9 @@ export const pikachuServer: ServerGame<PikachuSettings> = {
       await touchMember(db, room.id, actor.userId, now) // a rejected write still proves the player is alive
       return { ok: false, error: 'invalid_action' }
     }
-    await saveMemberProgress(db, { roomId: room.id, userId: actor.userId, progressJson: JSON.stringify(clean), now })
-    return { ok: true }
+    const progressJson = JSON.stringify(clean)
+    await saveMemberProgress(db, { roomId: room.id, userId: actor.userId, progressJson, now })
+    return { ok: true, saved: { progressJson, at: now } }
   },
 
   redactProgress(progress) {

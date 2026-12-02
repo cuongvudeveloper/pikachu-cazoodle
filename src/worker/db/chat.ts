@@ -1,4 +1,4 @@
-import type { ChatMessage } from '../../shared/api'
+import type { ChatMessage, UserPublic } from '../../shared/api'
 import { rowsOf } from './util'
 import { toUserPublic } from './users'
 
@@ -54,39 +54,37 @@ export async function listMessages(db: D1Database, roomId: number, after: number
 }
 
 /**
- * One atomic statement: inserts only when the user has no message in the room inside the pacing
- * window. Returns the new id, or null when paced out.
+ * Inserts only when the user has no message in the room inside the pacing window (one atomic
+ * statement) and trims the room to CHAT_KEEP in the same batch: one round trip. Returns the new
+ * message, or null when paced out. The author is passed in so no read-back is needed.
  */
 export async function insertMessage(
   db: D1Database,
-  p: { roomId: number; userId: number; text: string; now: number; paceMs: number }
-): Promise<number | null> {
-  const row = await db
-    .prepare(
-      `INSERT INTO chat_messages (room_id, user_id, text, created_at)
-       SELECT ?1, ?2, ?3, ?4
-       WHERE NOT EXISTS (SELECT 1 FROM chat_messages WHERE room_id = ?1 AND user_id = ?2 AND created_at > ?5)
-       RETURNING id`
-    )
-    .bind(p.roomId, p.userId, p.text, p.now, p.now - p.paceMs)
-    .first<{ id: number }>()
-  return row?.id ?? null
+  p: { roomId: number; author: UserPublic; text: string; now: number; paceMs: number }
+): Promise<ChatMessage | null> {
+  const [ins] = await db.batch([
+    db
+      .prepare(
+        `INSERT INTO chat_messages (room_id, user_id, text, created_at)
+         SELECT ?1, ?2, ?3, ?4
+         WHERE NOT EXISTS (SELECT 1 FROM chat_messages WHERE room_id = ?1 AND user_id = ?2 AND created_at > ?5)
+         RETURNING id, text, created_at`
+      )
+      .bind(p.roomId, p.author.id, p.text, p.now, p.now - p.paceMs),
+    pruneStatement(db, p.roomId),
+  ])
+  const row = rowsOf<{ id: number; text: string; created_at: number }>(ins!)[0]
+  return row ? { id: row.id, text: row.text, createdAt: row.created_at, user: p.author } : null
 }
 
-export async function getMessage(db: D1Database, id: number): Promise<ChatMessage | null> {
-  const row = await db.prepare(`${SELECT} WHERE m.id = ?`).bind(id).first<ChatRow>()
-  return row ? toMessage(row) : null
-}
-
-/** Keeps only the newest CHAT_KEEP messages of a room. */
-export async function pruneMessages(db: D1Database, roomId: number): Promise<void> {
-  await db
+/** Keeps only the newest CHAT_KEEP messages of a room (an index seek when nothing is over the cap). */
+function pruneStatement(db: D1Database, roomId: number): D1PreparedStatement {
+  return db
     .prepare(
       `DELETE FROM chat_messages WHERE room_id = ?1 AND id <=
          (SELECT id FROM chat_messages WHERE room_id = ?1 ORDER BY id DESC LIMIT 1 OFFSET ?2)`
     )
     .bind(roomId, CHAT_KEEP)
-    .run()
 }
 
 export async function wipeMessages(db: D1Database, roomId: number): Promise<void> {

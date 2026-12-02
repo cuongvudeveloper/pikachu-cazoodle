@@ -3,7 +3,8 @@ import { z } from 'zod'
 import type { ChatBody, ChatListResponse, ChatPostResponse } from '../../shared/api'
 import { requireUser } from '../auth/session'
 import { now } from '../clock'
-import { getMessage, insertMessage, listMessages, pruneMessages, wipeMessages } from '../db/chat'
+import { insertMessage, listMessages, wipeMessages } from '../db/chat'
+import type { RoomRecord } from '../db/rooms'
 import type { AppContext, AppEnv } from '../env'
 import { cleanChatText } from '../http/chatText'
 import { fail } from '../http/errors'
@@ -17,7 +18,7 @@ const bodySchema = z.object({ text: z.string().max(2000) })
 export const chatRoutes = new Hono<AppEnv>()
 
 /** Members only; a finished room's chat is wiped and locked. */
-async function openChat(c: AppContext, userId: number): Promise<number> {
+async function openChat(c: AppContext, userId: number): Promise<RoomRecord> {
   const roomId = requireId(c.req.param('id'))
   const rec = (await refreshRoom(c.env.DB, roomId)) ?? fail('not_found')
   if (!findMember(rec, userId)) fail('not_member')
@@ -25,14 +26,18 @@ async function openChat(c: AppContext, userId: number): Promise<number> {
     await wipeMessages(c.env.DB, roomId)
     fail('room_finished')
   }
-  return roomId
+  return rec
 }
 
 chatRoutes.get('/rooms/:id/chat', async (c) => {
   const user = requireUser(c)
-  const roomId = await openChat(c, user.id)
+  const rec = await openChat(c, user.id)
   const after = Number(c.req.query('after') ?? 0)
-  const messages = await listMessages(c.env.DB, roomId, Number.isSafeInteger(after) && after > 0 ? after : 0)
+  const since = Number.isSafeInteger(after) && after > 0 ? after : 0
+  // The room read already carries the newest message id: an idle poll needs no chat query at all
+  // (ids are AUTOINCREMENT, so nothing newer than `since` can exist when the newest id is not above it).
+  if (since > 0 && rec.chatLastId <= since) return c.json<ChatListResponse>({ messages: [] })
+  const messages = await listMessages(c.env.DB, rec.room.id, since)
   return c.json<ChatListResponse>({ messages })
 })
 
@@ -40,9 +45,9 @@ chatRoutes.post('/rooms/:id/chat', async (c) => {
   const user = requireUser(c)
   const body = (await parseJson(c, bodySchema)) as ChatBody
   const text = cleanChatText(body.text)
-  const roomId = await openChat(c, user.id)
-  const id = await insertMessage(c.env.DB, { roomId, userId: user.id, text, now: now(), paceMs: CHAT_PACE_MS })
-  if (id === null) return fail('rate_limited')
-  await pruneMessages(c.env.DB, roomId) // an index seek, cheap enough for every insert
-  return c.json<ChatPostResponse>({ message: (await getMessage(c.env.DB, id))! })
+  const rec = await openChat(c, user.id)
+  const author = { id: user.id, username: user.username, displayName: user.displayName, avatarColor: user.avatarColor, createdAt: user.createdAt }
+  const message = await insertMessage(c.env.DB, { roomId: rec.room.id, author, text, now: now(), paceMs: CHAT_PACE_MS })
+  if (message === null) return fail('rate_limited')
+  return c.json<ChatPostResponse>({ message })
 })

@@ -452,16 +452,26 @@ export async function leaderboardSince(
   return boardEntries(rowsOf<BoardRow>(res))
 }
 
-export async function overviewCounts(
+/** Everything the overview needs (player count, matches, live rooms per game) in ONE round trip. */
+export async function overviewStats(
   db: D1Database,
   since: number
-): Promise<{ matchesToday: number; perGame: Array<{ game_id: GameId; matches: number }> }> {
-  const res = await db
-    .prepare('SELECT game_id, COUNT(*) AS matches FROM matches GROUP BY game_id')
-    .all<{ game_id: GameId; matches: number }>()
-  const today = await db
-    .prepare('SELECT COUNT(*) AS n FROM matches WHERE ended_at >= ?')
-    .bind(since)
-    .first<{ n: number }>()
-  return { matchesToday: today?.n ?? 0, perGame: rowsOf(res) }
+): Promise<{
+  players: number
+  matchesToday: number
+  perGame: Array<{ game_id: GameId; matches: number }>
+  live: Array<{ game_id: GameId; live: number }>
+}> {
+  const [users, perGame, today, live] = await db.batch([
+    db.prepare('SELECT COUNT(*) AS n FROM users'),
+    db.prepare('SELECT game_id, COUNT(*) AS matches FROM matches GROUP BY game_id'),
+    db.prepare('SELECT COUNT(*) AS n FROM matches WHERE ended_at >= ?').bind(since),
+    db.prepare(`SELECT game_id, COUNT(*) AS live FROM rooms WHERE status IN ('waiting', 'playing') GROUP BY game_id`),
+  ])
+  return {
+    players: rowsOf<{ n: number }>(users!)[0]?.n ?? 0,
+    matchesToday: rowsOf<{ n: number }>(today!)[0]?.n ?? 0,
+    perGame: rowsOf(perGame!),
+    live: rowsOf(live!),
+  }
 }

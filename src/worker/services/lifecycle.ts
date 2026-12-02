@@ -1,15 +1,25 @@
 // Applies everything that happens to a room without a request: the clock, the game's own lazy
 // rules and the "nobody left" rule, then settles finished rooms into match history.
-import { eliminateMembers, finishIfNoContestants, finishRoomRow, loadRoom, type RoomRecord } from '../db/rooms'
+import {
+  eliminateMembers, finishIfNoContestants, finishRoomRow, loadRoom, touchMemberStatement, type RoomRecord,
+} from '../db/rooms'
 import { getServerGame } from '../games'
 import { STALE_PLAYER_MS } from '../games/pikachu'
 import { now as clock } from '../clock'
 import { isSettleDue, recordFinishedRoom } from './matchRecording'
 import { isPastClock, parseRoomSettings, roomEndsAt, toSnapshot } from './roomState'
 
-/** Loads a room and brings it up to date (lazy transitions + settling). Null when it does not exist. */
-export async function refreshRoom(db: D1Database, roomId: number, now = clock()): Promise<RoomRecord | null> {
-  let rec = await loadRoom(db, roomId)
+/**
+ * Loads a room and brings it up to date (lazy transitions + settling). Null when it does not exist.
+ * `heartbeatUserId` folds that member's guarded heartbeat write into the first read (one round trip).
+ */
+export async function refreshRoom(
+  db: D1Database,
+  roomId: number,
+  now = clock(),
+  heartbeatUserId?: number
+): Promise<RoomRecord | null> {
+  let rec = await loadRoom(db, roomId, heartbeatUserId === undefined ? [] : [touchMemberStatement(db, roomId, heartbeatUserId, now)])
   if (!rec) return null
   if (rec.room.status === 'playing') {
     if (await reconcileRunning(db, rec, now)) rec = (await loadRoom(db, roomId)) ?? rec
@@ -47,6 +57,11 @@ function lazyEndTime(rec: RoomRecord, now: number): number {
   return Math.min(roomEndsAt(room) ?? now, Math.max(startedAt, lastSeen + STALE_PLAYER_MS), now)
 }
 
+/** True when a contestant that is not in `out` is still active, so "nobody left" cannot apply. */
+function hasLiveContestant(rec: RoomRecord, out: number[] = []): boolean {
+  return rec.members.some((m) => m.role === 'player' && m.state !== 'eliminated' && !out.includes(m.user_id))
+}
+
 /** Returns true when anything was written. */
 async function reconcileRunning(db: D1Database, rec: RoomRecord, now: number): Promise<boolean> {
   const room = rec.room
@@ -55,7 +70,9 @@ async function reconcileRunning(db: D1Database, rec: RoomRecord, now: number): P
     return finishRoomRow(db, room.id, roomEndsAt(room) ?? now)
   }
   const game = getServerGame(room.game_id)
-  if (!game.reconcile) return finishIfNoContestants(db, room.id, lazyEndTime(rec, now))
+  // The guarded UPDATE in finishIfNoContestants can only match when nobody is active, so skip the write
+  // (it ran on every poll) while the loaded roster still has an active contestant.
+  if (!game.reconcile) return hasLiveContestant(rec) ? false : finishIfNoContestants(db, room.id, lazyEndTime(rec, now))
 
   const outcome = await game.reconcile({ db, room: toSnapshot(rec), settings: parseRoomSettings(room), now })
   const eliminate = (outcome.eliminate ?? []).filter((id) =>
@@ -67,5 +84,6 @@ async function reconcileRunning(db: D1Database, rec: RoomRecord, now: number): P
     changed = true
   }
   if (outcome.finished) return (await finishRoomRow(db, room.id, now)) || changed
+  if (hasLiveContestant(rec, eliminate)) return changed
   return (await finishIfNoContestants(db, room.id, lazyEndTime(rec, now))) || changed
 }

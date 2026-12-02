@@ -5,7 +5,7 @@ import { ALLOWED_DURATIONS } from '../../shared/games/types'
 import type { GameSettings } from '../../shared/games/types'
 import {
   cleanupRooms, createRoomWithOwner, findUserOpenRooms, joinRoomMember, removeIdleWaitingMembers, removeMember,
-  setMemberChoice, setMemberRole, startRoomWrite, updateRoomConfig, type RoomRecord,
+  setMemberChoice, setMemberRole, startRoomWrite, sweepScan, updateRoomConfig, type RoomRecord,
 } from '../db/rooms'
 import { hashPassword, secureRng, verifyPassword } from '../auth/crypto'
 import { MAX_ROOM_NAME_LENGTH, MAX_ROOM_PASSWORD_LENGTH, MIN_ROOM_PASSWORD_LENGTH, cleanText } from '../auth/rules'
@@ -26,6 +26,17 @@ export async function sweepIdleWaiting(db: D1Database, now = clock(), force = fa
   await cleanupRooms(db, await removeIdleWaitingMembers(db, now - WAITING_IDLE_MS))
 }
 
+/**
+ * Sweep entry point: one batch removes idle waiting members and finds the rooms the sweep must refresh
+ * (past their clock, or finished and unrecorded). Returns those room ids.
+ */
+export async function sweepIdleAndScan(db: D1Database, now: number, limit: number): Promise<number[]> {
+  lastIdleSweep = now
+  const { idleRoomIds, dueRoomIds } = await sweepScan(db, now, now - WAITING_IDLE_MS, limit)
+  await cleanupRooms(db, idleRoomIds)
+  return dueRoomIds
+}
+
 export function resetThrottles(): void {
   lastIdleSweep = 0
 }
@@ -35,8 +46,13 @@ export function normalizeDuration(value: number | undefined, fallback: number): 
 }
 
 /** Id of a running room where the user is an active contestant (refreshed first), or null. */
-export async function findLockedRoomId(db: D1Database, userId: number, now = clock()): Promise<number | null> {
-  for (const r of await findUserOpenRooms(db, userId)) {
+export async function findLockedRoomId(
+  db: D1Database,
+  userId: number,
+  now = clock(),
+  openRooms?: Awaited<ReturnType<typeof findUserOpenRooms>>
+): Promise<number | null> {
+  for (const r of openRooms ?? (await findUserOpenRooms(db, userId))) {
     if (!isLockedMember(r.status, r)) continue
     const rec = await refreshRoom(db, r.room_id, now)
     const m = rec ? findMember(rec, userId) : undefined

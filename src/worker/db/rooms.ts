@@ -41,6 +41,10 @@ export interface MemberRow {
 export interface RoomRecord {
   room: RoomRow
   members: MemberRow[]
+  /** Recorded match of a finished room (null otherwise); read in the same statement as the room. */
+  matchId: number | null
+  /** Newest chat message id of a non-finished room (0 when empty or finished). */
+  chatLastId: number
 }
 
 export const MAX_ROOM_MEMBERS = 20
@@ -52,13 +56,29 @@ const MEMBER_SELECT = `SELECT m.*, u.username, u.display_name, u.avatar_color, u
 const ROOM_COLUMNS = `id, game_id, name, password_hash, owner_id, status, duration_minutes, settings_json,
   is_quickplay, game_state_json, state_version, created_at, started_at, ended_at, recorded_at`
 
-export async function loadRoom(db: D1Database, id: number): Promise<RoomRecord | null> {
-  const [roomRes, memberRes] = await db.batch([
-    db.prepare(`SELECT ${ROOM_COLUMNS} FROM rooms WHERE id = ?`).bind(id),
+// The match id and the newest chat id ride along as index-seek subqueries (matches.room_id is UNIQUE,
+// idx_chat_room covers MAX(id)), so the room response needs no extra round trips for them.
+const ROOM_SELECT = `SELECT ${ROOM_COLUMNS},
+  CASE WHEN status = 'finished' THEN (SELECT mt.id FROM matches mt WHERE mt.room_id = rooms.id) END AS match_id,
+  CASE WHEN status != 'finished' THEN (SELECT MAX(c.id) FROM chat_messages c WHERE c.room_id = rooms.id) END AS chat_last_id
+  FROM rooms WHERE id = ?`
+
+/**
+ * Loads a room with its members in ONE D1 round trip. `before` statements run first in the same batch
+ * (used to fold a heartbeat write into the read).
+ */
+export async function loadRoom(db: D1Database, id: number, before: D1PreparedStatement[] = []): Promise<RoomRecord | null> {
+  const res = await db.batch([
+    ...before,
+    db.prepare(ROOM_SELECT).bind(id),
     db.prepare(`${MEMBER_SELECT} WHERE m.room_id = ? ORDER BY m.joined_at ASC, m.user_id ASC`).bind(id),
   ])
-  const room = rowsOf<RoomRow>(roomRes!)[0]
-  return room ? { room, members: rowsOf<MemberRow>(memberRes!) } : null
+  const roomRes = res[before.length]!
+  const memberRes = res[before.length + 1]!
+  const row = rowsOf<RoomRow & { match_id: number | null; chat_last_id: number | null }>(roomRes)[0]
+  if (!row) return null
+  const { match_id: matchId, chat_last_id: chatLastId, ...room } = row
+  return { room, members: rowsOf<MemberRow>(memberRes), matchId, chatLastId: chatLastId ?? 0 }
 }
 
 /** The server-only data of a room (Pikachu boards). Only `enter` needs it. */
@@ -305,11 +325,15 @@ export async function finishIfNoContestants(db: D1Database, roomId: number, ende
 /** Heartbeats are written at most this often per member (every sync would otherwise be a write). */
 export const HEARTBEAT_WRITE_MS = 10_000
 
-export async function touchMember(db: D1Database, roomId: number, userId: number, now: number): Promise<void> {
-  await db
+/** Heartbeat statement (guarded so an up-to-date row is not rewritten); run alone or inside a batch. */
+export function touchMemberStatement(db: D1Database, roomId: number, userId: number, now: number): D1PreparedStatement {
+  return db
     .prepare('UPDATE room_members SET last_seen_at = ?1 WHERE room_id = ?2 AND user_id = ?3 AND last_seen_at < ?4')
     .bind(now, roomId, userId, now - HEARTBEAT_WRITE_MS)
-    .run()
+}
+
+export async function touchMember(db: D1Database, roomId: number, userId: number, now: number): Promise<void> {
+  await touchMemberStatement(db, roomId, userId, now).run()
 }
 
 /** Writes a client-authoritative progress blob and refreshes the heartbeat. */
@@ -376,6 +400,43 @@ export async function removeIdleWaitingMembers(db: D1Database, cutoff: number): 
     .bind(cutoff)
     .all<{ room_id: number }>()
   return [...new Set(rowsOf<{ room_id: number }>(res).map((r) => r.room_id))]
+}
+
+/**
+ * The whole opportunistic sweep scan in one round trip: removes idle waiting members (returns their rooms),
+ * and lists running rooms past their clock and recent finished rooms still to record.
+ */
+export async function sweepScan(
+  db: D1Database,
+  now: number,
+  idleCutoff: number,
+  limit: number
+): Promise<{ idleRoomIds: number[]; dueRoomIds: number[] }> {
+  const [idle, past, unrecorded] = await db.batch([
+    db
+      .prepare(
+        `DELETE FROM room_members
+         WHERE room_id IN (SELECT id FROM rooms WHERE status = 'waiting') AND last_seen_at < ?
+         RETURNING room_id`
+      )
+      .bind(idleCutoff),
+    db
+      .prepare(
+        `SELECT id FROM rooms WHERE status = 'playing' AND started_at + duration_minutes * 60000 <= ?
+         ORDER BY id LIMIT ?`
+      )
+      .bind(now, limit),
+    db
+      .prepare(
+        `SELECT id FROM rooms
+         WHERE status = 'finished' AND recorded_at IS NULL AND ended_at >= ? ORDER BY ended_at DESC LIMIT ?`
+      )
+      .bind(now - UNRECORDED_RETRY_MS, limit),
+  ])
+  return {
+    idleRoomIds: [...new Set(rowsOf<{ room_id: number }>(idle!).map((r) => r.room_id))],
+    dueRoomIds: [...new Set([...rowsOf<{ id: number }>(past!), ...rowsOf<{ id: number }>(unrecorded!)].map((r) => r.id))],
+  }
 }
 
 /** D1 allows 100 bound parameters per statement. */
@@ -513,33 +574,6 @@ export async function findUserOpenRooms(
   return rowsOf(res)
 }
 
-export async function findRoomsPastClock(db: D1Database, now: number, limit: number): Promise<number[]> {
-  const res = await db
-    .prepare(
-      `SELECT id FROM rooms WHERE status = 'playing' AND started_at + duration_minutes * 60000 <= ?
-       ORDER BY id LIMIT ?`
-    )
-    .bind(now, limit)
-    .all<{ id: number }>()
-  return rowsOf<{ id: number }>(res).map((r) => r.id)
-}
-
-/** Newest first and only recent rooms, so a room that keeps failing to record cannot starve the rest. */
-export async function findUnrecordedFinished(
-  db: D1Database,
-  now: number,
-  limit: number
-): Promise<Array<{ id: number; ended_at: number | null }>> {
-  const res = await db
-    .prepare(
-      `SELECT id, ended_at FROM rooms
-       WHERE status = 'finished' AND recorded_at IS NULL AND ended_at >= ? ORDER BY ended_at DESC LIMIT ?`
-    )
-    .bind(now - UNRECORDED_RETRY_MS, limit)
-    .all<{ id: number; ended_at: number | null }>()
-  return rowsOf(res)
-}
-
 /** How long a finished room that failed to record is retried by the sweep (reads still retry). */
 const UNRECORDED_RETRY_MS = 24 * 60 * 60 * 1000
 
@@ -553,13 +587,4 @@ export async function deleteOldFinishedRooms(db: D1Database, cutoff: number, lim
     .bind(cutoff, limit)
     .run()
   return changesOf(res)
-}
-
-export async function roomCountsByGame(
-  db: D1Database
-): Promise<Array<{ game_id: GameId; live: number }>> {
-  const res = await db
-    .prepare(`SELECT game_id, COUNT(*) AS live FROM rooms WHERE status IN ('waiting', 'playing') GROUP BY game_id`)
-    .all<{ game_id: GameId; live: number }>()
-  return rowsOf(res)
 }

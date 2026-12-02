@@ -87,7 +87,7 @@ Client-authoritative entry and progress are described in [games/pikachu](games/p
 | GET | `/api/rooms/:id/chat?after=` | user (member) | - | `ChatListResponse` | `not_member`, `room_finished` |
 | POST | `/api/rooms/:id/chat` | user (member) | `{ text }` | `ChatPostResponse` | `invalid_body`, `rate_limited`, `not_member`, `room_finished` |
 
-Chat rules are in [gameplay](gameplay.md#chat).
+Chat rules are in [gameplay](gameplay.md#chat). A `GET` with `after` at or above the room's newest message id answers `{ messages: [] }` without querying chat.
 
 ### Presence and direct messages
 

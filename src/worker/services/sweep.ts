@@ -1,10 +1,10 @@
 // Lazy housekeeping run on list/leaderboard reads (throttled): finish rooms past their clock,
 // record finished rooms nobody opened again, drop idle waiting members.
-import { deleteOldFinishedRooms, findRoomsPastClock, findUnrecordedFinished } from '../db/rooms'
+import { deleteOldFinishedRooms } from '../db/rooms'
 import { purgeExpiredSessions } from '../db/sessions'
 import { now as clock } from '../clock'
 import { refreshRoom } from './lifecycle'
-import { sweepIdleWaiting } from './roomActions'
+import { sweepIdleAndScan } from './roomActions'
 
 const MIN_INTERVAL_MS = 5_000
 const RETENTION_INTERVAL_MS = 60 * 60_000
@@ -22,12 +22,8 @@ export async function sweepRooms(db: D1Database, force = false): Promise<void> {
   const now = clock()
   if (!force && now - lastSweep < MIN_INTERVAL_MS && now >= lastSweep) return
   lastSweep = now
-  await sweepIdleWaiting(db, now, true)
-  const ids = [
-    ...(await findRoomsPastClock(db, now, 10)),
-    ...(await findUnrecordedFinished(db, now, 10)).map((r) => r.id),
-  ]
-  for (const id of new Set(ids)) await refreshRoom(db, id, now)
+  // One D1 round trip for the whole scan; the hourly retention work below stays rare.
+  for (const id of await sweepIdleAndScan(db, now, 10)) await refreshRoom(db, id, now)
   if (now - lastRetention >= RETENTION_INTERVAL_MS || now < lastRetention) {
     lastRetention = now
     await deleteOldFinishedRooms(db, now - ROOM_RETENTION_MS, 100)

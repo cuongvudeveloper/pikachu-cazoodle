@@ -102,7 +102,14 @@ export interface EnterContext<S extends GameSettings> {
 }
 
 export type ProgressResult =
-  | { ok: true }
+  | {
+      ok: true
+      /**
+       * What the hook wrote to the actor's member row. The caller applies it to its in-memory room
+       * instead of re-reading the whole room after every progress poll.
+       */
+      saved?: { progressJson: string; at: number }
+    }
   | { ok: false; error: ApiErrorCode; eliminate?: number[] }
 
 export interface ProgressContext<S extends GameSettings> {

@@ -77,13 +77,6 @@ export async function updatePasswordHash(db: D1Database, id: number, hash: strin
   await db.prepare('UPDATE users SET password_hash = ? WHERE id = ?').bind(hash, id).run()
 }
 
-export async function touchLastSeen(db: D1Database, id: number, now: number, minGapMs: number): Promise<void> {
-  await db
-    .prepare('UPDATE users SET last_seen_at = ?1 WHERE id = ?2 AND (last_seen_at IS NULL OR last_seen_at < ?3)')
-    .bind(now, id, now - minGapMs)
-    .run()
-}
-
 /**
  * Deletes the account. Foreign keys cascade sessions, memberships, chat, stats and match
  * participations; matches that only this user played in are removed in the same batch.
@@ -101,11 +94,6 @@ export async function deleteUserRow(db: D1Database, id: number): Promise<boolean
     db.prepare('DELETE FROM users WHERE id = ?').bind(id),
   ])
   return changesOf(res[1]!) > 0
-}
-
-export async function countUsers(db: D1Database): Promise<number> {
-  const row = await db.prepare('SELECT COUNT(*) AS n FROM users').first<{ n: number }>()
-  return row?.n ?? 0
 }
 
 export async function findUsersByIds(db: D1Database, ids: number[]): Promise<UserRow[]> {

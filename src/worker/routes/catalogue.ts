@@ -8,10 +8,9 @@ import { usernameKey } from '../auth/rules'
 import { now } from '../clock'
 import {
   HISTORY_PAGE_SIZE, decodeCursor, emptyStats, encodeCursor, leaderboardAllTime, leaderboardSince, listUserMatchIds,
-  loadMatchSummaries, loadUserStats, overviewCounts,
+  loadMatchSummaries, loadUserStats, overviewStats,
 } from '../db/matches'
-import { roomCountsByGame } from '../db/rooms'
-import { countUsers, findUserByKey, toUserPublic } from '../db/users'
+import { findUserByKey, toUserPublic } from '../db/users'
 import type { AppEnv } from '../env'
 import { fail } from '../http/errors'
 import { requireId } from '../http/validation'
@@ -77,16 +76,15 @@ catalogueRoutes.get('/leaderboard/:gameId', async (c) => {
 catalogueRoutes.get('/stats/overview', async (c) => {
   const db = c.env.DB
   await sweepRooms(db)
-  const counts = await overviewCounts(db, now() - DAY_MS)
-  const live = await roomCountsByGame(db)
+  const { players, matchesToday, perGame, live } = await overviewStats(db, now() - DAY_MS)
   return c.json<OverviewResponse>({
-    players: await countUsers(db),
-    matchesToday: counts.matchesToday,
+    players,
+    matchesToday,
     liveRooms: live.reduce((n, r) => n + r.live, 0),
     perGame: listGames().map((g) => ({
       gameId: g.id,
       liveRooms: live.find((r) => r.game_id === g.id)?.live ?? 0,
-      matches: counts.perGame.find((r) => r.game_id === g.id)?.matches ?? 0,
+      matches: perGame.find((r) => r.game_id === g.id)?.matches ?? 0,
     })),
   })
 })

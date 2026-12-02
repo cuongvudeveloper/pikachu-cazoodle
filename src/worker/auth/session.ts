@@ -4,7 +4,6 @@ import type { AppContext, AppEnv } from '../env'
 import { now } from '../clock'
 import { findSession, insertSession, SESSION_TTL_MS } from '../db/sessions'
 import { TOUCH_GAP_MS } from '../db/presence'
-import { touchLastSeen } from '../db/users'
 import { fail } from '../http/errors'
 import { isHttps } from '../http/middleware'
 import { hmacBase64Url, newToken, safeEqual, sha256Hex } from './crypto'
@@ -67,14 +66,13 @@ export const loadAuth: MiddlewareHandler<AppEnv> = async (c, next) => {
   if (token) {
     const t = now()
     const hash = await sha256Hex(token)
-    const row = await findSession(c.env.DB, hash, t)
+    const row = await findSession(c.env.DB, hash, t, TOUCH_GAP_MS)
     if (row) {
       c.set('sessionHash', hash)
       c.set('user', {
         id: row.id, username: row.username, displayName: row.display_name,
         avatarColor: row.avatar_color, bio: row.bio, createdAt: row.created_at,
       })
-      await touchLastSeen(c.env.DB, row.id, t, TOUCH_GAP_MS)
     } else {
       clearSessionCookie(c)
     }
