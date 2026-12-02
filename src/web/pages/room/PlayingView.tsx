@@ -7,7 +7,7 @@ import { useServerClock } from '../../lib/clock'
 import { cx } from '../../lib/cx'
 import { useMediaQuery } from '../../lib/useMediaQuery'
 import { WEB_GAMES } from '../../games'
-import { Button, ConfirmDialog, Countdown, ErrorState, IconButton, Modal, Spinner, Tooltip, useToast } from '../../ui'
+import { Button, ConfirmDialog, Countdown, ErrorState, IconButton, Spinner, Tooltip, useToast } from '../../ui'
 import { ChatIcon, DoorIcon, UsersIcon } from '../../ui/icons'
 import { ChatPanel } from './ChatPanel'
 import { MemberList } from './MemberList'
@@ -114,8 +114,10 @@ export function PlayingView({
         </div>
       )}
 
-      <div className="flex min-h-0 flex-1">
-        <div className="relative min-w-0 flex-1 overflow-hidden">
+      {/* The chat / standings panel takes its own column (desktop) or strip under the game (mobile)
+          and the game shrinks to fit: it never floats over the board, controls or effects. */}
+      <div className={cx('flex min-h-0 flex-1', !desktop && 'flex-col')}>
+        <div className="relative min-h-0 min-w-0 flex-1 overflow-hidden">
           {room.me ? (
             <RoomErrorBoundary>
               <Suspense fallback={<div className="grid h-full place-items-center"><Spinner size={32} label="Đang tải trận đấu" /></div>}>
@@ -128,16 +130,15 @@ export function PlayingView({
             </div>
           )}
         </div>
-        {desktop && panel && (
-          <aside className={immersive ? 'absolute top-12 right-3 bottom-3 z-30 w-80 animate-fade-in' : 'w-80 shrink-0 animate-fade-in p-3 pl-0'}>{panelBody}</aside>
+        {panel && (
+          <aside
+            aria-label={panel === 'chat' ? 'Trò chuyện' : 'Bảng điểm'}
+            className={cx('shrink-0 animate-fade-in', desktop ? 'w-80 p-3' : 'h-[42dvh] p-2', immersive && 'bg-ink-950')}
+          >
+            {panelBody}
+          </aside>
         )}
       </div>
-
-      {!desktop && (
-        <Modal open={panel !== null} onClose={() => setPanel(null)} title={panel === 'chat' ? 'Trò chuyện' : 'Bảng điểm'} variant="drawer">
-          <div className="h-[60dvh]">{panelBody}</div>
-        </Modal>
-      )}
 
       <ConfirmDialog
         open={leaving}
