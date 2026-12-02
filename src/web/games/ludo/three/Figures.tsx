@@ -1309,6 +1309,97 @@ function CuongVu() {
   )
 }
 
+function ThuThu() {
+  return (
+    <Chibi
+      top="#fdf2f8"
+      bottom="#f0abfc"
+      sleeve="#fbcfe8"
+      dress
+      shoes="#f9a8d4"
+      head={
+        <>
+          {/* Long glossy chestnut hair: side-swept bangs and soft waves falling past the shoulders. */}
+          <Hair c="#5b2c1a" back={0.26} />
+          <Bx s={[0.17, 0.045, 0.05]} p={[0.03, 0.095, 0.11]} r={[0.35, 0, -0.25]} c="#5b2c1a" rough={0.7} />
+          {[-1, 1].map((s) => (
+            <group key={s}>
+              <Sp s={[0.045, 0.1, 0.05]} p={[s * 0.135, -0.06, 0.03]} c="#5b2c1a" rough={0.7} />
+              <Sp s={[0.04, 0.07, 0.045]} p={[s * 0.125, -0.15, 0.01]} c="#6b3523" rough={0.7} />
+            </group>
+          ))}
+          {/* Flower crown. */}
+          {[-0.09, -0.045, 0, 0.045, 0.09].map((x, i) => (
+            <Sp key={x} s={0.024} p={[x, 0.15 - Math.abs(x) * 0.35, 0.075 - Math.abs(x) * 0.25]} c={i % 2 ? '#f9a8d4' : '#ffffff'} rough={0.6} shadow={false} />
+          ))}
+          <Daisy p={[0.1, 0.11, 0.1]} r={0.02} />
+          {/* Sparkling eyes with lashes, rosy cheeks and pink lips. */}
+          {[-1, 1].map((s) => (
+            <group key={`e${s}`}>
+              <Sp s={0.008} p={[s * 0.05, 0.02, 0.152]} c="#ffffff" shadow={false} />
+              <Bx s={[0.032, 0.008, 0.008]} p={[s * 0.06, 0.04, 0.142]} r={[0, 0, s * -0.3]} c={BLACK} shadow={false} />
+              <Sp s={[0.026, 0.014, 0.008]} p={[s * 0.085, -0.03, 0.13]} c="#fb7185" rough={0.9} shadow={false} />
+            </group>
+          ))}
+          <Sp s={[0.026, 0.012, 0.01]} p={[0, -0.06, 0.142]} c="#f43f5e" shadow={false} />
+          {/* Pearl earrings. */}
+          {[-1, 1].map((s) => (
+            <Sp key={`r${s}`} s={0.012} p={[s * 0.15, -0.04, 0.02]} c="#f5f1e6" rough={0.25} shadow={false} />
+          ))}
+        </>
+      }
+      chest={
+        <>
+          {/* Satin bow on the blouse, pearls and the company lanyard. */}
+          {[-1, 1].map((s) => (
+            <Sp key={s} s={[0.035, 0.022, 0.012]} p={[s * 0.03, 0.1, 0.01]} c="#ec4899" shadow={false} />
+          ))}
+          <Sp s={0.012} p={[0, 0.1, 0.016]} c="#be185d" shadow={false} />
+          <Pearls />
+          <Lanyard text="TT" c="#d946ef" />
+        </>
+      }
+      body={
+        // Sparkles floating around her.
+        <>
+          {[
+            [-0.25, 0.75, 0.05],
+            [0.26, 0.6, 0.08],
+            [-0.2, 0.35, 0.12],
+            [0.22, 0.88, -0.02],
+          ].map(([x, y, z]) => (
+            <Sp key={`${x}${y}`} s={0.014} p={[x, y, z]} c="#fde68a" glow="#facc15" shadow={false} />
+          ))}
+        </>
+      }
+      // A bouquet of roses in one hand, a heart wave with the other.
+      right="forward"
+      rightItem={
+        <Held>
+          <Co s={[0.04, 0.09]} p={[0, 0.03, 0]} r={[Math.PI, 0, 0]} c="#fbcfe8" />
+          {[
+            [0, 0.1, 0, '#e11d48'],
+            [-0.03, 0.09, 0.01, '#f472b6'],
+            [0.03, 0.09, 0.01, '#ffffff'],
+            [0, 0.095, 0.03, '#fb7185'],
+          ].map(([x, y, z, c]) => (
+            <Sp key={`${x}${z}`} s={0.024} p={[x as number, y as number, z as number]} c={c as string} rough={0.6} shadow={false} />
+          ))}
+        </Held>
+      }
+      left="up"
+      leftItem={
+        <group position={[0, -0.02, 0.03]}>
+          {[-1, 1].map((s) => (
+            <Sp key={s} s={0.02} p={[s * 0.014, 0.012, 0]} c="#f43f5e" glow="#fb7185" shadow={false} />
+          ))}
+          <Co s={[0.03, 0.035]} p={[0, -0.012, 0]} r={[Math.PI, 0, 0]} c="#f43f5e" glow="#fb7185" shadow={false} />
+        </group>
+      }
+    />
+  )
+}
+
 // --- anime, manga, games and heroes (second roster) ---------------------------------------------
 
 /** Pair of eyebrows (head-local); tilt > 0 slants them angrily inwards. */
@@ -1894,6 +1985,7 @@ export const FIGURES: Readonly<Record<string, ComponentType<FigureProps>>> = {
   tranhung: TranHung,
   thudoan: ThuDoan,
   cuongvu: CuongVu,
+  thuthu: ThuThu,
   goku: Goku,
   luffy: Luffy,
   conan: Conan,
