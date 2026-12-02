@@ -37,12 +37,22 @@ export interface ChoicePreviewProps {
   color: string
 }
 
+/** Props of the optional preview of one select-type setting's value (e.g. the Ludo backdrop). */
+export interface SettingPreviewProps {
+  /** Currently chosen option value. */
+  value: string
+  /** Its Vietnamese label. */
+  label: string
+}
+
 export interface WebGame {
   Match: LazyExoticComponent<ComponentType<MatchProps>>
   Solo?: LazyExoticComponent<ComponentType<SoloProps>>
   MemberProgress?: ComponentType<MemberProgressProps>
   /** Large preview of a memberChoice option, shown in the waiting room while picking. */
   ChoicePreview?: ComponentType<ChoicePreviewProps>
+  /** Previews shown under select settings in the room forms, keyed by setting key. */
+  settingPreviews?: Readonly<Record<string, ComponentType<SettingPreviewProps>>>
   /** Full-viewport match without the site nav or the room top bar; the game renders `toolbar` itself. */
   immersive?: boolean
 }

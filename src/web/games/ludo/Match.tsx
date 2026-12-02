@@ -20,6 +20,7 @@ import { transitionMs, usePlayback } from './playback'
 import { Ambient, MatchFx } from './MatchFx'
 import { actionOf, PASS_ACTION, toBoardMoves } from './moves'
 import { ResultsDialog } from './ResultsDialog'
+import { SCENE_PAGE_BG, sceneTheme } from './scenes'
 import { RulesModal } from './RulesModal'
 import { buildSeatInfos, readLudoState } from './seats'
 import { playSfx, useMuted, type Sfx } from './sound'
@@ -197,7 +198,7 @@ export default function LudoMatch({ room, serverNow, me, refresh, onRoomUpdate, 
   return (
     <div
       className="relative h-full w-full overflow-hidden text-[#fbeee6]"
-      style={{ background: settings.scene === 'sea' ? 'radial-gradient(ellipse at 50% 30%, #2a86b4 0%, #062536 75%)' : 'radial-gradient(ellipse at 50% 30%, #5a1620 0%, #17060a 75%)' }}
+      style={{ background: SCENE_PAGE_BG[sceneTheme(settings.scene)] }}
     >
       <LudoStyles />
       <Ambient reduced={reduced} />

@@ -7,7 +7,7 @@ import { useMediaQuery } from '../../lib/useMediaQuery'
 import type { ChoicePreviewProps } from '../types'
 import { LazyCharacterPreview3D, webglAvailable } from './three'
 
-class PreviewBoundary extends Component<{ children: ReactNode; fallback: ReactNode }, { failed: boolean }> {
+export class PreviewBoundary extends Component<{ children: ReactNode; fallback: ReactNode }, { failed: boolean }> {
   override state = { failed: false }
   static getDerivedStateFromError() {
     return { failed: true }

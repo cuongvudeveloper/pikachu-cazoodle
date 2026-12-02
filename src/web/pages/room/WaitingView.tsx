@@ -236,7 +236,7 @@ export function WaitingView({ room, meta, myUserId, onUpdate, onJoin, joining }:
                       options={ALLOWED_DURATIONS.map((d) => ({ value: String(d), label: `${d} phút` }))}
                     />
                   </div>
-                  <SettingsForm fields={meta.fields} values={settings} onChange={(s) => setDraft({ ...draft, settings: s })} />
+                  <SettingsForm fields={meta.fields} values={settings} onChange={(s) => setDraft({ ...draft, settings: s })} previews={WEB_GAMES[room.gameId]?.settingPreviews} />
                   <div className="flex justify-end gap-2">
                     {dirty && (
                       <Button variant="ghost" onClick={() => setDraft(null)}>

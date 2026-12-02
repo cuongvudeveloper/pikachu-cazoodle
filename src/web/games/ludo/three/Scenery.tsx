@@ -1,6 +1,6 @@
-// Static and ambient scenery of the 3D Ludo table: procedural textures (wood, paper, glow, water,
-// sand), the environment/backdrop (wooden room or open sea, per the room's `scene` setting), the light rig, the board frame with its centre podium and the
-// floating dust. Everything is generated at runtime from canvases, nothing is downloaded, and
+// Static and ambient scenery of the 3D Ludo table: procedural textures (wood, paper, glow), the
+// environment (sky gradient, fog and light rig per the room's `scene` setting), the board frame with
+// its centre podium and the floating dust. The theme-specific surroundings live in ./Backdrops. Everything is generated at runtime from canvases, nothing is downloaded, and
 // every texture/material/geometry is created once and shared.
 import { useFrame, useThree } from '@react-three/fiber'
 import { useEffect, useMemo, useRef, useState } from 'react'
@@ -21,19 +21,13 @@ import {
 } from 'three'
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js'
 import { GRID, homeCell } from '../geometry'
+import type { SceneTheme } from '../scenes'
 import { Bx, glossMat } from './parts'
 
 const HALF = GRID / 2
 export const TOP = 0.3 // height of the board surface (shared with Board3D)
 export const BRASS = '#d9a93a'
 export const PARCHMENT = '#f3ead6'
-
-/** Backdrop of the table, chosen by the room's `scene` setting (cosmetic only). */
-export type SceneTheme = 'room' | 'sea'
-
-export function sceneTheme(value: string | undefined): SceneTheme {
-  return value === 'sea' ? 'sea' : 'room'
-}
 
 interface Palette {
   bg: [top: string, mid: string, bottom: string]
@@ -64,12 +58,39 @@ const PALETTES: Record<SceneTheme, Palette> = {
     rim: '#ffd6a0',
     dust: ['#f4fbff', 0.35],
   },
+  concert: {
+    bg: ['#12041f', '#2b0b45', '#050208'],
+    fog: ['#14051f', 45, 120],
+    hemi: ['#d9c2ff', '#1a0626', 0.32],
+    key: ['#ffffff', 2.3],
+    fill: '#b46bff',
+    rim: '#ffd23a',
+    dust: ['#ffd84a', 0.75],
+  },
+  space: {
+    bg: ['#010208', '#0b1030', '#010104'],
+    fog: ['#05071a', 70, 180],
+    hemi: ['#c8d4ff', '#0a0a1e', 0.4],
+    key: ['#fff6e6', 2.4],
+    fill: '#7f9bff',
+    rim: '#c58bff',
+    dust: ['#cfe0ff', 0.45],
+  },
+  snow: {
+    bg: ['#8fa9c2', '#dfe8f0', '#9db2c6'],
+    fog: ['#d6e2ec', 32, 90],
+    hemi: ['#eef6ff', '#8fa3b5', 0.7],
+    key: ['#fffaf0', 2.1],
+    fill: '#a9c8ff',
+    rim: '#ffd9b0',
+    dust: ['#ffffff', 0.6],
+  },
 }
 
 // --- procedural textures ---------------------------------------------------------------------
 
 /** Small deterministic PRNG so textures look identical on every device and reload. */
-function rng(seed: number): () => number {
+export function rng(seed: number): () => number {
   let s = seed >>> 0
   return () => {
     s = (s * 1664525 + 1013904223) >>> 0
@@ -77,7 +98,7 @@ function rng(seed: number): () => number {
   }
 }
 
-function canvasTexture(size: number, draw: (ctx: CanvasRenderingContext2D, size: number) => void, repeat = false): CanvasTexture {
+export function canvasTexture(size: number, draw: (ctx: CanvasRenderingContext2D, size: number) => void, repeat = false): CanvasTexture {
   const canvas = document.createElement('canvas')
   canvas.width = canvas.height = size
   const ctx = canvas.getContext('2d')
@@ -124,8 +145,6 @@ let woodV: CanvasTexture | null = null
 let tableWood: CanvasTexture | null = null
 let paper: CanvasTexture | null = null
 let glow: CanvasTexture | null = null
-let water: CanvasTexture | null = null
-let sand: CanvasTexture | null = null
 
 function frameWood(vertical: boolean): CanvasTexture {
   if (!woodH) woodH = canvasTexture(512, (c, s) => drawWood(c, s, '#6b3a1f', '#2e1409', '#a8662f', 11), true)
@@ -184,64 +203,6 @@ export function glowTexture(): CanvasTexture {
   return glow
 }
 
-/** Deep blue water with light ripple crests; tiles seamlessly so it can scroll. */
-function waterTexture(): CanvasTexture {
-  if (!water) {
-    water = canvasTexture(
-      512,
-      (ctx, s) => {
-        const rand = rng(41)
-        ctx.fillStyle = '#1679a6'
-        ctx.fillRect(0, 0, s, s)
-        for (let i = 0; i < 220; i++) {
-          const x = rand() * s
-          const y = rand() * s
-          const w = 14 + rand() * 46
-          ctx.globalAlpha = 0.08 + rand() * 0.22
-          ctx.strokeStyle = rand() > 0.3 ? '#bfeaff' : '#0b4f73'
-          ctx.lineWidth = 1 + rand() * 2.5
-          // draw each crest at every wrap offset so the tile has no seams
-          for (const dx of [-s, 0, s]) {
-            for (const dy of [-s, 0, s]) {
-              ctx.beginPath()
-              ctx.moveTo(x + dx - w / 2, y + dy)
-              ctx.quadraticCurveTo(x + dx, y + dy - 4 - rand() * 4, x + dx + w / 2, y + dy)
-              ctx.stroke()
-            }
-          }
-        }
-        ctx.globalAlpha = 1
-      },
-      true,
-    )
-    water.repeat.set(14, 14)
-  }
-  return water
-}
-
-/** Warm sand with fine grains. */
-function sandTexture(): CanvasTexture {
-  if (!sand) {
-    sand = canvasTexture(
-      256,
-      (ctx, s) => {
-        const rand = rng(53)
-        ctx.fillStyle = '#e8cf9a'
-        ctx.fillRect(0, 0, s, s)
-        for (let i = 0; i < 4000; i++) {
-          ctx.globalAlpha = 0.05 + rand() * 0.12
-          ctx.fillStyle = rand() > 0.5 ? '#b8935a' : '#fff4d8'
-          ctx.fillRect(rand() * s, rand() * s, 1 + rand() * 1.5, 1 + rand() * 1.5)
-        }
-        ctx.globalAlpha = 1
-      },
-      true,
-    )
-    sand.repeat.set(4, 4)
-  }
-  return sand
-}
-
 function backdropTexture([top, mid, bottom]: Palette['bg']): CanvasTexture {
   const canvas = document.createElement('canvas')
   canvas.width = 8
@@ -267,8 +228,6 @@ let materialCache: {
   frameV: MeshStandardMaterial
   table: MeshStandardMaterial
   paper: MeshStandardMaterial
-  water: MeshStandardMaterial
-  sand: MeshStandardMaterial
 } | null = null
 function sceneryMaterials() {
   if (!materialCache) {
@@ -277,8 +236,6 @@ function sceneryMaterials() {
       frameV: new MeshStandardMaterial({ map: frameWood(true), roughness: 0.42, metalness: 0.05 }),
       table: new MeshStandardMaterial({ map: tableTexture(), roughness: 0.62, metalness: 0 }),
       paper: new MeshStandardMaterial({ map: paperTexture(), roughness: 0.88 }),
-      water: new MeshStandardMaterial({ map: waterTexture(), roughness: 0.18, metalness: 0.15 }),
-      sand: new MeshStandardMaterial({ map: sandTexture(), roughness: 0.95 }),
     }
   }
   return materialCache
@@ -427,38 +384,10 @@ interface TableProps {
   seatColors: string[]
   viewSeat: number
   theme: SceneTheme
-  reducedMotion: boolean
-}
-
-/** Open sea around a sand island the board stands on; the water drifts slowly unless motion is reduced. */
-function SeaFloor({ reducedMotion }: { reducedMotion: boolean }) {
-  const m = sceneryMaterials()
-  useFrame((_, dt) => {
-    if (reducedMotion) return
-    const map = m.water.map
-    if (!map) return
-    map.offset.x = (map.offset.x + dt * 0.012) % 1
-    map.offset.y = (map.offset.y + dt * 0.007) % 1
-  })
-  return (
-    <group>
-      <mesh position={[0, -0.16, 0]} rotation={[-Math.PI / 2, 0, 0]} material={m.water} raycast={() => null}>
-        <circleGeometry args={[70, 64]} />
-      </mesh>
-      {/* foam where the waves meet the beach */}
-      <mesh position={[0, -0.13, 0]} rotation={[-Math.PI / 2, 0, 0]} raycast={() => null}>
-        <ringGeometry args={[12.6, 13.6, 64]} />
-        <meshBasicMaterial color="#f2fbff" transparent opacity={0.55} depthWrite={false} />
-      </mesh>
-      <mesh position={[0, -0.25, 0]} material={m.sand} receiveShadow raycast={() => null}>
-        <cylinderGeometry args={[12.8, 13.4, 0.4, 64]} />
-      </mesh>
-    </group>
-  )
 }
 
 /** Wooden table top, bevelled board frame with brass inlay, paper playing surface and a goal podium. */
-export function Table({ seatColors, viewSeat, theme, reducedMotion }: TableProps) {
+export function Table({ seatColors, viewSeat, theme }: TableProps) {
   const m = sceneryMaterials()
   const rail = 0.3
   const railC = HALF + 0.15 + rail / 2
@@ -475,10 +404,8 @@ export function Table({ seatColors, viewSeat, theme, reducedMotion }: TableProps
   )
   return (
     <group>
-      {theme === 'sea' ? (
-        <SeaFloor reducedMotion={reducedMotion} />
-      ) : (
-        // table top
+      {/* table top (the other themes draw their own ground in ./Backdrops) */}
+      {theme === 'room' && (
         <mesh position={[0, -0.05, 0]} rotation={[-Math.PI / 2, 0, 0]} receiveShadow material={m.table}>
           <circleGeometry args={[26, 64]} />
         </mesh>

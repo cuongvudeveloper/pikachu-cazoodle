@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { ALLOWED_DURATIONS, type GameMeta, type GameSettings } from '../../shared/games/types'
 import { defaultsFromFields } from '../../shared/games/settings'
+import { WEB_GAMES } from '../games'
 import { api } from '../lib/api'
 import { validateRoomName, validateRoomPassword } from '../lib/validation'
 import { Button, hasErrors, Input, Modal, PasswordInput, Select, SettingsForm, useToast, validateSettings } from '../ui'
@@ -97,7 +98,7 @@ export function CreateRoomDialog({ meta, open, onClose }: { meta: GameMeta; open
         {meta.fields.length > 0 && (
           <fieldset className="space-y-3">
             <legend className="mb-1 font-display text-base font-semibold text-paper-50">Luật chơi</legend>
-            <SettingsForm fields={meta.fields} values={settings} onChange={setSettings} />
+            <SettingsForm fields={meta.fields} values={settings} onChange={setSettings} previews={WEB_GAMES[meta.id]?.settingPreviews} />
           </fieldset>
         )}
       </form>

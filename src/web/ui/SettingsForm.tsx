@@ -1,3 +1,4 @@
+import type { ComponentType } from 'react'
 import type { GameSettings, SettingField, SettingValue } from '../../shared/games/types'
 import { NumberField, Select, Toggle } from './fields'
 
@@ -34,10 +35,12 @@ export interface SettingsFormProps {
   disabled?: boolean
   /** Show the validation messages (defaults to true; validation always runs). */
   showErrors?: boolean
+  /** Optional previews of select values, keyed by field key (e.g. a game's backdrop). */
+  previews?: Readonly<Record<string, ComponentType<{ value: string; label: string }>>>
 }
 
 /** Renders any game's `fields` generically: number, boolean and select inputs with range hints. */
-export function SettingsForm({ fields, values, onChange, disabled, showErrors = true }: SettingsFormProps) {
+export function SettingsForm({ fields, values, onChange, disabled, showErrors = true, previews }: SettingsFormProps) {
   const errors = validateSettings(fields, values)
   const set = (key: string, v: SettingValue) => onChange({ ...values, [key]: v })
   if (fields.length === 0) return <p className="text-sm text-paper-400">Trò chơi này không có tùy chỉnh.</p>
@@ -59,7 +62,9 @@ export function SettingsForm({ fields, values, onChange, disabled, showErrors = 
           )
         }
         if (f.type === 'select') {
-          return (
+          const value = String(values[f.key] ?? f.default)
+          const Preview = previews?.[f.key]
+          const select = (
             <Select
               key={f.key}
               label={f.label}
@@ -67,9 +72,16 @@ export function SettingsForm({ fields, values, onChange, disabled, showErrors = 
               error={err}
               disabled={disabled}
               options={f.options}
-              value={String(values[f.key] ?? f.default)}
+              value={value}
               onChange={(e) => set(f.key, e.target.value)}
             />
+          )
+          if (!Preview) return select
+          return (
+            <div key={f.key} className="space-y-2 sm:col-span-2">
+              {select}
+              <Preview value={value} label={f.options.find((o) => o.value === value)?.label ?? value} />
+            </div>
           )
         }
         return (

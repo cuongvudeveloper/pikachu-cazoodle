@@ -31,7 +31,9 @@ import { WALK_STEP_MS, horseKey, useTokenWalk } from '../useTokenWalk'
 import { Baked } from './bake'
 import { CharacterFigure } from './Figures'
 import { glossMat, isLowPower, mix } from './parts'
-import { Atmosphere, BRASS, Dust, Lights, TOP, Table, glowTexture, sceneTheme } from './Scenery'
+import { sceneTheme } from '../scenes'
+import { Backdrop } from './Backdrops'
+import { Atmosphere, BRASS, Dust, Lights, TOP, Table, glowTexture } from './Scenery'
 
 export interface LegalMove3D {
   key: string
@@ -787,7 +789,8 @@ function Scene({ state, settings, infos, viewSeat, legalMoves, busy, reducedMoti
       <Atmosphere theme={theme} />
       <Lights active={activeSeat} reducedMotion={reducedMotion} shadowSize={shadowSize} seatLight={!small} theme={theme} />
       <Dust count={dustCount} reducedMotion={reducedMotion} theme={theme} />
-      <Table seatColors={seatColors} viewSeat={viewSeat} theme={theme} reducedMotion={reducedMotion} />
+      <Backdrop theme={theme} reducedMotion={reducedMotion} lowPower={small} />
+      <Table seatColors={seatColors} viewSeat={viewSeat} theme={theme} />
       <Stables infos={infos} viewSeat={viewSeat} turnSeat={turnSeatNo} reducedMotion={reducedMotion} />
       <Cells infos={infos} viewSeat={viewSeat} />
       {interactive && legalMoves.map((m) => <TargetMarker key={m.key} move={m} onMove={onMove} />)}

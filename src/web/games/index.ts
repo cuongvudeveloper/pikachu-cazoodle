@@ -3,7 +3,7 @@ import { ludoGame } from './ludo'
 import { pikachuGame } from './pikachu'
 import type { WebGame } from './types'
 
-export type { ChoicePreviewProps, MatchProps, MemberProgressProps, SoloProps, WebGame } from './types'
+export type { ChoicePreviewProps, MatchProps, MemberProgressProps, SettingPreviewProps, SoloProps, WebGame } from './types'
 
 /** Client side of every game. Keys must match the GameId union (the compiler enforces it). */
 export const WEB_GAMES: Record<GameId, WebGame> = {
