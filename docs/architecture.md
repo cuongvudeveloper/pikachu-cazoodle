@@ -93,8 +93,8 @@ failures double the delay up to a cap, and by default polling pauses while the t
 | Leaderboard (`/leaderboard`) | leaderboard | 30 s | paused |
 | Current room banner | my room | 15 s | paused |
 | Room (`/rooms/:id`), members | `POST sync` (heartbeat) | 2 s while playing, 3 s while waiting, 3 s after finish until recorded, then stopped | every 10 s |
-| Room chat, members | chat messages | 2.5 s | every 15 s |
-| Pikachu match | progress (also the heartbeat) | 1.5 s | not paused |
+| Room chat, members | chat messages (skipped while the room poll's `chatLastId` shows nothing new; a higher id fetches at once) | 2.5 s | every 15 s |
+| Pikachu match | progress (also the heartbeat) | 1.5 s | every 10 s |
 | Shell (signed in) | presence + unread DM total (also the presence heartbeat) | 20 s | every 45 s |
 | DM dock, conversation list | conversations | 5 s | paused |
 | DM dock, open thread | messages after the last id | 2.5 s | every 20 s |

@@ -59,7 +59,7 @@ Stored settings with missing or invalid keys fall back to these defaults. A room
 |---|---|---|
 | Level clock tick | 250 ms, each tick at most 1 s | client |
 | Match animation before resolve | 200 ms | client |
-| Heartbeat and progress send | every 1.5 s, plus on game events | client |
+| Heartbeat and progress send | every 1.5 s (every 10 s while the tab is hidden), plus on game events | client |
 | Server minimum gap between progress writes | 800 ms; faster writes are acknowledged and ignored | server |
 | Progress accepted until | room end + 3 s | server |
 | Stale player | silent more than 90 s | server (lazy) |

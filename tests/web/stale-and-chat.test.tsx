@@ -140,3 +140,21 @@ describe('ChatPanel messages and pickers', () => {
     expect(screen.queryByRole('group', { name: 'Chọn GIF' })).toBeNull()
   })
 })
+
+describe('ChatPanel with the room poll newest id', () => {
+  it('skips chat requests while nothing is newer and fetches at once when the id grows', async () => {
+    const msg = (id: number) => ({ id, text: `m${id}`, createdAt: 0, user: { id: 9, username: 'u', displayName: 'U', avatarColor: '#000000', createdAt: 0 } })
+    mocks.chat.mockResolvedValueOnce({ messages: [msg(1), msg(2)] })
+    const { rerender } = render(<ChatPanel roomId={6} canPost newestId={2} />)
+    await tick(0)
+    expect(mocks.chat).toHaveBeenCalledTimes(1)
+    await tick(10_000) // several chat ticks, all skipped
+    expect(mocks.chat).toHaveBeenCalledTimes(1)
+    mocks.chat.mockResolvedValueOnce({ messages: [msg(3)] })
+    rerender(<ChatPanel roomId={6} canPost newestId={3} />)
+    await tick(0)
+    expect(mocks.chat).toHaveBeenCalledTimes(2)
+    expect(mocks.chat).toHaveBeenLastCalledWith(6, 2, expect.anything())
+    expect(screen.getByText('m3')).toBeTruthy()
+  })
+})

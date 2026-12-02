@@ -26,11 +26,33 @@ function time(ts: number): string {
   return new Date(ts).toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' })
 }
 
-/** Room chat. Messages render as React text nodes only (never as HTML). `onClose` adds a close button to the header. */
-export function ChatPanel({ roomId, canPost, className, onClose }: { roomId: number; canPost: boolean; className?: string; onClose?: () => void }) {
+/**
+ * Room chat. Messages render as React text nodes only (never as HTML). `onClose` adds a close button to the header.
+ * `newestId` is the newest message id reported by the room poll: once the history is loaded, a chat poll is
+ * skipped (no request) while nothing newer exists, and a higher `newestId` fetches at once. Leave it undefined
+ * (e.g. in a finished room) to poll the chat on its own cadence.
+ */
+export function ChatPanel({
+  roomId,
+  canPost,
+  className,
+  onClose,
+  newestId,
+}: {
+  roomId: number
+  canPost: boolean
+  className?: string
+  onClose?: () => void
+  newestId?: number
+}) {
   const { user } = useAuth()
   const [messages, setMessages] = useState<ChatMessage[]>([])
   const lastId = useRef(0)
+  const loaded = useRef(false)
+  const newestRef = useRef(newestId)
+  useEffect(() => {
+    newestRef.current = newestId
+  }, [newestId])
   const [text, setText] = useState('')
   const [sending, setSending] = useState(false)
   const [sendError, setSendError] = useState<string | null>(null)
@@ -44,6 +66,8 @@ export function ChatPanel({ roomId, canPost, className, onClose }: { roomId: num
 
   const poll = usePolling(
     async (signal) => {
+      // The room poll already says nothing newer exists: skip the request entirely.
+      if (loaded.current && newestRef.current !== undefined && newestRef.current <= lastId.current) return 0
       let res: Awaited<ReturnType<typeof api.chat>>
       try {
         res = await api.chat(roomId, lastId.current || undefined, { signal })
@@ -54,6 +78,7 @@ export function ChatPanel({ roomId, canPost, className, onClose }: { roomId: num
         }
         throw err
       }
+      loaded.current = true
       if (res.messages.length) {
         lastId.current = Math.max(lastId.current, ...res.messages.map((m) => m.id))
         setMessages((prev) => merge(prev, res.messages))
@@ -63,6 +88,12 @@ export function ChatPanel({ roomId, canPost, className, onClose }: { roomId: num
     2500,
     { key: `chat${roomId}`, enabled: canPost && !closed, hiddenIntervalMs: 15_000 },
   )
+
+  // The room poll saw a newer message: fetch it now instead of waiting for the next chat tick.
+  const { refresh } = poll
+  useEffect(() => {
+    if (loaded.current && newestId !== undefined && newestId > lastId.current) void refresh()
+  }, [newestId, refresh])
 
   useEffect(() => {
     const el = listRef.current

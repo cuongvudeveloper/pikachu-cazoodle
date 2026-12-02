@@ -79,7 +79,7 @@ export function PlayingView({
 
   const panelBody =
     panel === 'chat' ? (
-      <ChatPanel roomId={room.id} canPost={room.me !== null} className="h-full" onClose={() => setPanel(null)} />
+      <ChatPanel roomId={room.id} canPost={room.me !== null} className="h-full" onClose={() => setPanel(null)} newestId={chatLastId} />
     ) : panel === 'standings' ? (
       <div className="h-full overflow-y-auto rounded-card border border-ink-700 bg-ink-850 p-4">
         <h2 className="mb-2 font-display text-base font-semibold text-paper-50">Bảng điểm</h2>

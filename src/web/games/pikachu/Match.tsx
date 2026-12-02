@@ -24,8 +24,10 @@ import { useDialogPause } from './useDialogPause'
 import { usePikachuSession } from './usePikachuSession'
 import { useRoomWarnings } from './useRoomWarnings'
 
-/** Heartbeat: the server eliminates a contestant who stays silent for about 30 s. */
+/** Heartbeat: the server eliminates a contestant who stays silent for 90 s (STALE_PLAYER_MS). */
 const HEARTBEAT_MS = 1500
+/** While the tab is hidden the board is paused, so a slow heartbeat keeps the player present. */
+const HIDDEN_HEARTBEAT_MS = 10_000
 
 interface EndedInfo {
   reason: 'time_up' | 'room_over'
@@ -181,12 +183,19 @@ function ContestantMatch({
   // Heartbeat and tab visibility.
   useEffect(() => {
     if (!session) return
-    sender.request()
+    let last = Date.now()
+    const beat = () => {
+      last = Date.now()
+      sender.request()
+    }
+    beat()
     const timer = setInterval(() => {
-      if (!doneRef.current) sender.request()
+      if (doneRef.current) return
+      if (document.hidden && Date.now() - last < HIDDEN_HEARTBEAT_MS) return
+      beat()
     }, HEARTBEAT_MS)
     const onVisible = () => {
-      if (!document.hidden && !doneRef.current) sender.request()
+      if (!document.hidden && !doneRef.current) beat()
     }
     document.addEventListener('visibilitychange', onVisible)
     return () => {

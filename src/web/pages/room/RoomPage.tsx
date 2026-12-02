@@ -87,6 +87,9 @@ function RoomBody({ roomId }: { roomId: number }) {
   const room = data?.room
   const meta = room ? get(room.gameId) : undefined
   // The chat is unmounted while hidden (mobile drawer), so new messages are detected through the room poll.
+  // Lets the chat skip its own request while the room poll reports nothing new. A finished room's chat
+  // polls on its own so it still learns that the chat was closed.
+  const chatNewest = data && data.room.status !== 'finished' ? data.chatLastId : undefined
   const chatUnread = useChatUnread(data?.chatLastId, desktop || chatOpen || data?.room.status === 'playing') // PlayingView owns the badge while playing
 
   const applyUpdate = useCallback(
@@ -222,7 +225,7 @@ function RoomBody({ roomId }: { roomId: number }) {
 
         {desktop && (
           <aside className="sticky top-[calc(var(--nav-h)+1rem)] h-[calc(100dvh-var(--nav-h)-2rem)]">
-            <ChatPanel roomId={room.id} canPost={isMember} className="h-full" />
+            <ChatPanel roomId={room.id} canPost={isMember} className="h-full" newestId={chatNewest} />
           </aside>
         )}
       </div>
@@ -241,7 +244,7 @@ function RoomBody({ roomId }: { roomId: number }) {
           </div>
           <Modal open={chatOpen} onClose={() => setChatOpen(false)} title="Trò chuyện" variant="drawer">
             <div className="h-[60dvh]">
-              <ChatPanel roomId={room.id} canPost={isMember} className="h-full" />
+              <ChatPanel roomId={room.id} canPost={isMember} className="h-full" newestId={chatNewest} />
             </div>
           </Modal>
         </>
