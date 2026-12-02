@@ -60,6 +60,8 @@ const CSS = `
   .ludo-banner-sweep .ludo-banner-band { animation: ludo-band 1.5s cubic-bezier(.6,0,.4,1) both; }
   .ludo-banner-sweep .ludo-banner-text { animation: ludo-banner-text 1.5s cubic-bezier(.2,.9,.3,1) both; }
   .ludo-callout { animation: ludo-callout 2.4s cubic-bezier(.2,1.3,.4,1) both; }
+  .ludo-kickcard { animation: ludo-kickcard 2.6s cubic-bezier(.2,1.3,.4,1) both; }
+  .ludo-kickcard .ludo-kickcard-boot { display: inline-block; animation: ludo-kickcard-boot 0.5s ease-in-out 3; }
   .ludo-confetti { animation-name: ludo-confetti; animation-timing-function: cubic-bezier(.3,.6,.6,1); animation-fill-mode: both; }
   .ludo-orb { animation-name: ludo-orb; animation-timing-function: ease-in-out; animation-iteration-count: infinite; animation-direction: alternate; }
   .ludo-victory { animation: ludo-victory 4.2s cubic-bezier(.2,1.3,.4,1) both; }
@@ -98,6 +100,8 @@ const CSS = `
 @keyframes ludo-board-in { from { opacity: 0; transform: scale(0.9) rotate(-2deg); } to { opacity: 1; transform: none; } }
 @keyframes ludo-band { 0% { transform: scaleX(0); opacity: 0; } 18% { transform: scaleX(1); opacity: 1; } 80% { transform: scaleX(1); opacity: 1; } 100% { transform: scaleX(1.05); opacity: 0; } }
 @keyframes ludo-banner-text { 0% { transform: translateX(-60vw) skewX(-12deg); opacity: 0; } 22% { transform: translateX(0) skewX(0) scale(1.08); opacity: 1; } 32% { transform: scale(1); } 78% { transform: translateX(0); opacity: 1; } 100% { transform: translateX(50vw) skewX(12deg); opacity: 0; } }
+@keyframes ludo-kickcard { 0% { transform: scale(0.4) rotate(-6deg); opacity: 0; } 10% { transform: scale(1.12) rotate(2deg); opacity: 1; } 18% { transform: scale(1) rotate(0); } 86% { transform: none; opacity: 1; } 100% { transform: translateY(-12px) scale(0.95); opacity: 0; } }
+@keyframes ludo-kickcard-boot { 0%, 100% { transform: translateX(0) rotate(0); } 50% { transform: translateX(8px) rotate(-25deg); } }
 @keyframes ludo-callout { 0% { transform: translateY(-16px) scale(0.85); opacity: 0; } 12% { transform: translateY(0) scale(1.04); opacity: 1; } 20% { transform: scale(1); } 85% { transform: none; opacity: 1; } 100% { transform: translateY(-10px) scale(0.95); opacity: 0; } }
 @keyframes ludo-confetti { 0% { transform: translate(0, 0) rotate(0); opacity: 1; } 85% { opacity: 1; } 100% { transform: translate(var(--drift), 105vh) rotate(var(--spin)); opacity: 0; } }
 @keyframes ludo-orb { from { transform: translate(-50%, -50%) scale(1); } to { transform: translate(-30%, -70%) scale(1.3); } }

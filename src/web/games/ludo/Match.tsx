@@ -15,6 +15,8 @@ import { HorseIcon } from './HorsePiece'
 import { BookIcon, LogIcon, SpeakerIcon } from './icons'
 import { LudoStyles } from './LudoStyles'
 import { lastActionRolled } from './announce'
+import { KICK_FLIGHT_S, KICK_IMPACT_S, KICK_STAGGER_S, useKickSequence } from './kick'
+import { transitionMs, usePlayback } from './playback'
 import { Ambient, MatchFx } from './MatchFx'
 import { actionOf, toBoardMoves } from './moves'
 import { ResultsDialog } from './ResultsDialog'
@@ -26,10 +28,15 @@ import { LazyBoard3D, ViewToggle, useLudoView } from './three'
 
 const TYPING = /^(INPUT|TEXTAREA|SELECT|BUTTON|A)$/
 
-// How long a roll's dice animation runs before the move hints appear: the 3D throw
+// How long a roll's dice animation runs before anything else plays: the 3D throw
 // (drop + three bounces, ~1.0s in Board3D) and the 2D CSS tumble (700ms in LudoStyles).
 const DICE_SETTLE_3D_MS = 1050
 const DICE_SETTLE_2D_MS = 700
+// Kick after the attacker lands: the 2D projectile + victim flight, the 3D knock-back hop.
+const KICK_2D_MS = (KICK_IMPACT_S + KICK_FLIGHT_S + KICK_STAGGER_S) * 1000
+const KICK_3D_MS = 620
+// Pause before a forced move plays itself, so the single hint is visible for a moment.
+const AUTO_MOVE_MS = 450
 
 const HEADER_BTN =
   'inline-flex h-8 items-center gap-1.5 rounded-full bg-[#3d1218]/90 px-2.5 text-sm font-semibold text-[#fbeee6] transition hover:bg-[#5c1f28] aria-pressed:ring-2 aria-pressed:ring-[#f5c842]'
@@ -54,31 +61,33 @@ export default function LudoMatch({ room, serverNow, me, refresh, onRoomUpdate, 
   const [spins, setSpins] = useState(0)
   const [resultsOpen, setResultsOpen] = useState(true)
 
-  const state = useFreshestState(readLudoState(room))
+  const { view } = useLudoView()
+  const latest = useFreshestState(readLudoState(room))
+  // Each snapshot waits until the previous one's animations (dice, walk, kick) have finished.
+  const msFor = useCallback(
+    (prev: LudoState, next: LudoState) =>
+      transitionMs(prev, next, {
+        reduced,
+        diceMs: view === '3d' ? DICE_SETTLE_3D_MS : DICE_SETTLE_2D_MS,
+        kickMs: view === '3d' ? KICK_3D_MS : KICK_2D_MS,
+      }),
+    [reduced, view],
+  )
+  const { state, animating } = usePlayback(latest, msFor)
   const settings = useMemo(() => parseLudoSettings(room.settings), [room.settings])
   const infos = useMemo(() => (state ? buildSeatInfos(state, room) : []), [state, room])
+  const kick = useKickSequence(state, infos, reduced)
 
   const mine = infos.find((i) => i.seat.username === me?.username)
   const turn = state ? infos[state.turn] : undefined
   const myTurn = !!state && !!mine && mine.idx === state.turn && state.phase !== 'over' && !mine.seat.eliminated
   const legal = useMemo(() => (state && myTurn && mine ? toBoardMoves(listLegalMoves(state, settings), mine.seat.seat, mine.seat.seat) : []), [state, settings, myTurn, mine])
-  const canRoll = myTurn && state?.phase === 'roll'
+  // Nothing can be played until the board has finished animating the newest actions.
+  const canRoll = myTurn && state?.phase === 'roll' && !animating
   const viewSeat = mine?.seat.seat ?? 0
-  const { view } = useLudoView()
-
-  // Hide the move hints until the dice of the newest roll have stopped tumbling.
   const moveCount = state?.moveCount
   const rolled = state ? lastActionRolled(state.log) : false
-  const rollKey = rolled && moveCount !== undefined ? moveCount : null
-  const [settledRoll, setSettledRoll] = useState<number | null>(null)
-  const settleMs = reduced ? 0 : view === '3d' ? DICE_SETTLE_3D_MS : DICE_SETTLE_2D_MS
-  useEffect(() => {
-    if (rollKey === null) return
-    const id = window.setTimeout(() => setSettledRoll(rollKey), settleMs)
-    return () => window.clearTimeout(id)
-  }, [rollKey, settleMs])
-  const diceSettling = rollKey !== null && settledRoll !== rollKey
-  const shownLegal = useMemo(() => (diceSettling ? [] : legal), [diceSettling, legal])
+  const shownLegal = useMemo(() => (animating ? [] : legal), [animating, legal])
   const nameOf = useCallback((username: string) => infos.find((i) => i.seat.username === username)?.name ?? username, [infos])
 
   const act = useCallback(
@@ -106,6 +115,20 @@ export default function LudoMatch({ room, serverNow, me, refresh, onRoomUpdate, 
     },
     [act, shownLegal],
   )
+
+  // Only one way to play the roll: play it automatically once the dice have settled.
+  const autoPlayed = useRef<number | null>(null)
+  useEffect(() => {
+    if (busy || animating || !state || state.phase !== 'move' || shownLegal.length !== 1) return
+    if (autoPlayed.current === state.moveCount) return
+    const only = shownLegal[0]
+    const at = state.moveCount
+    const t = setTimeout(() => {
+      autoPlayed.current = at
+      void act(actionOf(only.move))
+    }, AUTO_MOVE_MS)
+    return () => clearTimeout(t)
+  }, [busy, animating, state, shownLegal, act])
 
   // Newest roll identity (the log only keeps the last events, so remember when one arrived).
   useEffect(() => {
@@ -171,13 +194,13 @@ export default function LudoMatch({ room, serverNow, me, refresh, onRoomUpdate, 
         // The 3D table fills the whole screen; the dice are thrown onto it.
         <div className="absolute inset-0">
           <Suspense fallback={<div className="grid h-full place-items-center"><Spinner size={32} label="Đang tải bàn cờ 3D" /></div>}>
-            <LazyBoard3D state={state} settings={settings} infos={infos} viewSeat={viewSeat} legalMoves={shownLegal} busy={busy} reducedMotion={reduced} diceCount={diceCount} spins={spins} onMove={move} />
+            <LazyBoard3D state={state} settings={settings} infos={infos} viewSeat={viewSeat} legalMoves={shownLegal} busy={busy} reducedMotion={reduced} diceCount={diceCount} spins={spins} held={kick.held} onMove={move} />
           </Suspense>
         </div>
       ) : (
         <div className="ludo-area absolute inset-x-0 bottom-0 top-11">
           <div className="ludo-board">
-            <Board state={state} infos={infos} viewSeat={viewSeat} legalMoves={shownLegal} busy={busy} reducedMotion={reduced} onMove={move} />
+            <Board state={state} infos={infos} viewSeat={viewSeat} legalMoves={shownLegal} busy={busy} reducedMotion={reduced} held={kick.held} kick={kick.active} onMove={move} />
           </div>
         </div>
       )}
@@ -208,7 +231,7 @@ export default function LudoMatch({ room, serverNow, me, refresh, onRoomUpdate, 
         mine={mine}
         turnSeconds={settings.turnSeconds}
         reducedMotion={reduced}
-        legalCount={legal.length}
+        legalCount={shownLegal.length}
         dice={state.dice}
         diceCount={diceCount}
         showDice={view !== '3d'}
@@ -218,7 +241,7 @@ export default function LudoMatch({ room, serverNow, me, refresh, onRoomUpdate, 
         now={now}
         onRoll={roll}
       />
-      <MatchFx state={state} infos={infos} me={me?.username ?? null} reduced={reduced} nameOf={nameOf} />
+      <MatchFx state={state} infos={infos} me={me?.username ?? null} reduced={reduced} nameOf={nameOf} kick={kick.active} />
       {lastEvent && (
         <p aria-live="polite" className="sr-only">
           {describeEvent(lastEvent, nameOf)}

@@ -48,6 +48,8 @@ export interface Board3DProps {
   reducedMotion: boolean
   diceCount: number
   spins: number
+  /** Victims keep these squares until the capturing horse has arrived (see useKickSequence). */
+  held?: Record<string, number> | null
   onMove: (key: string) => void
 }
 
@@ -654,8 +656,9 @@ function CameraRig({ reducedMotion }: { reducedMotion: boolean }) {
 
 // --- scene -----------------------------------------------------------------------------------
 
-function Scene({ state, infos, viewSeat, legalMoves, busy, reducedMotion, diceCount, spins, onMove }: Board3DProps) {
-  const { shown } = useTokenWalk(state, reducedMotion)
+function Scene({ state, infos, viewSeat, legalMoves, busy, reducedMotion, diceCount, spins, held = null, onMove }: Board3DProps) {
+  const walk = useTokenWalk(state, reducedMotion)
+  const shown = useMemo(() => (held ? { ...walk.shown, ...held } : walk.shown), [walk.shown, held])
   const turnInfo = infos[state.turn]
   const interactive = legalMoves.length > 0 && !busy
   const movableHorses = useMemo(() => new Set(legalMoves.map((m) => m.horse)), [legalMoves])

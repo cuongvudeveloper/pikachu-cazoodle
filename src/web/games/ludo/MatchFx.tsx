@@ -4,6 +4,7 @@
 import { useEffect, useRef, useState, type CSSProperties } from 'react'
 import type { LudoEvent, LudoState } from '../../../shared/games/ludo/types'
 import { calloutFor, newEvents, type Callout } from './announce'
+import type { ActiveKick } from './kick'
 import type { SeatInfo } from './seats'
 
 const BANNER_MS = 1500
@@ -85,10 +86,38 @@ export interface MatchFxProps {
   me: string | null
   reduced: boolean
   nameOf: (username: string) => string
+  /** The kick being played (useKickSequence): announced as "A đá B" when the attacker lands. */
+  kick?: ActiveKick | null
+}
+
+interface KickPerson {
+  name: string
+  color: string
+  character: string | null
+}
+
+interface KickCard {
+  id: number
+  attacker: KickPerson
+  victims: KickPerson[]
+}
+
+const KICK_CARD_MS = 2600
+
+function KickSide({ p, align }: { p: KickPerson; align: 'left' | 'right' }) {
+  return (
+    <span className={`flex min-w-0 flex-col ${align === 'left' ? 'items-end text-right' : 'items-start text-left'}`}>
+      <span className="flex max-w-[11rem] items-center gap-1.5">
+        <span className="size-3 shrink-0 rounded-full ring-2 ring-white/80" style={{ backgroundColor: p.color }} />
+        <span className="truncate font-display text-lg font-black leading-tight sm:text-xl">{p.name}</span>
+      </span>
+      {p.character && <span className="max-w-[11rem] truncate text-xs opacity-85">{p.character}</span>}
+    </span>
+  )
 }
 
 /** Watches each fresh state and plays the matching overlay. */
-export function MatchFx({ state, infos, me, reduced, nameOf }: MatchFxProps) {
+export function MatchFx({ state, infos, me, reduced, nameOf, kick = null }: MatchFxProps) {
   const seen = useRef<number | null>(null)
   const prevLog = useRef<LudoEvent[]>([])
   const prevTurn = useRef<number | null>(null)
@@ -98,6 +127,31 @@ export function MatchFx({ state, infos, me, reduced, nameOf }: MatchFxProps) {
   const [banner, setBanner] = useState<Banner | null>(null)
   const [callouts, setCallouts] = useState<ShownCallout[]>([])
   const [party, setParty] = useState<Party | null>(null)
+  const [kickCard, setKickCard] = useState<KickCard | null>(null)
+  const kickSeen = useRef<number | null>(null)
+
+  // "Ai đá ai": one card per kick, shown when the attacker reaches the victim.
+  useEffect(() => {
+    if (!kick || kickSeen.current === kick.kick.id) return
+    kickSeen.current = kick.kick.id
+    const person = (seatNo: number): KickPerson => {
+      const info = infos.find((i) => i.seat.seat === seatNo)
+      const username = info?.seat.username ?? ''
+      return { name: username === me ? 'Bạn' : (info?.name ?? username), color: info?.color ?? '#f5c842', character: info?.characterLabel ?? null }
+    }
+    const id = kick.kick.id
+    const card: KickCard = { id, attacker: person(kick.kick.attackerSeat), victims: kick.kick.victims.map((v) => person(v.seat)) }
+    const show = setTimeout(() => {
+      timers.current.delete(show)
+      setKickCard(card)
+    }, 0)
+    const hide = setTimeout(() => {
+      timers.current.delete(hide)
+      setKickCard((cur) => (cur?.id === id ? null : cur))
+    }, KICK_CARD_MS)
+    timers.current.add(show)
+    timers.current.add(hide)
+  }, [kick, infos, me])
 
   useEffect(() => {
     const pending = timers.current
@@ -129,7 +183,8 @@ export function MatchFx({ state, infos, me, reduced, nameOf }: MatchFxProps) {
 
     const colorOf = (u: string) => infos.find((i) => i.seat.username === u)?.color ?? '#f5c842'
     const fresh = newEvents(before, state.log)
-    const callout = calloutFor(fresh, nameOf, me)
+    // Captures get their own "A đá B" card (above), timed to the impact.
+    const callout = calloutFor(fresh.filter((e) => e.type !== 'capture'), nameOf, me)
     if (callout) {
       const id = nextId.current++
       setCallouts((cur) => [...cur, { ...callout, id, color: colorOf(callout.user) }].slice(-MAX_CALLOUTS))
@@ -161,6 +216,26 @@ export function MatchFx({ state, infos, me, reduced, nameOf }: MatchFxProps) {
         <div key={banner.id} className={reduced ? 'ludo-fade-hold ludo-banner' : 'ludo-banner ludo-banner-sweep'} style={{ '--c': banner.color } as CSSProperties}>
           <div className="ludo-banner-band" />
           <span className={banner.mine ? 'ludo-banner-text text-[#f5c842]' : 'ludo-banner-text'}>{banner.text}</span>
+        </div>
+      )}
+
+      {kickCard && (
+        <div className="absolute inset-x-0 top-[20%] flex justify-center px-3">
+          <div key={kickCard.id} className={`${reduced ? 'ludo-fade-hold' : 'ludo-kickcard'} ludo-tone-red flex max-w-[95vw] flex-col items-center gap-1 rounded-2xl border-2 px-4 py-2.5 shadow-2xl backdrop-blur`}>
+            <span className="font-display text-xs font-black tracking-[0.25em] text-[#ffb3c1] uppercase">Đá ngựa!</span>
+            <span className="flex items-center gap-3">
+              <KickSide p={kickCard.attacker} align="left" />
+              <span className="ludo-kickcard-boot shrink-0 text-3xl leading-none">🥾</span>
+              <span className="flex flex-col gap-1">
+                {kickCard.victims.map((v, i) => (
+                  <KickSide key={i} p={v} align="right" />
+                ))}
+              </span>
+            </span>
+            <span className="text-xs opacity-90">
+              {kickCard.attacker.name} đá {kickCard.victims.map((v) => v.name).join(', ')} về chuồng
+            </span>
+          </div>
         </div>
       )}
 
