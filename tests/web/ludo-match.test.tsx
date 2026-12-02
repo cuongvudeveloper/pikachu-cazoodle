@@ -58,7 +58,7 @@ describe('Ludo match', () => {
 
   it('sends a roll through api.action and hands the response to onRoomUpdate', async () => {
     const r = build({ turn: 0, phase: 'roll', deadline: NOW + 30_000 })
-    const response: RoomResponse = { room: r, serverNow: NOW }
+    const response: RoomResponse = { room: r, serverNow: NOW, chatLastId: 0 }
     action.mockResolvedValue(response)
     const { onRoomUpdate } = mount(r, 1)
     fireEvent.click(screen.getByRole('button', { name: /Gieo xúc xắc/ }))
@@ -70,7 +70,7 @@ describe('Ludo match', () => {
     const base = createLudoState(parseLudoSettings({}), ['user1', 'user2'], NOW, () => 0)
     const seats = base.seats.map((s, i) => (i === 0 ? { ...s, horses: [10, -1, -1, -1] } : s))
     const r = build({ seats, turn: 0, phase: 'move', dice: [{ value: 3, used: false }], deadline: NOW + 30_000 })
-    action.mockResolvedValue({ room: r, serverNow: NOW })
+    action.mockResolvedValue({ room: r, serverNow: NOW, chatLastId: 0 })
     mount(r, 1)
     expect(screen.getAllByRole('button', { name: /Ngựa \d của user1.*có thể đi/ })).toHaveLength(1)
     fireEvent.click(screen.getByRole('button', { name: /Ngựa 1 của user1/ }))
@@ -83,7 +83,7 @@ describe('Ludo match', () => {
     const seats = base.seats.map((s, i) => (i === 0 ? { ...s, horses: [10, -1, -1, -1] } : s))
     const gameState: LudoState = { ...base, seats, turn: 0, phase: 'move', dice: [{ value: 2, used: false }, { value: 3, used: false }], deadline: NOW + 30_000 }
     const r = room({ status: 'playing', settings, members: [member(1, { choice: 'ronaldo' }), member(2, { choice: 'messi' })], gameState })
-    action.mockResolvedValue({ room: r, serverNow: NOW })
+    action.mockResolvedValue({ room: r, serverNow: NOW, chatLastId: 0 })
     mount(r, 1)
     expect(screen.getAllByRole('img', { name: /Xúc xắc/ })).toHaveLength(2)
     fireEvent.click(screen.getByRole('button', { name: /Đi ngựa 1 tới đây \(\+3\)/ }))

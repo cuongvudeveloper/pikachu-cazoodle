@@ -569,3 +569,110 @@ describe('state guard', () => {
     expect(LUDO_LAST).toBe(61)
   })
 })
+
+describe('allowPass setting', () => {
+  const o = { allowPass: true }
+  const s = settings(o)
+
+  it('defaults to false and stays total for old or invalid stored values', () => {
+    expect(settings().allowPass).toBe(false)
+    expect(settings({ allowPass: 'yes' }).allowPass).toBe(false)
+    expect(settings({ allowPass: true }).allowPass).toBe(true)
+  })
+
+  it('parses the pass action strictly', () => {
+    expect(parseLudoAction({ type: 'pass' })).toEqual({ type: 'pass' })
+    expect(parseLudoAction({ type: 'pass', horse: 0 })).toBeNull()
+  })
+
+  it('refuses a pass when the setting is off', () => {
+    const st = moveState([[10, S, S, S], [S, S, S, S]], [3])
+    expect(act(st, settings(), { type: 'pass' })).toEqual({ ok: false, error: 'illegal_move' })
+  })
+
+  it('refuses a pass out of turn or in the roll phase', () => {
+    const st = moveState([[10, S, S, S], [S, S, S, S]], [3], o)
+    expect(applyLudoAction(st, s, 'b', { type: 'pass' }, NOW)).toEqual({ ok: false, error: 'not_your_turn' })
+    expect(act(start(['a', 'b'], o), s, { type: 'pass' })).toEqual({ ok: false, error: 'wrong_phase' })
+  })
+
+  it('lets the player skip a roll that has a legal move, passing the turn', () => {
+    const st = moveState([[10, S, S, S], [S, S, S, S]], [3], o)
+    expect(listLegalMoves(st, s).length).toBeGreaterThan(0)
+    const next = ok(st, s, { type: 'pass' })
+    expect(next.seats[0].horses).toEqual([10, S, S, S])
+    expect(next.turn).toBe(1)
+    expect(next.phase).toBe('roll')
+    expect(next.log[next.log.length - 1]).toEqual({ type: 'pass', user: 'a', reason: 'skip' })
+    expect(next.moveCount).toBe(st.moveCount + 1)
+  })
+
+  it('forfeits the remaining dice of a two-dice roll', () => {
+    const st = moveState([[10, S, S, S], [S, S, S, S]], [2, 3], { ...o, dice: '2' })
+    const half = ok(st, settings({ ...o, dice: '2' }), { type: 'move', horse: 0, die: 0 })
+    expect(half.phase).toBe('move')
+    const next = ok(half, settings({ ...o, dice: '2' }), { type: 'pass' })
+    expect(next.turn).toBe(1)
+    expect(next.seats[0].horses).toEqual([12, S, S, S])
+  })
+
+  it('ends the turn outright after a 6: no bonus roll for a voluntary pass', () => {
+    const st = moveState([[10, S, S, S], [S, S, S, S]], [6], o)
+    const next = ok(st, s, { type: 'pass' })
+    expect(next.turn).toBe(1)
+    expect(next.phase).toBe('roll')
+    expect(next.extraTurns).toBe(0)
+    expect(next.log.map((e) => e.type)).toEqual(['pass'])
+  })
+
+  it('ends the turn outright after a double with two dice', () => {
+    const two = { ...o, dice: '2' }
+    const st = moveState([[10, S, S, S], [S, S, S, S]], [3, 3], two)
+    const next = ok(st, settings(two), { type: 'pass' })
+    expect(next.turn).toBe(1)
+    expect(next.extraTurns).toBe(0)
+  })
+
+  it('timeout still moves instead of passing', () => {
+    const st = moveState([[10, S, S, S], [S, S, S, S]], [3], o)
+    st.deadline = NOW - 1
+    const next = advanceLudoOnTimeout(st, s, NOW, dice(1))
+    expect(next.seats[0].horses[0]).not.toBe(10)
+  })
+})
+
+describe('startWithHorse setting', () => {
+  it('defaults to false', () => {
+    expect(settings().startWithHorse).toBe(false)
+    expect(settings({ startWithHorse: 1 }).startWithHorse).toBe(false)
+  })
+
+  it('places one horse on each start square, the rest in the stable', () => {
+    for (const names of [['a', 'b'], ['a', 'b', 'c', 'd']]) {
+      const st = start(names, { startWithHorse: true })
+      expect(st.seats.every((x) => x.horses.join() === [0, S, S, S].join())).toBe(true)
+      expect(isLudoState(st)).toBe(true)
+    }
+  })
+
+  it('leaves the stable full when off', () => {
+    expect(start(['a', 'b']).seats.every((x) => x.horses.every((h) => h === S))).toBe(true)
+  })
+
+  it('lets that horse move on the first roll and blocks a second exit', () => {
+    const st = start(['a', 'b'], { startWithHorse: true })
+    const rolled = ok(st, settings({ startWithHorse: true }), { type: 'roll' }, dice(6))
+    const moves = listLegalMoves(rolled, settings({ startWithHorse: true }))
+    expect(moves.some((m) => m.horse === 0 && m.to === 6)).toBe(true)
+    expect(moves.some((m) => m.from === S)).toBe(false)
+  })
+
+  it('captures an opponent that lands on the gate square', () => {
+    const o = { startWithHorse: true }
+    const st = moveState([[S, S, S, S], [0, S, S, S]], [6], o, ['a', 'b'], 0)
+    st.seats[0].horses = [26, S, S, S]
+    st.dice = [{ value: 2, used: false }]
+    const m = listLegalMoves(st, settings(o)).find((x) => x.horse === 0)
+    expect(m?.capture).toEqual([{ seatIdx: 1, horse: 0 }])
+  })
+})

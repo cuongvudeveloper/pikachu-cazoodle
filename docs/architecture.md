@@ -95,6 +95,9 @@ failures double the delay up to a cap, and by default polling pauses while the t
 | Room (`/rooms/:id`), members | `POST sync` (heartbeat) | 2 s while playing, 3 s while waiting, 3 s after finish until recorded, then stopped | every 10 s |
 | Room chat, members | chat messages | 2.5 s | every 15 s |
 | Pikachu match | progress (also the heartbeat) | 1.5 s | not paused |
+| Shell (signed in) | presence + unread DM total (also the presence heartbeat) | 20 s | every 45 s |
+| DM dock, conversation list | conversations | 5 s | paused |
+| DM dock, open thread | messages after the last id | 2.5 s | every 20 s |
 
 Failure backoff caps at 15 s on the room page and 30 s elsewhere. The room page uses `sync` for
 members and the read-only `GET` for visitors.

@@ -41,7 +41,7 @@ The server runs no background timers. Time-driven transitions (room clock, turn 
 
 - Players switch to spectator, and back, only while `waiting`, and the player switch respects the seat cap.
 - **Locked contestants.** A player in a running match who is not eliminated cannot join, create, quick play or leave. The API answers `locked_in_match`. `GET /api/me/room` reports `locked`, so the client can route the user back to the match.
-- **Eliminated contestants** keep their seat. `leave` returns OK but changes nothing, so their score stays in the standings.
+- **Eliminated contestants** keep their seat. `leave` returns OK but changes nothing, so their score stays in the standings. They no longer count as being in the room: `GET /api/me/room` skips a running room where the caller is eliminated. A leave or kick that races the start can never remove a contestant of a running room (spectators only).
 - **Switching rooms.** Joining or creating a room removes you from any other waiting room, and from spectator seats in running rooms.
 
 ## Characters (member choice)
@@ -78,6 +78,15 @@ Quick play never starts a match. The owner, who is the creator, still has to sta
 - **Retention:** the newest 200 messages per room are kept. The first load returns the newest 50, and later loads use `after` to fetch newer messages.
 - **Finished rooms:** the next member read or post wipes the chat and returns `410 room_finished`.
 - **Layout during a match:** the chat and standings panel never covers the game. On desktop it takes its own column beside the game, and on mobile a strip below it. The game area shrinks to fit (`src/web/pages/room/PlayingView.tsx`). Chat starts open when a match begins; the header chat button or the chat panel's close button hides it.
+
+- **Unread badge:** the room poll (`RoomResponse.chatLastId`, the newest chat id; 0 for non-members) lets the client badge the chat button while the panel is hidden (mobile drawer, closed match panel), without polling the chat itself. The count rises by one per poll that saw a newer id and clears when the chat opens (`src/web/lib/chatUnread.ts`).
+
+## Presence and direct messages
+
+- **Presence:** `users.last_seen_at` is touched by any authenticated request, at most once per 45 seconds per user. A user is online when seen within 120 seconds (no index: `users` is small). The shell polls `GET /api/presence` (see [architecture](architecture.md#polling-cadences)), which doubles as the heartbeat, so a signed-in open tab is online. The list shows each user's open room (`waiting` or `playing`) or "in the lobby". Capped at 100 users.
+- **Direct messages:** 1-to-1, same text rules as room chat (1-300 characters, no control characters, `gif:` allow-list). Pacing: one message per sender per second across all conversations. Cannot message yourself (`400 bad_request`); an unknown recipient is `404 not_found`. Retention: newest 200 messages per conversation.
+- **Read state:** opening a thread marks the peer's messages read, up to the last id the client displayed (`POST /api/dm/:userId/read`), only while the tab is visible. The total unread count comes with the presence poll and badges the nav icon.
+- **Entry points:** the online popover and room member lists (messenger button per user) and profile pages (`Nhắn tin`) open the DM dock (`src/web/components/social/`).
 
 ## Match recording
 

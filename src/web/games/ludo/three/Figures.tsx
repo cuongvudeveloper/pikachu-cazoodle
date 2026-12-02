@@ -1240,6 +1240,537 @@ function CuongVu() {
   )
 }
 
+// --- anime, manga, games and heroes (second roster) ---------------------------------------------
+
+/** Pair of eyebrows (head-local); tilt > 0 slants them angrily inwards. */
+function Brows({ c = BLACK, y = 0.06, tilt = 0, w = 0.05, t = 0.012 }: { c?: string; y?: number; tilt?: number; w?: number; t?: number }) {
+  return (
+    <>
+      {[-1, 1].map((s) => (
+        <Bx key={s} s={[w, t, 0.01]} p={[s * 0.058, y, 0.142]} r={[0, 0, s * -tilt]} c={c} shadow={false} />
+      ))}
+    </>
+  )
+}
+
+function Goku() {
+  const hair = '#17171a'
+  return (
+    <Chibi
+      top="#f28a0f"
+      bottom="#f28a0f"
+      shoes="#1d4ed8"
+      sleeve="#2563eb"
+      hand="#f1c7a1"
+      head={
+        <>
+          <Hair c={hair} />
+          <Spikes
+            c={hair}
+            list={[
+              [0, 0.13, 0.02, 0.3, 0, 0.16],
+              [-0.07, 0.12, 0.03, 0.2, 0.45, 0.15],
+              [0.07, 0.12, 0.03, 0.2, -0.45, 0.15],
+              [-0.12, 0.07, 0.02, 0, 0.95, 0.13],
+              [0.12, 0.07, 0.02, 0, -0.95, 0.13],
+              [0, 0.1, -0.08, -0.5, 0, 0.14],
+            ]}
+          />
+          <Brows tilt={0.3} />
+          <Mouth smile />
+        </>
+      }
+      chest={
+        <>
+          <Bx s={[0.28, 0.05, 0.01]} p={[0, -0.09, 0]} c="#2563eb" />
+          <Bx s={[0.07, 0.06, 0.012]} p={[0.07, 0.07, 0]} c="#ffffff" />
+        </>
+      }
+      // Kamehameha: both hands forward around a glowing blue ball.
+      left="forward"
+      right="forward"
+      rightItem={<EnergyBall c="#4cc9f0" r={0.085} />}
+    />
+  )
+}
+
+function Luffy() {
+  return (
+    <Chibi
+      top="#d91e2a"
+      bottom="#2f5fb3"
+      shorts="#e8d9a8"
+      socks="#f1c7a1"
+      shoes="#8a5a2b"
+      sleeve="#f1c7a1"
+      left="wide"
+      right="up"
+      head={
+        <>
+          <Hair c={BLACK} />
+          {/* Straw hat with a red band. */}
+          <Cy s={[0.24, 0.012]} p={[0, 0.07, 0]} c="#f0cd6a" rough={0.9} />
+          <Sp s={[0.15, 0.1, 0.15]} p={[0, 0.1, 0]} c="#f0cd6a" rough={0.9} />
+          <Cy s={[0.152, 0.03]} p={[0, 0.085, 0]} c="#d91e2a" />
+          {/* Scar under the left eye and a huge grin. */}
+          <Bx s={[0.03, 0.006, 0.006]} p={[-0.055, -0.025, 0.144]} c="#8a3a2f" shadow={false} />
+          <Bx s={[0.006, 0.026, 0.006]} p={[-0.055, -0.025, 0.144]} c="#8a3a2f" shadow={false} />
+          <Mouth smile />
+        </>
+      }
+      chest={
+        <>
+          <Bx s={[0.07, 0.24, 0.012]} p={[0, 0, 0]} c="#f1c7a1" />
+          <Bx s={[0.28, 0.035, 0.012]} p={[0, -0.1, 0]} c="#f2b705" />
+        </>
+      }
+    />
+  )
+}
+
+function Conan() {
+  return (
+    <Chibi
+      top="#1d4ed8"
+      bottom="#1d4ed8"
+      shorts="#1d4ed8"
+      socks="#f4f4f4"
+      shoes="#c1121f"
+      sleeve="#1d4ed8"
+      right="up"
+      head={
+        <>
+          <Hair c="#3b2412" />
+          <Spikes c="#3b2412" list={[[0.02, 0.14, 0.05, 0.6, 0, 0.09]]} />
+          <Glasses rim="#17171a" y={0.01} />
+        </>
+      }
+      chest={
+        <>
+          <Bx s={[0.12, 0.2, 0.012]} p={[0, 0.0, 0]} c="#f4f4f4" />
+          {/* Red bow tie. */}
+          <Co s={[0.03, 0.05]} p={[-0.035, 0.12, 0.012]} r={[0, 0, Math.PI / 2]} c="#d91e2a" />
+          <Co s={[0.03, 0.05]} p={[0.035, 0.12, 0.012]} r={[0, 0, -Math.PI / 2]} c="#d91e2a" />
+          <Sp s={0.016} p={[0, 0.12, 0.014]} c="#a50f1b" />
+        </>
+      }
+    />
+  )
+}
+
+function Shinchan() {
+  return (
+    <Chibi
+      top="#e5252a"
+      bottom="#f6d02f"
+      shorts="#f6d02f"
+      socks="#f1c7a1"
+      shoes="#f4f4f4"
+      sleeve="#e5252a"
+      left="hip"
+      right="hip"
+      head={
+        <>
+          <Hair c={BLACK} y={0.04} />
+          <Brows tilt={0} y={0.07} w={0.06} t={0.024} />
+          {/* Cheeky open grin. */}
+          <Sp s={[0.05, 0.03, 0.012]} p={[0, -0.06, 0.138]} c="#7a1f1f" shadow={false} />
+          <Sp s={[0.012, 0.012, 0.01]} p={[-0.1, -0.03, 0.115]} c="#f08a8a" shadow={false} />
+          <Sp s={[0.012, 0.012, 0.01]} p={[0.1, -0.03, 0.115]} c="#f08a8a" shadow={false} />
+        </>
+      }
+    />
+  )
+}
+
+function Tanjiro() {
+  const checks: Array<[number, number, string]> = []
+  for (let i = 0; i < 4; i++) for (let j = 0; j < 4; j++) checks.push([i, j, (i + j) % 2 === 0 ? '#16803c' : '#17171a'])
+  return (
+    <Chibi
+      top="#1b1b22"
+      bottom="#1b1b22"
+      shoes="#f1ead2"
+      sleeve="#16803c"
+      right="forward"
+      head={
+        <>
+          <Hair c="#6b1d2b" />
+          <Spikes c="#6b1d2b" list={[[0, 0.14, 0.02, 0.2, 0, 0.07], [-0.09, 0.12, 0.02, 0, 0.5, 0.07], [0.09, 0.12, 0.02, 0, -0.5, 0.07]]} />
+          <Irises c="#b3261e" />
+          {/* Scar on the forehead and hanafuda earrings. */}
+          <Bx s={[0.045, 0.02, 0.006]} p={[-0.05, 0.075, 0.143]} r={[0, 0, 0.5]} c="#a4161a" shadow={false} />
+          <Bx s={[0.014, 0.04, 0.01]} p={[-0.15, -0.06, 0]} c="#f4f4f4" />
+          <Bx s={[0.014, 0.04, 0.01]} p={[0.15, -0.06, 0]} c="#f4f4f4" />
+          <Mouth />
+        </>
+      }
+      chest={
+        <>
+          {/* Checkered haori panels on both sides of the chest. */}
+          {checks.map(([i, j, c]) => (
+            <group key={`${i}${j}`}>
+              <Bx s={[0.035, 0.05, 0.012]} p={[-0.1 + i * 0.0 - 0.0 + (i - 1.5) * 0.0, 0, 0]} c="#1b1b22" shadow={false} />
+              <Bx s={[0.03, 0.045, 0.014]} p={[(i - 1.5) * 0.034 - (i < 2 ? 0.05 : -0.05), (1.5 - j) * 0.05, 0]} c={c} shadow={false} />
+            </group>
+          ))}
+        </>
+      }
+      // Black Nichirin blade held ahead; a wooden-box strap would hide the build, so skip it.
+      rightItem={
+        <Held>
+          <Bx s={[0.014, 0.34, 0.03]} p={[0, 0.12, 0]} c="#2a2a30" metal={0.6} rough={0.3} />
+          <Bx s={[0.05, 0.012, 0.05]} p={[0, -0.04, 0]} c={GOLD} />
+        </Held>
+      }
+    />
+  )
+}
+
+function Gojo() {
+  const hair = '#f3f6fa'
+  return (
+    <Chibi
+      top="#1d2a4a"
+      bottom="#1d2a4a"
+      shoes="#17171a"
+      sleeve="#1d2a4a"
+      eyes={false}
+      right="forward"
+      head={
+        <>
+          <Hair c={hair} />
+          <Spikes
+            c={hair}
+            list={[
+              [0, 0.14, 0.04, 0.2, 0, 0.12],
+              [-0.07, 0.13, 0.03, 0.1, 0.4, 0.12],
+              [0.07, 0.13, 0.03, 0.1, -0.4, 0.12],
+              [-0.12, 0.08, 0.02, 0, 0.9, 0.1],
+              [0.12, 0.08, 0.02, 0, -0.9, 0.1],
+            ]}
+          />
+          {/* Black blindfold across the eyes. */}
+          <Cy s={[0.153, 0.05]} p={[0, 0.01, 0]} c={BLACK} />
+          <Mouth smile />
+        </>
+      }
+      chest={<Bx s={[0.04, 0.27, 0.012]} p={[0, 0, 0]} c="#2e3d66" />}
+      // Hollow Purple.
+      rightItem={<EnergyBall c="#8b5cf6" core="#f0abfc" r={0.075} />}
+    />
+  )
+}
+
+function Pikachu() {
+  const y = '#f8d517'
+  return (
+    <group>
+      {/* Feet, belly and head. */}
+      <Sp s={[0.05, 0.03, 0.07]} p={[-0.08, 0.03, 0.04]} c={y} />
+      <Sp s={[0.05, 0.03, 0.07]} p={[0.08, 0.03, 0.04]} c={y} />
+      <Sp s={[0.17, 0.2, 0.15]} p={[0, 0.24, 0]} c={y} />
+      <Sp s={[0.2, 0.17, 0.18]} p={[0, 0.56, 0.01]} c={y} />
+      {/* Long ears with black tips. */}
+      {[-1, 1].map((s) => (
+        <group key={s} position={[s * 0.1, 0.7, 0]} rotation={[0, 0, s * -0.3]}>
+          <Co s={[0.05, 0.26]} p={[0, 0.13, 0]} c={y} />
+          <Co s={[0.037, 0.09]} p={[0, 0.215, 0]} c={BLACK} />
+        </group>
+      ))}
+      {/* Face. */}
+      {[-1, 1].map((s) => (
+        <group key={s}>
+          <Sp s={[0.026, 0.032, 0.014]} p={[s * 0.07, 0.6, 0.18]} c={BLACK} shadow={false} />
+          <Sp s={0.008} p={[s * 0.066, 0.612, 0.192]} c="#ffffff" shadow={false} />
+          <Sp s={[0.035, 0.035, 0.015]} p={[s * 0.14, 0.52, 0.15]} c="#e63946" glow="#e63946" shadow={false} />
+        </group>
+      ))}
+      <Sp s={0.012} p={[0, 0.56, 0.195]} c={BLACK} shadow={false} />
+      <Bx s={[0.04, 0.008, 0.01]} p={[0, 0.51, 0.188]} c="#7a1f1f" shadow={false} />
+      {/* Arms and brown back stripes. */}
+      <Sp s={0.035} p={[-0.17, 0.27, 0.04]} c={y} />
+      <Sp s={0.035} p={[0.17, 0.27, 0.04]} c={y} />
+      <Bx s={[0.2, 0.025, 0.02]} p={[0, 0.34, -0.14]} c="#8a5a2b" />
+      <Bx s={[0.2, 0.025, 0.02]} p={[0, 0.26, -0.14]} c="#8a5a2b" />
+      {/* Zigzag lightning tail. */}
+      <Bx s={[0.03, 0.18, 0.03]} p={[0, 0.2, -0.19]} r={[0.2, 0, 0]} c="#8a5a2b" />
+      <Bx s={[0.03, 0.16, 0.03]} p={[0.07, 0.36, -0.2]} r={[0, 0, -0.9]} c={y} />
+      <Bx s={[0.03, 0.14, 0.03]} p={[-0.02, 0.46, -0.2]} r={[0, 0, 0.9]} c={y} />
+      <Bx s={[0.03, 0.14, 0.03]} p={[0.08, 0.58, -0.2]} r={[0, 0, -0.9]} c={y} />
+      <Sp s={[0.06, 0.03, 0.03]} p={[0, 0.7, 0.18]} c="#fff59a" glow="#facc15" shadow={false} />
+    </group>
+  )
+}
+
+function Elsa() {
+  const ice = '#9bdcf7'
+  return (
+    <Chibi
+      top="#6cc6ee"
+      bottom={ice}
+      dress
+      shoes="#bfeaff"
+      sleeve="#bfeaff"
+      left="wide"
+      right="forward"
+      head={
+        <>
+          <Hair c="#f4f1e6" back={0.12} />
+          {/* Side braid over the shoulder and a tiny ice crown. */}
+          <Sp s={[0.035, 0.035, 0.035]} p={[-0.12, -0.08, 0.04]} c="#f4f1e6" />
+          <Sp s={[0.03, 0.03, 0.03]} p={[-0.13, -0.14, 0.05]} c="#f4f1e6" />
+          <Sp s={[0.026, 0.026, 0.026]} p={[-0.135, -0.19, 0.06]} c="#f4f1e6" />
+          <Co s={[0.018, 0.06]} p={[0, 0.17, 0.05]} c="#bff3ff" glow="#7be0ff" />
+          <Co s={[0.014, 0.04]} p={[-0.05, 0.16, 0.04]} c="#bff3ff" glow="#7be0ff" />
+          <Co s={[0.014, 0.04]} p={[0.05, 0.16, 0.04]} c="#bff3ff" glow="#7be0ff" />
+          <Mouth smile />
+        </>
+      }
+      body={<Cape c="#c8ecfb" len={0.5} w={0.34} />}
+      rightItem={<EnergyBall c="#bff3ff" core="#ffffff" r={0.065} />}
+      chest={<Co s={[0.03, 0.06]} p={[0, 0.02, 0]} r={[Math.PI / 2, 0, 0]} c="#ffffff" glow="#bff3ff" />}
+    />
+  )
+}
+
+function Hulk() {
+  const g = '#4aa83a'
+  return (
+    <group scale={[1.28, 1.02, 1.2]}>
+      <Chibi
+        skin={g}
+        top={g}
+        bottom="#6b3f9a"
+        shorts="#6b3f9a"
+        socks={g}
+        shoes={g}
+        sleeve={g}
+        left="wide"
+        right="wide"
+        head={
+          <>
+            <Hair c="#1f2a18" y={0.05} />
+            <Brows c="#1f2a18" tilt={0.5} y={0.05} w={0.06} t={0.02} />
+            <Bx s={[0.07, 0.012, 0.01]} p={[0, -0.06, 0.14]} c="#2a1a1a" shadow={false} />
+            <Bx s={[0.05, 0.01, 0.01]} p={[0, -0.05, 0.142]} c="#ffffff" shadow={false} />
+          </>
+        }
+        chest={
+          <>
+            <Bx s={[0.1, 0.012, 0.01]} p={[-0.06, 0.04, 0]} c="#3f8a30" shadow={false} />
+            <Bx s={[0.1, 0.012, 0.01]} p={[0.06, 0.04, 0]} c="#3f8a30" shadow={false} />
+          </>
+        }
+      />
+    </group>
+  )
+}
+
+function BlackPanther() {
+  return (
+    <Chibi
+      skin="#1a1a20"
+      top="#1a1a20"
+      bottom="#1a1a20"
+      shoes="#0f0f12"
+      sleeve="#1a1a20"
+      hand="#2a2a33"
+      eyes={false}
+      right="forward"
+      head={
+        <>
+          <Sp s={[0.158, 0.156, 0.158]} p={[0, 0.005, 0]} c="#1a1a20" metal={0.4} rough={0.4} />
+          <Co s={[0.04, 0.09]} p={[-0.09, 0.14, 0]} r={[0, 0, 0.2]} c="#1a1a20" />
+          <Co s={[0.04, 0.09]} p={[0.09, 0.14, 0]} r={[0, 0, -0.2]} c="#1a1a20" />
+          {/* White eye slits. */}
+          <Bx s={[0.05, 0.016, 0.01]} p={[-0.055, 0.02, 0.148]} r={[0, 0, 0.25]} c="#ffffff" glow="#ffffff" shadow={false} />
+          <Bx s={[0.05, 0.016, 0.01]} p={[0.055, 0.02, 0.148]} r={[0, 0, -0.25]} c="#ffffff" glow="#ffffff" shadow={false} />
+        </>
+      }
+      chest={
+        <>
+          {/* Silver Vibranium necklace. */}
+          <Bx s={[0.2, 0.014, 0.012]} p={[0, 0.11, 0]} c={SILVER} metal={0.8} rough={0.25} />
+          <Bx s={[0.014, 0.1, 0.012]} p={[-0.07, 0.07, 0]} r={[0, 0, 0.5]} c={SILVER} metal={0.8} rough={0.25} />
+          <Bx s={[0.014, 0.1, 0.012]} p={[0.07, 0.07, 0]} r={[0, 0, -0.5]} c={SILVER} metal={0.8} rough={0.25} />
+          <Sp s={0.025} p={[0, 0.0, 0.004]} c="#a78bfa" glow="#a78bfa" />
+        </>
+      }
+      rightItem={<EnergyBall c="#a78bfa" core="#ede9fe" r={0.05} />}
+    />
+  )
+}
+
+function Joker() {
+  return (
+    <Chibi
+      skin="#f1efe6"
+      top="#e08a1e"
+      bottom="#6d28d9"
+      shoes="#2a1a3a"
+      sleeve="#7c3aed"
+      hand="#f1efe6"
+      left="hip"
+      right="forward"
+      head={
+        <>
+          <Hair c="#3fae49" y={0.045} />
+          <Spikes c="#3fae49" list={[[0, 0.14, 0.02, 0.3, 0, 0.07], [-0.08, 0.12, 0.02, 0, 0.5, 0.07], [0.08, 0.12, 0.02, 0, -0.5, 0.07]]} />
+          {/* Dark eye makeup and a wide red smile scar. */}
+          {[-1, 1].map((s) => (
+            <Sp key={s} s={[0.03, 0.034, 0.01]} p={[s * 0.055, 0.01, 0.138]} c="#2b2f6b" shadow={false} />
+          ))}
+          <Sp s={[0.08, 0.03, 0.012]} p={[0, -0.05, 0.138]} c="#d91e2a" shadow={false} />
+          <Bx s={[0.05, 0.01, 0.01]} p={[0, -0.045, 0.148]} c="#ffffff" shadow={false} />
+        </>
+      }
+      chest={
+        <>
+          <Bx s={[0.1, 0.27, 0.012]} p={[0, 0, 0]} c="#3fae49" />
+          <Bx s={[0.03, 0.06, 0.014]} p={[0, 0.1, 0.004]} c="#d91e2a" />
+        </>
+      }
+      rightItem={
+        <Held>
+          {/* Joker playing card. */}
+          <Bx s={[0.07, 0.1, 0.006]} p={[0, 0.06, 0]} c="#ffffff" />
+          <Sp s={0.016} p={[0, 0.06, 0.005]} c="#d91e2a" shadow={false} />
+        </Held>
+      }
+    />
+  )
+}
+
+function Deadpool() {
+  return (
+    <Chibi
+      skin="#c4161c"
+      top="#c4161c"
+      bottom="#c4161c"
+      shoes="#17171a"
+      sleeve="#c4161c"
+      hand="#17171a"
+      eyes={false}
+      left="hip"
+      right="hip"
+      head={
+        <>
+          <Sp s={[0.158, 0.156, 0.158]} p={[0, 0.005, 0]} c="#c4161c" />
+          {/* Black-and-white eye patches. */}
+          {[-1, 1].map((s) => (
+            <Sp key={s} s={[0.045, 0.06, 0.016]} p={[s * 0.06, 0.02, 0.138]} r={[0, 0, s * -0.4]} c="#17171a" shadow={false} />
+          ))}
+          {[-1, 1].map((s) => (
+            <Sp key={`w${s}`} s={[0.032, 0.042, 0.012]} p={[s * 0.06, 0.02, 0.15]} r={[0, 0, s * -0.4]} c="#ffffff" shadow={false} />
+          ))}
+        </>
+      }
+      chest={
+        <>
+          <Bx s={[0.28, 0.05, 0.012]} p={[0, -0.09, 0]} c="#17171a" />
+          <Bx s={[0.05, 0.05, 0.014]} p={[0, -0.09, 0.002]} c="#9aa3ad" metal={0.6} />
+          <Bx s={[0.02, 0.27, 0.012]} p={[-0.1, 0, 0]} c="#17171a" />
+          <Bx s={[0.02, 0.27, 0.012]} p={[0.1, 0, 0]} c="#17171a" />
+        </>
+      }
+      // Two katanas crossed on the back.
+      body={
+        <>
+          <Bx s={[0.025, 0.5, 0.025]} p={[0, 0.4, -0.12]} r={[0, 0, 0.6]} c="#2a2a30" metal={0.5} />
+          <Bx s={[0.025, 0.5, 0.025]} p={[0, 0.4, -0.13]} r={[0, 0, -0.6]} c="#2a2a30" metal={0.5} />
+          <Bx s={[0.04, 0.1, 0.035]} p={[0.15, 0.62, -0.125]} r={[0, 0, 0.6]} c={SILVER} metal={0.8} />
+          <Bx s={[0.04, 0.1, 0.035]} p={[-0.15, 0.62, -0.135]} r={[0, 0, -0.6]} c={SILVER} metal={0.8} />
+        </>
+      }
+    />
+  )
+}
+
+function ThanhGiong() {
+  return (
+    <Chibi
+      top="#9a6b2f"
+      bottom="#b3141c"
+      shorts="#b3141c"
+      socks="#f1c7a1"
+      shoes="#5c3a1a"
+      sleeve="#f1c7a1"
+      hand="#f1c7a1"
+      left="hip"
+      right="up"
+      head={
+        <>
+          <Hair c={BLACK} />
+          {/* Iron helmet with a red plume. */}
+          <Sp s={[0.16, 0.1, 0.16]} p={[0, 0.07, 0]} c="#6b7480" metal={0.8} rough={0.35} />
+          <Cy s={[0.162, 0.02]} p={[0, 0.05, 0]} c="#4a525c" metal={0.8} rough={0.35} />
+          <Co s={[0.025, 0.12]} p={[0, 0.17, 0]} c="#d91e2a" />
+          <Mouth smile />
+        </>
+      }
+      chest={
+        <>
+          {/* Bronze armour plates with a gold boss. */}
+          <Bx s={[0.3, 0.2, 0.02]} p={[0, 0.03, 0]} c="#8b9099" metal={0.8} rough={0.35} />
+          <Cy s={[0.04, 0.014]} p={[0, 0.05, 0.012]} r={[Math.PI / 2, 0, 0]} c={GOLD} metal={0.6} />
+          <Bx s={[0.28, 0.02, 0.016]} p={[0, -0.06, 0]} c={GOLD} metal={0.6} />
+        </>
+      }
+      // A bamboo stalk uprooted and raised as a weapon.
+      rightItem={
+        <>
+          <Cy s={[0.022, 0.5]} p={[0, -0.2, 0]} c="#6aa84f" />
+          {[-0.05, -0.17, -0.3].map((y) => (
+            <Cy key={y} s={[0.027, 0.012]} p={[0, y, 0]} c="#3f7a2d" />
+          ))}
+          <Co s={[0.03, 0.08]} p={[0.0, -0.46, 0]} r={[Math.PI, 0, 0]} c="#6aa84f" />
+        </>
+      }
+    />
+  )
+}
+
+function Wukong() {
+  const fur = '#d9a441'
+  return (
+    <Chibi
+      skin="#e9b872"
+      top="#c7861e"
+      bottom="#e08a1e"
+      shorts="#e08a1e"
+      socks="#e9b872"
+      shoes="#7a3d12"
+      sleeve="#d91e2a"
+      hand="#e9b872"
+      right="wide"
+      head={
+        <>
+          <Hair c="#8a5a2b" />
+          <Spikes c={fur} list={[[0, 0.14, 0, 0, 0, 0.06], [-0.1, 0.1, 0, 0, 0.7, 0.06], [0.1, 0.1, 0, 0, -0.7, 0.06]]} />
+          {/* Golden circlet with two long pheasant feathers. */}
+          <Cy s={[0.158, 0.035]} p={[0, 0.07, 0]} c={GOLD} metal={0.7} rough={0.3} />
+          {[-1, 1].map((s) => (
+            <Bx key={s} s={[0.012, 0.26, 0.006]} p={[s * 0.06, 0.2, -0.02]} r={[0, 0, s * -0.25]} c="#d91e2a" shadow={false} />
+          ))}
+          <Mouth smile />
+        </>
+      }
+      chest={<Bx s={[0.28, 0.14, 0.014]} p={[0, 0.03, 0]} c={GOLD} metal={0.6} rough={0.35} />}
+      // Ruyi Jingu Bang: red staff with gold caps, planted upright beside him.
+      rightItem={
+        <group position={[0.02, 0.04, 0.02]}>
+          <Cy s={[0.022, 0.8]} p={[0, 0.2, 0]} c="#c1121f" />
+          <Cy s={[0.03, 0.06]} p={[0, 0.6, 0]} c={GOLD} metal={0.6} />
+          <Cy s={[0.03, 0.06]} p={[0, -0.2, 0]} c={GOLD} metal={0.6} />
+        </group>
+      }
+      // Monkey tail.
+      body={<Cy s={[0.016, 0.22]} p={[0, 0.2, -0.17]} r={[-0.9, 0, 0]} c="#8a5a2b" />}
+    />
+  )
+}
+
 // --- horse ------------------------------------------------------------------------------------
 
 /** Plain horse piece, painted in the seat colour. */
@@ -1292,6 +1823,20 @@ export const FIGURES: Readonly<Record<string, ComponentType<FigureProps>>> = {
   tranhung: TranHung,
   thudoan: ThuDoan,
   cuongvu: CuongVu,
+  goku: Goku,
+  luffy: Luffy,
+  conan: Conan,
+  shinchan: Shinchan,
+  tanjiro: Tanjiro,
+  gojo: Gojo,
+  pikachu: Pikachu,
+  elsa: Elsa,
+  hulk: Hulk,
+  blackpanther: BlackPanther,
+  joker: Joker,
+  deadpool: Deadpool,
+  thanhgiong: ThanhGiong,
+  wukong: Wukong,
   horse: HorseFigure,
 }
 

@@ -91,6 +91,8 @@ export async function resetDb(): Promise<void> {
   const db = env.DB
   await db.batch([
     db.prepare('DELETE FROM chat_messages'),
+    db.prepare('DELETE FROM dm_reads'),
+    db.prepare('DELETE FROM direct_messages'),
     db.prepare('DELETE FROM match_participants'),
     db.prepare('DELETE FROM matches'),
     db.prepare('DELETE FROM user_game_stats'),

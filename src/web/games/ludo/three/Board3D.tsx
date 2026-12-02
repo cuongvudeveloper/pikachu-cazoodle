@@ -21,14 +21,16 @@
 //                  clicking a target marker plays that exact move
 import { Canvas, useFrame, useThree } from '@react-three/fiber'
 import { Component, useEffect, useMemo, useRef, useState, type ErrorInfo, type ReactNode } from 'react'
-import { BoxGeometry, CanvasTexture, CylinderGeometry, Euler, MeshStandardMaterial, PCFSoftShadowMap, Quaternion, SRGBColorSpace, SpriteMaterial, Vector3, type Group, type Mesh } from 'three'
+import { ACESFilmicToneMapping, AdditiveBlending, CanvasTexture, CylinderGeometry, Euler, MeshBasicMaterial, MeshPhysicalMaterial, PCFShadowMap, Quaternion, SRGBColorSpace, SpriteMaterial, Vector3, type Group, type Mesh } from 'three'
+import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js'
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js'
 import type { LudoSettings, LudoState } from '../../../../shared/games/ludo/types'
 import { GRID, positionCell, positionPoint, spotKey, stableBlock, type Cell, type Point } from '../geometry'
 import { seatScore, textOn, type SeatInfo } from '../seats'
 import { WALK_STEP_MS, horseKey, useTokenWalk } from '../useTokenWalk'
 import { CharacterFigure } from './Figures'
-import { Bx, mat } from './parts'
+import { glossMat, isLowPower, mix } from './parts'
+import { Atmosphere, BRASS, Dust, Lights, TOP, Table, glowTexture } from './Scenery'
 
 export interface LegalMove3D {
   key: string
@@ -54,9 +56,6 @@ export interface Board3DProps {
 }
 
 const HALF = GRID / 2
-const TOP = 0.3 // height of the board surface
-const PARCHMENT = '#f3ead6'
-const BRASS = '#d9a93a'
 const UNUSED = '#8a7a66'
 const STACK_OFFSETS: Record<number, Point[]> = {
   1: [{ x: 0, y: 0 }],
@@ -133,7 +132,7 @@ function labelMaterial(text: string, bg: string): SpriteMaterial {
     }
     const tex = new CanvasTexture(canvas)
     tex.colorSpace = SRGBColorSpace
-    m = new SpriteMaterial({ map: tex, transparent: true, depthTest: false })
+    m = new SpriteMaterial({ map: tex, transparent: true, depthTest: false, fog: false, toneMapped: false })
     spriteMaterials.set(key, m)
   }
   return m
@@ -184,7 +183,7 @@ function plateMaterial(badge: string, text: string, color: string, active: boole
     }
     const tex = new CanvasTexture(canvas)
     tex.colorSpace = SRGBColorSpace
-    m = new SpriteMaterial({ map: tex, transparent: true, depthTest: false })
+    m = new SpriteMaterial({ map: tex, transparent: true, depthTest: false, fog: false, toneMapped: false })
     plateMaterials.set(key, m)
   }
   return m
@@ -194,69 +193,70 @@ const noRaycast = () => null
 
 // --- static scenery --------------------------------------------------------------------------
 
-function Table() {
+const HOLE_GEO = new CylinderGeometry(0.5, 0.5, 0.02, 28)
+const HOLE_MAT = new MeshBasicMaterial({ color: '#000000', transparent: true, opacity: 0.32, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2, toneMapped: false })
+const HOLE_RING_GEO = new CylinderGeometry(0.56, 0.56, 0.03, 28, 1, true)
+
+/** One stable: lacquered rim, paper-tinted field with recessed horse slots; pulses while it is the seat's turn. */
+function Stable({ seat, info, viewSeat, active, reducedMotion }: { seat: number; info: SeatInfo | undefined; viewSeat: number; active: boolean; reducedMotion: boolean }) {
+  const color = info?.color ?? UNUSED
+  const block = stableBlock(seat, viewSeat)
+  const cx = block.col + block.size / 2 - HALF
+  const cz = block.row + block.size / 2 - HALF
+  const seated = info !== undefined
+  const field = useMemo(() => new MeshPhysicalMaterial({ color: mix(color, '#f3ead6', seated ? 0.55 : 0.8), roughness: 0.5, clearcoat: isLowPower() ? 0 : 0.35, clearcoatRoughness: 0.4, emissive: color, emissiveIntensity: 0 }), [color, seated])
+  useEffect(() => () => field.dispose(), [field])
+  useFrame(({ clock }) => {
+    field.emissiveIntensity = active ? (reducedMotion ? 0.3 : 0.28 + Math.sin(clock.elapsedTime * 3) * 0.16) : 0
+  })
+  const inner = block.size - 1.0
   return (
-    <group>
-      <Bx s={[GRID + 0.9, TOP, GRID + 0.9]} p={[0, TOP / 2 - 0.02, 0]} c={BRASS} rough={0.35} metal={0.6} />
-      <Bx s={[GRID + 0.3, 0.04, GRID + 0.3]} p={[0, TOP - 0.01, 0]} c={PARCHMENT} rough={0.9} shadow={false} />
-      <mesh position={[0, -0.05, 0]} rotation={[-Math.PI / 2, 0, 0]} receiveShadow>
-        <circleGeometry args={[40, 48]} />
-        <meshStandardMaterial color="#2a0b10" roughness={1} />
+    <group position={[cx, TOP + 0.02, cz]}>
+      <mesh material={glossMat(mix(color, '#241008', seated ? 0.25 : 0.5), 0.35, 0.1, 0.8)} castShadow receiveShadow>
+        <boxGeometry args={[block.size - 0.4, 0.07, block.size - 0.4]} />
       </mesh>
+      <mesh material={field} position={[0, 0.045, 0]} receiveShadow>
+        <boxGeometry args={[inner, 0.04, inner]} />
+      </mesh>
+      {info && (
+        <group position={[0, FLOOR_Y - (TOP + 0.02), Math.sign(cz) * PLATE_OUT - cz]}>
+          <CharacterFigure id={info.member?.choice} color={color} scale={PLATE_FIGURE_SCALE} />
+        </group>
+      )}
+      {info && (
+        <sprite
+          position={[0, PLATE_Y, Math.sign(cz) * PLATE_OUT - cz]}
+          scale={[3.6, 0.675, 1]}
+          material={plateMaterial(info.badge, `${info.name.length > 14 ? `${info.name.slice(0, 13)}…` : info.name} · ${seatScore(info.seat).home} điểm`, color, active)}
+          renderOrder={9}
+          raycast={noRaycast}
+        />
+      )}
+      {[0, 1, 2, 3].map((h) => {
+        const [sx, sz] = toWorld(positionPoint(seat, -1, h, viewSeat))
+        return (
+          <group key={h} position={[sx - cx, 0.068, sz - cz]}>
+            <mesh geometry={HOLE_GEO} material={HOLE_MAT} />
+            <mesh geometry={HOLE_RING_GEO} material={glossMat(BRASS, 0.3, 0.8, 0.4)} />
+          </group>
+        )
+      })}
     </group>
   )
 }
 
-function Stables({ infos, viewSeat, turnSeat }: { infos: SeatInfo[]; viewSeat: number; turnSeat: number | null }) {
+function Stables({ infos, viewSeat, turnSeat, reducedMotion }: { infos: SeatInfo[]; viewSeat: number; turnSeat: number | null; reducedMotion: boolean }) {
   return (
     <>
-      {[0, 1, 2, 3].map((seat) => {
-        const info = infos.find((i) => i.seat.seat === seat)
-        const color = info?.color ?? UNUSED
-        const block = stableBlock(seat, viewSeat)
-        const cx = block.col + block.size / 2 - HALF
-        const cz = block.row + block.size / 2 - HALF
-        const active = turnSeat === seat
-        return (
-          <group key={seat} position={[cx, TOP + 0.02, cz]}>
-            <mesh>
-              <boxGeometry args={[block.size - 0.4, 0.05, block.size - 0.4]} />
-              <meshStandardMaterial color={color} transparent opacity={info ? (active ? 0.6 : 0.35) : 0.14} roughness={0.8} emissive={active ? color : '#000000'} emissiveIntensity={active ? 0.35 : 0} />
-            </mesh>
-            {info && (
-              <group position={[0, FLOOR_Y - (TOP + 0.02), Math.sign(cz) * PLATE_OUT - cz]}>
-                <CharacterFigure id={info.member?.choice} color={color} scale={PLATE_FIGURE_SCALE} />
-              </group>
-            )}
-            {info && (
-              <sprite
-                position={[0, PLATE_Y, Math.sign(cz) * PLATE_OUT - cz]}
-                scale={[3.6, 0.675, 1]}
-                material={plateMaterial(
-                  info.badge,
-                  `${info.name.length > 14 ? `${info.name.slice(0, 13)}…` : info.name} · ${seatScore(info.seat).home} điểm`,
-                  color,
-                  active,
-                )}
-                renderOrder={9}
-                raycast={noRaycast}
-              />
-            )}
-            {[0, 1, 2, 3].map((h) => {
-              const [sx, sz] = toWorld(positionPoint(seat, -1, h, viewSeat))
-              return (
-                <mesh key={h} position={[sx - cx, 0.03, sz - cz]} rotation={[-Math.PI / 2, 0, 0]}>
-                  <ringGeometry args={[0.38, 0.55, 28]} />
-                  <meshStandardMaterial color="#fffaf0" transparent opacity={0.8} />
-                </mesh>
-              )
-            })}
-          </group>
-        )
-      })}
+      {[0, 1, 2, 3].map((seat) => (
+        <Stable key={seat} seat={seat} info={infos.find((i) => i.seat.seat === seat)} viewSeat={viewSeat} active={turnSeat === seat} reducedMotion={reducedMotion} />
+      ))}
     </>
   )
 }
+
+const SQUARE_GEO = new RoundedBoxGeometry(0.88, 0.07, 0.88, 2, 0.025)
+const SQUARE_TOP_GEO = new RoundedBoxGeometry(0.72, 0.05, 0.72, 2, 0.02)
 
 function Cells({ infos, viewSeat }: { infos: SeatInfo[]; viewSeat: number }) {
   const cells = useMemo(() => deriveCells(viewSeat), [viewSeat])
@@ -269,16 +269,18 @@ function Cells({ infos, viewSeat }: { infos: SeatInfo[]; viewSeat: number }) {
         const shared = c.seats.length > 1
         const tint = c.entryOf !== null ? colorOf(c.entryOf) : shared ? BRASS : colorOf(c.seats[0])
         if (!shared) {
+          // Private home-column square: tinted tile with a lighter raised face.
           return (
             <group key={c.key} position={[x, TOP + 0.04, z]}>
-              <Bx s={[0.86, 0.07, 0.86]} c={tint} rough={0.6} />
+              <mesh geometry={SQUARE_GEO} material={glossMat(mix(tint, '#1a0c06', 0.3), 0.4, 0, 0.6)} castShadow receiveShadow />
+              <mesh geometry={SQUARE_TOP_GEO} material={glossMat(tint, 0.35, 0, 0.8)} position={[0, 0.045, 0]} receiveShadow />
             </group>
           )
         }
         return (
           <group key={c.key} position={[x, TOP + 0.03, z]}>
-            <mesh geometry={CELL_GEO} material={mat(tint, 0.6)} receiveShadow />
-            <mesh geometry={CELL_TOP_GEO} material={mat(c.entryOf !== null ? tint : '#fffaf0', 0.7)} receiveShadow />
+            <mesh geometry={CELL_GEO} material={glossMat(mix(tint, '#1a0c06', 0.2), 0.35, 0.1, 0.7)} castShadow receiveShadow />
+            <mesh geometry={CELL_TOP_GEO} material={glossMat(c.entryOf !== null ? tint : '#fffaf0', 0.4, 0, 0.8)} receiveShadow />
           </group>
         )
       })}
@@ -393,7 +395,11 @@ function Piece({ piece, movable, capturing, reducedMotion, onClick }: PieceProps
         <group ref={halo} position={[0, TOP + 0.08, 0]}>
           <mesh rotation={[-Math.PI / 2, 0, 0]}>
             <ringGeometry args={[0.36 * piece.scale + 0.1, 0.48 * piece.scale + 0.12, 32]} />
-            <meshBasicMaterial color={capturing ? '#ff4d6d' : '#ffd166'} transparent opacity={hover ? 1 : 0.85} />
+            <meshBasicMaterial color={capturing ? '#ff4d6d' : '#ffd166'} transparent opacity={hover ? 1 : 0.85} toneMapped={false} />
+          </mesh>
+          <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, -0.02, 0]} scale={1.9 * piece.scale + 0.4} raycast={noRaycast} renderOrder={2}>
+            <circleGeometry args={[0.5, 24]} />
+            <meshBasicMaterial map={glowTexture()} color={capturing ? '#ff4d6d' : '#ffd166'} transparent opacity={0.75} depthWrite={false} blending={AdditiveBlending} fog={false} toneMapped={false} polygonOffset polygonOffsetFactor={-2} polygonOffsetUnits={-2} />
           </mesh>
         </group>
       )}
@@ -427,11 +433,15 @@ function TargetMarker({ move, onMove }: { move: LegalMove3D; onMove: (key: strin
       <group ref={ring}>
         <mesh rotation={[-Math.PI / 2, 0, 0]}>
           <circleGeometry args={[0.5, 28]} />
-          <meshBasicMaterial color={color} transparent opacity={0.4} />
+          <meshBasicMaterial color={color} transparent opacity={0.4} toneMapped={false} />
+        </mesh>
+        <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, -0.03, 0]} scale={2.2} raycast={noRaycast} renderOrder={2}>
+          <circleGeometry args={[0.5, 24]} />
+          <meshBasicMaterial map={glowTexture()} color={color} transparent opacity={0.6} depthWrite={false} blending={AdditiveBlending} fog={false} toneMapped={false} polygonOffset polygonOffsetFactor={-2} polygonOffsetUnits={-2} />
         </mesh>
         <mesh rotation={[-Math.PI / 2, 0, 0]}>
           <ringGeometry args={[0.44, 0.54, 28]} />
-          <meshBasicMaterial color={color} />
+          <meshBasicMaterial color={color} toneMapped={false} />
         </mesh>
       </group>
       <sprite position={[0, 1.15, 0]} scale={[1.5, 0.62, 1]} material={labelMaterial(move.label, move.capture ? '#be123c' : '#7a5a14')} renderOrder={10} />
@@ -454,33 +464,45 @@ const UP: Record<number, [number, number, number]> = {
   4: [0, 0, -Math.PI / 2],
 }
 
-let dieMaterialCache: MeshStandardMaterial[] | null = null
-function dieMaterials(): MeshStandardMaterial[] {
+let dieMaterialCache: MeshPhysicalMaterial[] | null = null
+function dieMaterials(): MeshPhysicalMaterial[] {
   if (!dieMaterialCache) {
     dieMaterialCache = FACE_VALUES.map((n) => {
       const c = document.createElement('canvas')
-      c.width = c.height = 128
+      c.width = c.height = 256
       const ctx = c.getContext('2d')
       if (ctx) {
-        ctx.fillStyle = '#fffdf6'
-        ctx.fillRect(0, 0, 128, 128)
-        ctx.fillStyle = n === 1 ? '#c81e3a' : '#2b2418'
+        const bg = ctx.createLinearGradient(0, 0, 256, 256)
+        bg.addColorStop(0, '#fffef8')
+        bg.addColorStop(1, '#ede2c6')
+        ctx.fillStyle = bg
+        ctx.fillRect(0, 0, 256, 256)
+        const base = n === 1 ? '#c81e3a' : '#2b2418'
         for (const i of PIP_LAYOUT[n]) {
+          const px = 56 + (i % 3) * 72
+          const py = 56 + Math.floor(i / 3) * 72
+          const r = n === 1 ? 34 : 24
+          // engraved pip: darker rim, lit centre
+          const g = ctx.createRadialGradient(px - r * 0.25, py - r * 0.3, r * 0.1, px, py, r)
+          g.addColorStop(0, n === 1 ? '#ef4a63' : '#5a4b36')
+          g.addColorStop(1, base)
+          ctx.fillStyle = g
           ctx.beginPath()
-          ctx.arc(28 + (i % 3) * 36, 28 + Math.floor(i / 3) * 36, n === 1 ? 17 : 12, 0, Math.PI * 2)
+          ctx.arc(px, py, r, 0, Math.PI * 2)
           ctx.fill()
         }
       }
       const tex = new CanvasTexture(c)
       tex.colorSpace = SRGBColorSpace
-      return new MeshStandardMaterial({ map: tex, roughness: 0.4 })
+      tex.anisotropy = 4
+      return new MeshPhysicalMaterial({ map: tex, roughness: 0.32, clearcoat: 0.7, clearcoatRoughness: 0.2 })
     })
   }
   return dieMaterialCache
 }
 
 const DIE = 0.6
-const DIE_GEO = new BoxGeometry(DIE, DIE, DIE)
+const DIE_GEO = new RoundedBoxGeometry(DIE, DIE, DIE, 3, 0.07)
 const REST_Y = TOP + 0.07 + DIE / 2 // lying on the board, just above the raised squares
 
 // A throw: the die drops from above, bounces a few times with less height each time and slides
@@ -664,6 +686,18 @@ function Scene({ state, infos, viewSeat, legalMoves, busy, reducedMotion, diceCo
   const movableHorses = useMemo(() => new Set(legalMoves.map((m) => m.horse)), [legalMoves])
   const captureHorses = useMemo(() => new Set(legalMoves.filter((m) => m.capture).map((m) => m.horse)), [legalMoves])
 
+  // Chosen once: three allocates the shadow map a single time.
+  const [small] = useState(isLowPower)
+  const shadowSize = small ? 1024 : 2048
+  const dustCount = small ? 28 : 56
+  const turnSeatNo = state.phase === 'over' ? null : (turnInfo?.seat.seat ?? null)
+  const seatColors = useMemo(() => [0, 1, 2, 3].map((n) => infos.find((i) => i.seat.seat === n)?.color ?? UNUSED), [infos])
+  const activeSeat = useMemo(() => {
+    if (turnSeatNo === null || !turnInfo) return null
+    const block = stableBlock(turnSeatNo, viewSeat)
+    return { x: block.col + block.size / 2 - HALF, z: block.row + block.size / 2 - HALF, color: turnInfo.color }
+  }, [turnSeatNo, turnInfo, viewSeat])
+
   const pieces = useMemo(() => {
     const raw = infos.flatMap((info) =>
       info.seat.horses.map((_, horse) => {
@@ -698,22 +732,11 @@ function Scene({ state, infos, viewSeat, legalMoves, busy, reducedMotion, diceCo
 
   return (
     <>
-      <hemisphereLight args={['#fff4e0', '#4a2a1a', 0.85]} />
-      <directionalLight
-        position={[6, 14, 9]}
-        intensity={1.6}
-        castShadow
-        shadow-mapSize={[1024, 1024]}
-        shadow-camera-left={-11}
-        shadow-camera-right={11}
-        shadow-camera-top={11}
-        shadow-camera-bottom={-11}
-        shadow-camera-near={1}
-        shadow-camera-far={40}
-        shadow-bias={-0.0005}
-      />
-      <Table />
-      <Stables infos={infos} viewSeat={viewSeat} turnSeat={state.phase === 'over' ? null : (turnInfo?.seat.seat ?? null)} />
+      <Atmosphere />
+      <Lights active={activeSeat} reducedMotion={reducedMotion} shadowSize={shadowSize} seatLight={!small} />
+      <Dust count={dustCount} reducedMotion={reducedMotion} />
+      <Table seatColors={seatColors} viewSeat={viewSeat} />
+      <Stables infos={infos} viewSeat={viewSeat} turnSeat={turnSeatNo} reducedMotion={reducedMotion} />
       <Cells infos={infos} viewSeat={viewSeat} />
       {interactive && legalMoves.map((m) => <TargetMarker key={m.key} move={m} onMove={onMove} />)}
       {pieces.map((p) => {
@@ -767,11 +790,16 @@ export default function Board3D(props: Board3DProps) {
     <div className="relative h-full w-full" role="group" aria-label="Bàn cờ cá ngựa 3D">
       <GlBoundary>
         <Canvas
-          shadows={{ type: PCFSoftShadowMap }}
-          dpr={[1, 1.75]}
+          shadows={{ type: PCFShadowMap }}
+          dpr={isLowPower() ? [1, 1.5] : [1, 2]}
           camera={{ fov: 38, near: 0.1, far: 120, position: [0, 14, 11] }}
           gl={{ alpha: true, antialias: true, powerPreference: 'default' }}
           style={{ touchAction: 'none' }}
+          onCreated={({ gl }) => {
+            gl.toneMapping = ACESFilmicToneMapping
+            gl.toneMappingExposure = 1.05
+            gl.outputColorSpace = SRGBColorSpace
+          }}
         >
           <Scene {...props} />
         </Canvas>

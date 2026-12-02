@@ -11,8 +11,9 @@ import { useQuery } from '../lib/usePolling'
 import { MatchHistory } from '../components/MatchHistory'
 import { ProfileForm } from '../components/ProfileForm'
 import { QueryBoundary } from '../components/QueryBoundary'
+import { useSocial } from '../components/social/SocialProvider'
 import { Avatar, Button, Card, EmptyState, Modal, Skeleton } from '../ui'
-import { EditIcon } from '../ui/icons'
+import { ChatIcon, EditIcon } from '../ui/icons'
 import { NotFoundView } from './NotFoundPage'
 
 function Figure({ label, value }: { label: string; value: string | number }) {
@@ -52,6 +53,7 @@ export function Component() {
   const { games } = useGames()
   const q = useQuery((signal) => api.user(username, { signal }), `u:${username}`, { enabled: username !== '' })
   const [editing, setEditing] = useState(false)
+  const { openDm } = useSocial()
 
   if (q.error instanceof ApiRequestError && q.error.code === 'not_found') {
     return <NotFoundView title="Không tìm thấy người chơi" description={`Không có tài khoản nào tên @${username}.`} />
@@ -88,6 +90,11 @@ export function Component() {
                     <p className="pt-1 text-sm text-paper-400 italic">Chưa có giới thiệu.</p>
                   )}
                 </div>
+                {!isOwner && me && (
+                  <Button variant="secondary" iconLeft={<ChatIcon size={16} />} onClick={() => openDm(user)}>
+                    Nhắn tin
+                  </Button>
+                )}
                 {isOwner && (
                   <Button variant="secondary" iconLeft={<EditIcon size={16} />} onClick={() => setEditing(true)}>
                     Sửa hồ sơ

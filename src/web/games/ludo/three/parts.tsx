@@ -2,7 +2,7 @@
 // tiny primitive wrappers. Every mesh reuses one geometry and a cached material, so a whole
 // board of figures costs only a handful of GPU resources.
 import { useMemo } from 'react'
-import { BoxGeometry, CanvasTexture, ConeGeometry, CylinderGeometry, MeshStandardMaterial, SphereGeometry, SRGBColorSpace } from 'three'
+import { BoxGeometry, CanvasTexture, Color, ConeGeometry, CylinderGeometry, MeshPhysicalMaterial, MeshStandardMaterial, SphereGeometry, SRGBColorSpace } from 'three'
 
 export type V3 = [number, number, number]
 
@@ -26,6 +26,34 @@ export function mat(color: string, rough = 0.7, metal = 0, emissive?: string): M
   return m
 }
 
+const glossMaterials = new Map<string, MeshStandardMaterial>()
+
+let lowPower: boolean | null = null
+/** True on small or touch-first screens: callers cap DPR and skip costly effects (clearcoat, extra lights). */
+export function isLowPower(): boolean {
+  if (lowPower === null) lowPower = typeof window !== 'undefined' && window.matchMedia('(max-width: 639px), (pointer: coarse)').matches
+  return lowPower
+}
+
+/** Cached lacquered material (clearcoat) for board pieces: glossy lanes, brass trim, podium. */
+export function glossMat(color: string, rough = 0.45, metal = 0, coat = 0.6): MeshStandardMaterial {
+  const key = `${color}|${rough}|${metal}|${coat}`
+  let m = glossMaterials.get(key)
+  if (!m) {
+    // Clearcoat doubles the fragment cost, so low-power devices get a plain standard material.
+    m = isLowPower() ? new MeshStandardMaterial({ color, roughness: Math.max(0.3, rough - 0.1), metalness: metal }) : new MeshPhysicalMaterial({ color, roughness: rough, metalness: metal, clearcoat: coat, clearcoatRoughness: 0.28 })
+    glossMaterials.set(key, m)
+  }
+  return m
+}
+
+const _a = new Color()
+const _b = new Color()
+/** Mix colour `a` towards `b` by `t` (0..1) and return a hex string. */
+export function mix(a: string, b: string, t: number): string {
+  return `#${_a.set(a).lerp(_b.set(b), t).getHexString()}`
+}
+
 interface PartProps {
   c: string
   p?: V3
@@ -34,10 +62,14 @@ interface PartProps {
   metal?: number
   glow?: string
   shadow?: boolean
+  /** Optional clearcoat strength (0..1): switches the part to the lacquered material. */
+  coat?: number
+  receive?: boolean
 }
 
-function Part({ shape, scale, c, p = [0, 0, 0], r, rough, metal, glow, shadow = true }: PartProps & { shape: keyof typeof GEO; scale: V3 }) {
-  return <mesh geometry={GEO[shape]} material={mat(c, rough, metal, glow)} position={p} rotation={r} scale={scale} castShadow={shadow} />
+function Part({ shape, scale, c, p = [0, 0, 0], r, rough, metal, glow, shadow = true, coat, receive = false }: PartProps & { shape: keyof typeof GEO; scale: V3 }) {
+  const material = coat === undefined ? mat(c, rough, metal, glow) : glossMat(c, rough, metal, coat)
+  return <mesh geometry={GEO[shape]} material={material} position={p} rotation={r} scale={scale} castShadow={shadow} receiveShadow={receive} />
 }
 
 /** Box of size [w, h, d]. */

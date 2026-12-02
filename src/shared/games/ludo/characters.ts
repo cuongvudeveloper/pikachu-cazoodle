@@ -46,5 +46,23 @@ export const LUDO_CHARACTERS: ReadonlyArray<MemberChoiceOption> = [
   { id: 'tranhung', label: 'Tran Hung', badge: 'TRH', effect: 'rocket', color: '#4338ca' },
   { id: 'thudoan', label: 'Thu Doan', badge: 'TD', effect: 'skill', color: '#db2777' },
   { id: 'cuongvu', label: 'Cuong Vu', badge: 'CV', effect: 'ball', color: '#0d9488' },
+  // Anime and manga.
+  { id: 'goku', label: 'Goku', badge: 'GK', effect: 'ball', color: '#fb923c' },
+  { id: 'luffy', label: 'Luffy', badge: 'LF', effect: 'skill', color: '#ef4444' },
+  { id: 'conan', label: 'Conan', badge: 'CN', effect: 'ball', color: '#3b82f6' },
+  { id: 'shinchan', label: 'Shin-chan', badge: 'SC', effect: 'ball', color: '#fbbf24' },
+  { id: 'tanjiro', label: 'Tanjiro', badge: 'TJ', effect: 'skill', color: '#15803d' },
+  { id: 'gojo', label: 'Gojo', badge: 'GJ', effect: 'skill', color: '#bae6fd' },
+  // Games and cartoons.
+  { id: 'pikachu', label: 'Pikachu', badge: 'PK', effect: 'skill', color: '#eab308' },
+  { id: 'elsa', label: 'Elsa', badge: 'EL', effect: 'skill', color: '#7dd3fc' },
+  // Heroes and villains.
+  { id: 'hulk', label: 'Hulk', badge: 'HK', effect: 'rocket', color: '#22c55e' },
+  { id: 'blackpanther', label: 'Black Panther', badge: 'BP', effect: 'skill', color: '#581c87' },
+  { id: 'joker', label: 'Joker', badge: 'JK', effect: 'ball', color: '#a21caf' },
+  { id: 'deadpool', label: 'Deadpool', badge: 'DP', effect: 'rocket', color: '#991b1b' },
+  // Vietnamese folk and legend.
+  { id: 'thanhgiong', label: 'Thánh Gióng', badge: 'TG', effect: 'rocket', color: '#92400e' },
+  { id: 'wukong', label: 'Tôn Ngộ Không', badge: 'NK', effect: 'skill', color: '#ca8a04' },
   { id: 'horse', label: 'Ngựa', badge: 'NG', effect: 'ball', color: '#c08457' },
 ]

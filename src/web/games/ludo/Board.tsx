@@ -26,7 +26,6 @@ const STACK_OFFSETS: Record<number, Point[]> = {
 }
 const STACK_SCALE: Record<number, number> = { 1: 1, 2: 0.74, 3: 0.6, 4: 0.58 }
 
-const PARCHMENT = '#f3ead6'
 const BRASS_DARK = '#b98a2e'
 const BRASS = '#f5c842'
 const INK = '#2b2418'
@@ -172,8 +171,24 @@ export function Board({ state, infos, viewSeat, legalMoves, busy, reducedMotion,
         <filter id="ludo-shadow" x="-50%" y="-50%" width="200%" height="200%">
           <feDropShadow dx="0" dy="0.8" stdDeviation="0.8" floodOpacity="0.45" />
         </filter>
+        <linearGradient id="ludo-wood" x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0" stopColor="#7a4424" />
+          <stop offset="0.5" stopColor="#5a2f17" />
+          <stop offset="1" stopColor="#3d1f0f" />
+        </linearGradient>
+        <radialGradient id="ludo-paper" cx="0.5" cy="0.45" r="0.75">
+          <stop offset="0" stopColor="#fbf4e2" />
+          <stop offset="1" stopColor="#e6d8b8" />
+        </radialGradient>
+        <radialGradient id="ludo-gloss" cx="0.35" cy="0.3" r="0.8">
+          <stop offset="0" stopColor="#fff" stopOpacity="0.55" />
+          <stop offset="0.6" stopColor="#fff" stopOpacity="0" />
+        </radialGradient>
       </defs>
-      <rect x={-0.2} y={-0.2} width={15.4} height={15.4} rx={0.8} fill={PARCHMENT} stroke={BRASS_DARK} strokeWidth={0.14} />
+      <rect x={-0.3} y={-0.3} width={15.6} height={15.6} rx={1} fill="url(#ludo-wood)" filter="url(#ludo-shadow)" />
+      <rect x={-0.2} y={-0.2} width={15.4} height={15.4} rx={0.8} fill="none" stroke={BRASS} strokeWidth={0.06} strokeOpacity={0.8} />
+      <rect x={0} y={0} width={15} height={15} rx={0.3} fill="url(#ludo-paper)" stroke={BRASS_DARK} strokeWidth={0.05} />
+      <rect x={0.05} y={0.05} width={14.9} height={14.9} rx={0.25} fill="none" stroke="#000" strokeOpacity={0.12} strokeWidth={0.1} />
 
       {/* Stables */}
       {[0, 1, 2, 3].map((seatNo) => {
@@ -253,7 +268,13 @@ export function Board({ state, infos, viewSeat, legalMoves, busy, reducedMotion,
             </g>
           )
         }
-        return <circle key={abs} cx={x} cy={y} r={0.43} fill="#fffaf0" stroke={color} strokeWidth={0.11} strokeOpacity={0.85} />
+        return (
+          <g key={abs}>
+            <circle cx={x} cy={y + 0.06} r={0.43} fill="#000" fillOpacity={0.16} />
+            <circle cx={x} cy={y} r={0.43} fill="#fffaf0" stroke={color} strokeWidth={0.11} strokeOpacity={0.85} />
+            <circle cx={x} cy={y} r={0.36} fill="url(#ludo-gloss)" />
+          </g>
+        )
       })}
 
       {/* Home columns, numbered */}

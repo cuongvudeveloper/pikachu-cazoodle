@@ -43,6 +43,10 @@ export type LudoSettings = GameSettings & {
   reverse: string
   /** A horse coming out of the stable captures an opponent standing on its start square. */
   captureOnStart: boolean
+  /** Added at the owner's request: after a roll the player may skip moving (the `pass` action). */
+  allowPass: boolean
+  /** Added at the owner's request: each seat starts with one horse on its start square. */
+  startWithHorse: boolean
   /** Time limit per action in seconds (platform rule, not a game rule). */
   turnSeconds: number
 }
@@ -70,7 +74,7 @@ export type LudoEvent =
   | { type: 'capture'; user: string; victim: string; horse: number }
   | { type: 'home'; user: string; horse: number; step: number }
   | { type: 'extra'; user: string }
-  | { type: 'pass'; user: string; reason: 'no_move' | 'extra_cap' | 'timeout' }
+  | { type: 'pass'; user: string; reason: 'no_move' | 'extra_cap' | 'timeout' | 'skip' }
   | { type: 'win'; user: string }
   | { type: 'dropped'; user: string }
 
@@ -101,7 +105,8 @@ export interface LudoState {
 }
 
 /** `die` is the index into `state.dice`; `dir` is -1 to move backwards (default 1). */
-export type LudoAction = { type: 'roll' } | { type: 'move'; horse: number; die?: number; dir?: 1 | -1 }
+/** `pass` (only with the `allowPass` setting) gives up the rest of the roll instead of moving. */
+export type LudoAction = { type: 'roll' } | { type: 'pass' } | { type: 'move'; horse: number; die?: number; dir?: 1 | -1 }
 
 export type LudoActionError =
   | 'not_your_turn'

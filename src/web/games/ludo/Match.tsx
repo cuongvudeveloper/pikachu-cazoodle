@@ -18,7 +18,7 @@ import { lastActionRolled } from './announce'
 import { KICK_FLIGHT_S, KICK_IMPACT_S, KICK_STAGGER_S, useKickSequence } from './kick'
 import { transitionMs, usePlayback } from './playback'
 import { Ambient, MatchFx } from './MatchFx'
-import { actionOf, toBoardMoves } from './moves'
+import { actionOf, PASS_ACTION, toBoardMoves } from './moves'
 import { ResultsDialog } from './ResultsDialog'
 import { RulesModal } from './RulesModal'
 import { buildSeatInfos, readLudoState } from './seats'
@@ -84,6 +84,7 @@ export default function LudoMatch({ room, serverNow, me, refresh, onRoomUpdate, 
   const legal = useMemo(() => (state && myTurn && mine ? toBoardMoves(listLegalMoves(state, settings), mine.seat.seat, mine.seat.seat) : []), [state, settings, myTurn, mine])
   // Nothing can be played until the board has finished animating the newest actions.
   const canRoll = myTurn && state?.phase === 'roll' && !animating
+  const canPass = settings.allowPass && myTurn && state?.phase === 'move' && !animating && !busy
   const viewSeat = mine?.seat.seat ?? 0
   const moveCount = state?.moveCount
   const rolled = state ? lastActionRolled(state.log) : false
@@ -108,6 +109,7 @@ export default function LudoMatch({ room, serverNow, me, refresh, onRoomUpdate, 
     [room.id, onRoomUpdate, refresh, toast],
   )
   const roll = useCallback(() => void act({ type: 'roll' }), [act])
+  const pass = useCallback(() => void act(PASS_ACTION), [act])
   const move = useCallback(
     (key: string) => {
       const found = shownLegal.find((m) => m.key === key)
@@ -119,7 +121,7 @@ export default function LudoMatch({ room, serverNow, me, refresh, onRoomUpdate, 
   // Only one way to play the roll: play it automatically once the dice have settled.
   const autoPlayed = useRef<number | null>(null)
   useEffect(() => {
-    if (busy || animating || !state || state.phase !== 'move' || shownLegal.length !== 1) return
+    if (settings.allowPass || busy || animating || !state || state.phase !== 'move' || shownLegal.length !== 1) return
     if (autoPlayed.current === state.moveCount) return
     const only = shownLegal[0]
     const at = state.moveCount
@@ -128,7 +130,7 @@ export default function LudoMatch({ room, serverNow, me, refresh, onRoomUpdate, 
       void act(actionOf(only.move))
     }, AUTO_MOVE_MS)
     return () => clearTimeout(t)
-  }, [busy, animating, state, shownLegal, act])
+  }, [settings.allowPass, busy, animating, state, shownLegal, act])
 
   // Newest roll identity (the log only keeps the last events, so remember when one arrived).
   useEffect(() => {
@@ -160,6 +162,9 @@ export default function LudoMatch({ room, serverNow, me, refresh, onRoomUpdate, 
       if ((e.key === ' ' || e.key === 'Enter') && canRoll) {
         e.preventDefault()
         roll()
+      } else if ((e.key === 'p' || e.key === 'P') && canPass) {
+        e.preventDefault()
+        pass()
       } else if (/^[1-4]$/.test(e.key)) {
         const first = shownLegal.find((m) => m.horse === Number(e.key) - 1)
         if (first) {
@@ -170,7 +175,7 @@ export default function LudoMatch({ room, serverNow, me, refresh, onRoomUpdate, 
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [canRoll, shownLegal, roll, move])
+  }, [canRoll, canPass, shownLegal, roll, pass, move])
 
   if (!state) {
     return (
@@ -240,6 +245,9 @@ export default function LudoMatch({ room, serverNow, me, refresh, onRoomUpdate, 
         busy={busy}
         now={now}
         onRoll={roll}
+        allowPass={settings.allowPass}
+        canPass={canPass}
+        onPass={pass}
       />
       <MatchFx state={state} infos={infos} me={me?.username ?? null} reduced={reduced} nameOf={nameOf} kick={kick.active} />
       {lastEvent && (

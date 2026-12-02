@@ -92,3 +92,9 @@ export async function pruneMessages(db: D1Database, roomId: number): Promise<voi
 export async function wipeMessages(db: D1Database, roomId: number): Promise<void> {
   await db.prepare('DELETE FROM chat_messages WHERE room_id = ?').bind(roomId).run()
 }
+
+/** Newest message id of a room (0 when empty): an index seek, cheap enough for every room sync. */
+export async function lastMessageId(db: D1Database, roomId: number): Promise<number> {
+  const row = await db.prepare('SELECT MAX(id) AS id FROM chat_messages WHERE room_id = ?').bind(roomId).first<{ id: number | null }>()
+  return row?.id ?? 0
+}

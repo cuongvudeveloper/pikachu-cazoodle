@@ -48,7 +48,7 @@ export function calloutFor(events: readonly LudoEvent[], nameOf: (username: stri
   if (enter) return { title: 'Xuất quân!', detail: `${who(enter.user)} đưa ngựa ${enter.horse + 1} ra trận`, tone: 'green', user: enter.user }
   const pass = pick('pass')
   if (pass) {
-    const detail = pass.reason === 'timeout' ? 'Hết giờ — máy đi thay' : pass.reason === 'extra_cap' ? 'Gieo thêm quá nhiều lần liền' : 'Không có nước đi'
+    const detail = pass.reason === 'skip' ? 'Chọn không đi' : pass.reason === 'timeout' ? 'Hết giờ — máy đi thay' : pass.reason === 'extra_cap' ? 'Gieo thêm quá nhiều lần liền' : 'Không có nước đi'
     return { title: 'Mất lượt', detail: `${who(pass.user)}: ${detail}`, tone: 'grey', user: pass.user }
   }
   const extra = pick('extra')
@@ -58,13 +58,13 @@ export function calloutFor(events: readonly LudoEvent[], nameOf: (username: stri
 
 /**
  * Whether the newest action in `log` was a roll. A roll may be followed in the same action by a
- * 'pass' (no move / extra cap) or an 'extra' event, so those are skipped; a timeout pass is not.
+ * 'pass' (no move / extra cap) or an 'extra' event, so those are skipped; a timeout or voluntary (skip) pass is not.
  */
 export function lastActionRolled(log: readonly LudoEvent[]): boolean {
   for (let i = log.length - 1; i >= 0; i--) {
     const e = log[i]
     if (e.type === 'roll') return true
-    if (e.type === 'extra' || (e.type === 'pass' && e.reason !== 'timeout')) continue
+    if (e.type === 'extra' || (e.type === 'pass' && e.reason !== 'timeout' && e.reason !== 'skip')) continue
     return false
   }
   return false

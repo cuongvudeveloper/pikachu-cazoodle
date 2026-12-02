@@ -87,6 +87,47 @@ describe('Ludo flow', () => {
     expect(accepted).toBeGreaterThanOrEqual(12)
   })
 
+  it('refuses the pass action by default and accepts it only when allowPass is on', async () => {
+    for (const allowPass of [false, true]) {
+      await resetDb()
+      const a = await newPlayer('pa')
+      const b = await newPlayer('pb')
+      const created = await createRoom(a, 'ludo', { settings: { allowPass, startWithHorse: true } })
+      await joinRoom(b, created.id)
+      let view = await startRoom(a, created.id)
+      const players = new Map([[a.username, a], [b.username, b]])
+      const st0 = stateOf(view)
+      // startWithHorse: every seat begins with one horse on its start square.
+      expect(st0.seats.every((x) => x.horses.join() === '0,-1,-1,-1')).toBe(true)
+      const cur = players.get(st0.seats[st0.turn]!.username)!
+      expect((await cur.client.post(`/api/rooms/${created.id}/action`, { type: 'pass' })).body).toEqual({ error: 'wrong_phase' })
+      // Roll until the roll leaves a legal move (the pre-placed horse always has one with a free path).
+      const settings = parseLudoSettings(view.settings)
+      for (let i = 0; i < 20 && stateOf(view).phase !== 'move'; i++) {
+        const st = stateOf(view)
+        const p = players.get(st.seats[st.turn]!.username)!
+        view = (await p.client.post<{ room: RoomView }>(`/api/rooms/${created.id}/action`, { type: 'roll' })).body.room
+      }
+      const st = stateOf(view)
+      expect(st.phase).toBe('move')
+      expect(listLegalMoves(st, settings).length).toBeGreaterThan(0)
+      const p = players.get(st.seats[st.turn]!.username)!
+      const other = p === a ? b : a
+      expect((await other.client.post(`/api/rooms/${created.id}/action`, { type: 'pass' })).body).toEqual({ error: 'not_your_turn' })
+      const res = await p.client.post<{ room: RoomView }>(`/api/rooms/${created.id}/action`, { type: 'pass' })
+      if (!allowPass) {
+        expect(res.body).toEqual({ error: 'illegal_move' })
+      } else {
+        expect(res.status).toBe(200)
+        const next = stateOf(res.body.room)
+        expect(next.log.some((e) => e.type === 'pass' && e.reason === 'skip')).toBe(true)
+        expect(next.phase).toBe('roll')
+        expect(next.turn).not.toBe(st.turn) // a voluntary pass ends the turn, no bonus roll
+        expect(next.moveCount).toBe(st.moveCount + 1)
+      }
+    }
+  })
+
   it('plays the turn for an idle player when the deadline passes (lazy, on read)', async () => {
     const { a, room } = await startTwo()
     const before = stateOf(room)

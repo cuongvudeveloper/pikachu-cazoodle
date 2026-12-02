@@ -44,6 +44,13 @@
 //   GET    /api/rooms/:id/chat?after=          user  -> ChatListResponse
 //   POST   /api/rooms/:id/chat   ChatBody      user  -> ChatPostResponse
 //
+//  Presence & direct messages
+//   GET    /api/presence                       user  -> PresenceResponse (online users + unread DM total)
+//   GET    /api/dm                             user  -> DmListResponse
+//   GET    /api/dm/:userId?after=              user  -> DmThreadResponse
+//   POST   /api/dm/:userId      DmBody         user  -> DmPostResponse
+//   POST   /api/dm/:userId/read {upTo?}        user  -> OkResponse
+//
 //  Solo play
 //   POST   /api/solo/:gameId/results SoloResultBody user -> MatchDetailResponse (history only, unranked)
 //
@@ -308,6 +315,8 @@ export interface RoomView {
 export interface RoomResponse {
   room: RoomView
   serverNow: number
+  /** Id of the newest chat message of the room (0 = none or the caller is not a member); drives the unread badge. */
+  chatLastId: number
 }
 
 export interface CurrentRoomResponse {
@@ -400,6 +409,54 @@ export interface ChatBody {
 
 export interface ChatPostResponse {
   message: ChatMessage
+}
+
+// ---------------------------------------------------------------------------------------------
+// Presence & direct messages
+// ---------------------------------------------------------------------------------------------
+
+export interface OnlineUser {
+  user: UserPublic
+  /** The open (waiting or playing) room the user is in, or null when in the lobby. */
+  room: { id: number; gameId: GameId; name: string; status: 'waiting' | 'playing' } | null
+}
+
+export interface PresenceResponse {
+  users: OnlineUser[]
+  /** Total unread direct messages of the caller. */
+  unreadDm: number
+  serverNow: number
+}
+
+export interface DirectMessage {
+  id: number
+  fromId: number
+  /** Same format as room chat: plain text (max 300) or `gif:<giphy url>`. */
+  text: string
+  createdAt: number
+}
+
+export interface DmConversation {
+  peer: UserPublic
+  last: DirectMessage
+  unread: number
+}
+
+export interface DmListResponse {
+  conversations: DmConversation[]
+}
+
+export interface DmThreadResponse {
+  peer: UserPublic
+  messages: DirectMessage[]
+}
+
+export interface DmBody {
+  text: string
+}
+
+export interface DmPostResponse {
+  message: DirectMessage
 }
 
 // ---------------------------------------------------------------------------------------------

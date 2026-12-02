@@ -34,6 +34,9 @@ export function toBoardMoves(moves: LudoMove[], seatNo: number, viewSeat: number
   }))
 }
 
+/** The voluntary pass action (only accepted when the room allows it). */
+export const PASS_ACTION: LudoAction = { type: 'pass' }
+
 export function actionOf(m: LudoMove): LudoAction {
   return m.dir < 0 ? { type: 'move', horse: m.horse, die: m.die, dir: -1 } : { type: 'move', horse: m.horse, die: m.die }
 }

@@ -15,6 +15,8 @@ Cloudflare D1 (SQLite). Foreign keys are enforced. All times are INTEGER epoch m
 | `rooms` | a room, all states | Holds settings, game state and (Pikachu) the server-only boards. |
 | `room_members` | a seat or spectator slot | Composite key `(room_id, user_id)`. |
 | `chat_messages` | a chat line | Per room. |
+| `direct_messages` | a private message | Sender to recipient (migration `0002`). |
+| `dm_reads` | a read marker | Per `(user_id, peer_id)`: the last peer message id the user has read and a running `unread` counter (incremented on send, recomputed on read and on prune), so the presence poll sums one small row per peer. |
 | `matches` | a finished room or a solo run | One row per room (unique `room_id`). |
 | `match_participants` | a user in a match | Denormalised `game_id`, `ranked`, `ended_at` for index scans. |
 | `user_game_stats` | per user and game | Aggregates and current Elo rating. |
@@ -33,6 +35,8 @@ The migration tracking table `d1_migrations` is created by Wrangler, not by the 
 | `room_members.user_id` | `users.id` | CASCADE |
 | `chat_messages.room_id` | `rooms.id` | CASCADE |
 | `chat_messages.user_id` | `users.id` | CASCADE |
+| `direct_messages.sender_id`, `recipient_id` | `users.id` | CASCADE |
+| `dm_reads.user_id`, `peer_id` | `users.id` | CASCADE |
 | `matches.room_id` | `rooms.id` | SET NULL (history survives room deletion) |
 | `matches.game_id` | `games.id` | none (restricted) |
 | `match_participants.match_id` | `matches.id` | CASCADE |
@@ -48,7 +52,7 @@ Account deletion (`deleteUserRow` in `src/worker/db/users.ts`) also deletes, in 
 - `users`: username 3-24 characters; display name 1-30; password hash must start with `pbkdf2$`; avatar colour is `#` plus 6 characters; bio at most 500.
 - `rooms`: name 1-60; status in `waiting`, `playing`, `finished`; duration 1-180; `is_quickplay` 0 or 1; a non-waiting room must have `started_at`; `recorded_at` may be set only when the room is `finished`.
 - `room_members`: role in `player`, `spectator`; state in `ready`, `playing`, `eliminated`; `progress_json` at most 20,000 characters.
-- `chat_messages`: text 1-300 characters.
+- `chat_messages`, `direct_messages`: text 1-300 characters; a direct message cannot be sent to oneself.
 - `matches`: mode in `room`, `solo`; `ranked` 0 or 1; duration at least 0.
 - `match_participants`: placement at least 1; `eliminated`, `win`, `ranked` are 0 or 1.
 
@@ -72,6 +76,9 @@ The application applies stricter limits (room name 40, room password 6-64, displ
 | `idx_chat_room` | chat_messages(room_id, id) | Chat pages by cursor. |
 | `idx_chat_user` | chat_messages(user_id) | Cascade delete on account removal. |
 | `idx_chat_pacing` | chat_messages(room_id, user_id, created_at) | Per-user pacing check. |
+| `idx_dm_pair` | direct_messages(sender_id, recipient_id, id) | One direction of a conversation (thread reads, retention). |
+| `idx_dm_recipient` | direct_messages(recipient_id, sender_id, id) | Inbox side of a conversation and the unread count. |
+| `idx_dm_pacing` | direct_messages(sender_id, created_at) | Per-sender pacing check. |
 | `idx_matches_game_ended` | matches(game_id, ended_at DESC) | Recent matches per game. |
 | `idx_matches_ended` | matches(ended_at) | Matches today (overview). |
 | `idx_participants_user` | match_participants(user_id, ended_at DESC, match_id DESC) | A user's history, newest first. |
@@ -110,13 +117,14 @@ Nothing runs on a timer. Cleanup happens during requests (see [architecture](arc
 | Expired sessions | Purged | Login, register, hourly sweep |
 | `rate_limits` rows | Rows older than 1 hour purged | 1% of limit checks |
 | Chat | Newest 200 kept per room | Each insert |
+| Direct messages | Newest 200 kept per conversation (both directions together) | Each insert |
 | Chat of a finished room | Wiped on the first member read or post after it finished | Chat routes |
 
 The sweep runs on `GET /api/rooms`, `GET /api/leaderboard/:gameId` and `GET /api/stats/overview`, throttled to once per 5 seconds per isolate. The throttle state is in memory, so each Worker isolate keeps its own.
 
 ## Migrations
 
-- Migrations live in `migrations/`, applied in name order. Today there is one file: `0001_init.sql`.
+- Migrations live in `migrations/`, applied in name order. Today there are two: `0001_init.sql` and `0002_direct_messages.sql` (direct messages and read markers).
 - Apply locally: `npm run db:migrate:local`. Apply to the remote database: `npm run db:migrate:remote`. Both wrap `wrangler d1 migrations apply pikachu-cazoodle`.
 - Wrangler records applied files in `d1_migrations`. Do not edit a migration that has already run; add a new numbered file.
 - A new game needs a migration that inserts its id into `games`, because `rooms.game_id` references that table. See [architecture](architecture.md#adding-a-game).
@@ -135,6 +143,8 @@ npm run db:migrate:local
 **Drop all tables (local or remote).** The statements below drop every table, including `d1_migrations`, children before parents. They were run against a scratch local database, then re-migrated successfully.
 
 ```sql
+DROP TABLE IF EXISTS dm_reads;
+DROP TABLE IF EXISTS direct_messages;
 DROP TABLE IF EXISTS chat_messages;
 DROP TABLE IF EXISTS match_participants;
 DROP TABLE IF EXISTS user_game_stats;

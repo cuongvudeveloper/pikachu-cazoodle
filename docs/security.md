@@ -57,6 +57,7 @@ Only the limits below exist. Everything else is unthrottled.
 | Login | client IP + username | 15 attempts per 10 minutes. Every attempt counts; a success clears the counter. | `429 rate_limited` |
 | Game actions | user | 120 per minute, on `POST /api/rooms/:id/action` | `429 rate_limited` |
 | Chat | user + room | one message per 1.5 seconds (see [gameplay](gameplay.md#chat)) | `429 rate_limited` |
+| Direct messages | sender | one message per second (see [gameplay](gameplay.md#presence-and-direct-messages)) | `429 rate_limited` |
 
 - The client IP comes from `cf-connecting-ip`. Without it, all such requests share the key `unknown`.
 - Counters live in the `rate_limits` table. Rows older than an hour are purged at random on about 1% of checks.

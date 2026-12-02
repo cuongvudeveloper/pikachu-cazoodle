@@ -7,6 +7,7 @@ import type {
 import { isGameId } from '../../shared/games'
 import { requireUser } from '../auth/session'
 import { now } from '../clock'
+import { lastMessageId } from '../db/chat'
 import { findMatchIdByRoom } from '../db/matches'
 import { findUserOpenRooms, getRoomListRow, listRooms, type RoomRecord } from '../db/rooms'
 import type { AppContext, AppEnv } from '../env'
@@ -45,7 +46,10 @@ export async function roomResponse(c: AppContext, rec: RoomRecord): Promise<Resp
   const viewer = c.get('user')?.id ?? null
   const t = now()
   const matchId = rec.room.status === 'finished' ? await findMatchIdByRoom(c.env.DB, rec.room.id) : null
-  return c.json<RoomResponse>({ room: toRoomView(rec, viewer, matchId, t), serverNow: t })
+  const view = toRoomView(rec, viewer, matchId, t)
+  // Chat is members-only, so only they learn the newest message id (the web client derives its unread badge from it).
+  const chatLastId = view.me && rec.room.status !== 'finished' ? await lastMessageId(c.env.DB, rec.room.id) : 0
+  return c.json<RoomResponse>({ room: view, serverNow: t, chatLastId })
 }
 
 export const roomRoutes = new Hono<AppEnv>()
@@ -84,6 +88,8 @@ roomRoutes.get('/me/room', async (c) => {
   let roomId = lockedId
   if (roomId === null) {
     for (const r of await findUserOpenRooms(db, user.id)) {
+      // An eliminated contestant of a running match has left it: only the standings row remains.
+      if (r.status === 'playing' && r.role === 'player' && r.state === 'eliminated') continue
       const rec = await refreshRoom(db, r.room_id)
       if (rec && rec.room.status !== 'finished') {
         roomId = r.room_id

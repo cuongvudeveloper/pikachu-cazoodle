@@ -67,9 +67,10 @@ function ContestantMatch({
   const doneRef = useRef(false)
   /** Set by the first finish(): time_up and the room clock both end the run, only one may act. */
   const finishingRef = useRef(false)
-  const live = useRef({ onRoomUpdate, refresh, onEnded, navigate })
+  const eliminated = room.me?.state === 'eliminated'
+  const live = useRef({ onRoomUpdate, refresh, onEnded, navigate, eliminated })
   useEffect(() => {
-    live.current = { onRoomUpdate, refresh, onEnded, navigate }
+    live.current = { onRoomUpdate, refresh, onEnded, navigate, eliminated }
   })
 
   // Enter the match once; the boards come back only for the first entry.
@@ -198,11 +199,14 @@ function ContestantMatch({
   // first. Plain unmounts (StrictMode, status change) never forfeit; only a confirmed navigation does.
   const blocker = useBlocker(
     useCallback(
-      ({ currentLocation, nextLocation }: { currentLocation: { pathname: string }; nextLocation: { pathname: string } }) =>
+      ({ currentLocation, nextLocation }: { currentLocation: { pathname: string }; nextLocation: { pathname: string; state?: unknown } }) =>
         currentLocation.pathname !== nextLocation.pathname &&
+        // The room page's own confirmed leave / forfeit already went through the server.
+        (nextLocation.state as { leftRoom?: boolean } | null)?.leftRoom !== true &&
         sessionRef.current !== null &&
         !doneRef.current &&
-        !finishingRef.current,
+        !finishingRef.current &&
+        !live.current.eliminated,
       [],
     ),
   )
@@ -221,7 +225,7 @@ function ContestantMatch({
   // Closing the tab forfeits, unless the match already ended normally.
   useEffect(() => {
     const onHide = () => {
-      if (sessionRef.current && !doneRef.current) api.forfeitBeacon(room.id)
+      if (sessionRef.current && !doneRef.current && !live.current.eliminated) api.forfeitBeacon(room.id)
     }
     window.addEventListener('pagehide', onHide)
     return () => window.removeEventListener('pagehide', onHide)

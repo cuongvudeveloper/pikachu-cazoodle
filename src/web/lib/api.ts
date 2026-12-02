@@ -2,6 +2,11 @@
 // or throws ApiRequestError carrying the server's machine code.
 import type {
   ChatBody,
+  DmBody,
+  DmListResponse,
+  DmPostResponse,
+  DmThreadResponse,
+  PresenceResponse,
   ChatListResponse,
   ChatPostResponse,
   ChoiceBody,
@@ -182,6 +187,14 @@ export const api = {
   giphy: (q: string, offset = 0, o?: RequestOptions) =>
     request<GiphyResponse>('GET', `/giphy${qs({ q: q || undefined, offset: offset || undefined })}`, undefined, o),
   postChat: (id: number, b: ChatBody) => request<ChatPostResponse>('POST', `/rooms/${id}/chat`, b),
+
+  // Presence & direct messages
+  presence: (o?: RequestOptions) => request<PresenceResponse>('GET', '/presence', undefined, o),
+  dmList: (o?: RequestOptions) => request<DmListResponse>('GET', '/dm', undefined, o),
+  dmThread: (userId: number, after?: number, o?: RequestOptions) =>
+    request<DmThreadResponse>('GET', `/dm/${userId}${qs({ after })}`, undefined, o),
+  dmSend: (userId: number, b: DmBody) => request<DmPostResponse>('POST', `/dm/${userId}`, b),
+  dmRead: (userId: number, upTo?: number) => request<OkResponse>('POST', `/dm/${userId}/read`, { upTo }),
 
   // Solo
   soloResult: (gameId: GameId, b: SoloResultBody) =>

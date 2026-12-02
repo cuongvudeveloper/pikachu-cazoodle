@@ -19,7 +19,7 @@ export async function quickPlay(db: D1Database, userId: number, gameId: GameId):
       return await joinRoom(db, userId, id, {})
     } catch (err) {
       // Only a room that filled up or closed meanwhile is skipped; anything else is a real error.
-      if (err instanceof ApiException && (err.code === 'room_full' || err.code === 'room_finished' || err.code === 'room_not_waiting')) continue
+      if (err instanceof ApiException && (err.code === 'not_found' || err.code === 'room_full' || err.code === 'room_finished' || err.code === 'room_not_waiting')) continue
       throw err
     }
   }

@@ -51,7 +51,7 @@ A `cursor` is the `nextCursor` of the previous page. A malformed cursor is ignor
 | GET | `/api/rooms` | opt | `game?`, `status?` (`open`, `waiting`, `playing`, `finished`) | `RoomListResponse` | `bad_request` (unknown game or status) |
 | POST | `/api/rooms` | user | `CreateRoomBody` | `RoomResponse` | `invalid_body` (incl. unknown `gameId`), `invalid_password`, `locked_in_match` |
 | POST | `/api/matchmaking/quick` | user | `{ gameId }` | `RoomResponse` (joined or created) | `invalid_body`, `locked_in_match` |
-| GET | `/api/me/room` | user | - | `CurrentRoomResponse` (`locked` flag) | - |
+| GET | `/api/me/room` | user | - | `CurrentRoomResponse` (`locked` flag; rooms where the caller is an eliminated contestant are skipped) | - |
 
 `status=open` is the same as `status=waiting`. Without `status`, the list contains waiting, running and recently finished rooms.
 
@@ -60,7 +60,7 @@ A `cursor` is the `nextCursor` of the previous page. A malformed cursor is ignor
 | Method | Path | Auth | Body | Success | Notable errors |
 |---|---|---|---|---|---|
 | GET | `/api/rooms/:id` | opt | - | `RoomResponse` (read-only for visitors) | `not_found` |
-| POST | `/api/rooms/:id/sync` | user | - | `RoomResponse` (heartbeat) | `not_member` |
+| POST | `/api/rooms/:id/sync` | user | - | `RoomResponse` (heartbeat; every `RoomResponse` carries `chatLastId`, the newest chat id for members, else 0) | `not_member` |
 | POST | `/api/rooms/:id/join` | user | `{ password?, asSpectator? }` | `RoomResponse` | `room_full`, `room_finished`, `room_password`, `locked_in_match` |
 | POST | `/api/rooms/:id/leave` | user | - | `OkResponse` | `locked_in_match` |
 | POST | `/api/rooms/:id/role` | user | `{ role: "player" \| "spectator" }` | `RoomResponse` | `room_not_waiting`, `room_full`, `room_finished`, `not_member` |
@@ -88,6 +88,18 @@ Client-authoritative entry and progress are described in [games/pikachu](games/p
 | POST | `/api/rooms/:id/chat` | user (member) | `{ text }` | `ChatPostResponse` | `invalid_body`, `rate_limited`, `not_member`, `room_finished` |
 
 Chat rules are in [gameplay](gameplay.md#chat).
+
+### Presence and direct messages
+
+| Method | Path | Auth | Body | Success | Notable errors |
+|---|---|---|---|---|---|
+| GET | `/api/presence` | user | - | `PresenceResponse` (`users`: online `OnlineUser[]` with their open room, `unreadDm`, `serverNow`) | - |
+| GET | `/api/dm` | user | - | `DmListResponse` (conversations, newest first, each with `last` message and `unread`) | - |
+| GET | `/api/dm/:userId?after=` | user | - | `DmThreadResponse` (`peer`, `messages`; first load returns the newest 50) | `not_found`, `bad_request` (self) |
+| POST | `/api/dm/:userId` | user | `{ text }` | `DmPostResponse` | `invalid_body`, `rate_limited`, `not_found`, `bad_request` (self) |
+| POST | `/api/dm/:userId/read` | user | `{ upTo? }` (last message id the client displayed; later messages stay unread) | `OkResponse` | `not_found`, `bad_request` (self) |
+
+A user only ever reads their own conversations: every query is scoped to the caller. Rules are in [gameplay](gameplay.md#presence-and-direct-messages).
 
 ### Giphy
 
@@ -130,7 +142,7 @@ Mapping from `ERROR_STATUS` in `src/worker/http/errors.ts`.
 | `forbidden` | 403 | Defined but not raised by current code |
 | `not_found` | 404 | Unknown route, id, user, match, room or game |
 | `conflict` | 409 | Start roster changed twice, or an action lost the version race three times |
-| `rate_limited` | 429 | Login, action or chat pacing limit |
+| `rate_limited` | 429 | Login, action, chat or direct-message pacing limit |
 | `payload_too_large` | 413 | Body over 64 KB |
 | `csrf` | 403 | Cross-origin or missing origin on a non-GET request |
 | `internal` | 500 | Unexpected error, or a Pikachu room without stored boards |

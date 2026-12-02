@@ -1,10 +1,14 @@
 import { Suspense, useCallback, useState } from 'react'
+import { useNavigate } from 'react-router-dom'
 import type { RoomResponse, RoomView } from '../../../shared/api'
 import type { GameMeta } from '../../../shared/games/types'
 import type { AuthUser } from '../../lib/auth'
 import { api } from '../../lib/api'
 import { useServerClock } from '../../lib/clock'
 import { cx } from '../../lib/cx'
+import { useChatUnread } from '../../lib/chatUnread'
+import { DmButton } from '../../components/social/DmButton'
+import { CountBadge } from '../../components/social/CountBadge'
 import { useMediaQuery } from '../../lib/useMediaQuery'
 import { WEB_GAMES } from '../../games'
 import { Button, ConfirmDialog, Countdown, ErrorState, IconButton, Spinner, Tooltip, useToast } from '../../ui'
@@ -29,6 +33,7 @@ export function PlayingView({
   me,
   refresh,
   onRoomUpdate,
+  chatLastId,
 }: {
   room: RoomView
   meta: GameMeta | undefined
@@ -36,12 +41,16 @@ export function PlayingView({
   me: AuthUser | null
   refresh: () => Promise<void>
   onRoomUpdate: (r: RoomResponse) => void
+  /** Newest chat id from the room poll; drives the unread badge while the chat panel is closed. */
+  chatLastId?: number
 }) {
   const toast = useToast()
+  const navigate = useNavigate()
   const desktop = useMediaQuery('(min-width: 1024px)')
   const now = useServerClock(serverNow)
   // Chat starts open so players see the room talk from the first move; either toggle closes it.
   const [panel, setPanel] = useState<Panel>('chat')
+  const chatUnread = useChatUnread(chatLastId, panel === 'chat')
   const [leaving, setLeaving] = useState(false)
   const [busy, setBusy] = useState(false)
   const game = WEB_GAMES[room.gameId]
@@ -58,8 +67,9 @@ export function PlayingView({
     try {
       if (contestant) await api.forfeit(room.id)
       else await api.leave(room.id)
-      await refresh()
-      setLeaving(false)
+      // Straight out, before any refresh can unmount this view (finished match, removed member). The
+      // state flag tells the game's leave guard that this exit is already confirmed.
+      navigate('/lobby', { state: { leftRoom: true } })
     } catch (err) {
       toast.fromError(err)
     } finally {
@@ -80,15 +90,17 @@ export function PlayingView({
   const controls = (
     <>
       {room.endsAt !== null && <Countdown endsAt={room.endsAt} now={now} onDone={onClockDone} />}
+      {immersive && <DmButton className={IMMERSIVE_BTN} />}
       <Tooltip text="Bảng điểm">
         <IconButton label="Bảng điểm" aria-pressed={panel === 'standings'} className={cx(immersive && IMMERSIVE_BTN, panel === 'standings' && 'bg-ink-700 text-brass-300')} onClick={() => toggle('standings')}>
           <UsersIcon size={immersive ? 16 : 20} />
         </IconButton>
       </Tooltip>
       <Tooltip text="Trò chuyện">
-        <IconButton label="Trò chuyện" aria-pressed={panel === 'chat'} className={cx(immersive && IMMERSIVE_BTN, panel === 'chat' && 'bg-ink-700 text-brass-300')} onClick={() => toggle('chat')}>
+        <IconButton label={chatUnread > 0 ? `Trò chuyện (${chatUnread} tin mới)` : 'Trò chuyện'} aria-pressed={panel === 'chat'} className={cx(immersive && IMMERSIVE_BTN, panel === 'chat' && 'bg-ink-700 text-brass-300')} onClick={() => toggle('chat')}>
           <ChatIcon size={immersive ? 16 : 20} />
         </IconButton>
+        <CountBadge count={chatUnread} />
       </Tooltip>
       {room.me &&
         (immersive ? (

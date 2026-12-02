@@ -153,8 +153,19 @@ export async function joinRoomMember(
   return { leftRoomIds: rowsOf<{ room_id: number }>(res[1]!).map((x) => x.room_id) }
 }
 
+/**
+ * Leave / kick write. Guarded in SQL: once the room runs, only spectators can still be removed, so a
+ * leave or kick that was validated against a waiting room cannot drop a contestant that a
+ * concurrent start just seated.
+ */
 export async function removeMember(db: D1Database, roomId: number, userId: number): Promise<boolean> {
-  const res = await db.prepare('DELETE FROM room_members WHERE room_id = ? AND user_id = ?').bind(roomId, userId).run()
+  const res = await db
+    .prepare(
+      `DELETE FROM room_members WHERE room_id = ?1 AND user_id = ?2
+         AND (role = 'spectator' OR room_id IN (SELECT id FROM rooms WHERE status = 'waiting'))`
+    )
+    .bind(roomId, userId)
+    .run()
   return changesOf(res) > 0
 }
 

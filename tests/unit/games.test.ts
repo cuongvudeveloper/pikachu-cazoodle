@@ -56,7 +56,7 @@ describe('metadata', () => {
     })
     expect(ludoMeta.memberChoice).toMatchObject({ unique: true })
     expect(ludoMeta.memberChoice?.options).toBe(LUDO_CHARACTERS)
-    expect(ludoMeta.fields).toHaveLength(7)
+    expect(ludoMeta.fields).toHaveLength(9)
   })
 
   it('every game is well formed', () => {

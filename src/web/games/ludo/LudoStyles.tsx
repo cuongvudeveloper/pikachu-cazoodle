@@ -14,11 +14,11 @@ const CSS = `
 .ludo-target:focus { outline: none; }
 .ludo-target:focus-visible circle { stroke-width: 0.2; }
 .ludo-svg text { user-select: none; pointer-events: none; }
-.ludo-die { --h: 22px; width: calc(var(--h) * 2); height: calc(var(--h) * 2); perspective: 300px; transition: opacity 200ms; flex-shrink: 0; }
+.ludo-die { --h: 22px; width: calc(var(--h) * 2); height: calc(var(--h) * 2); perspective: 300px; transition: opacity 200ms; flex-shrink: 0; filter: drop-shadow(0 4px 3px rgba(0,0,0,0.35)); }
 .ludo-die-tilt, .ludo-die-cube { width: 100%; height: 100%; position: relative; transform-style: preserve-3d; }
 .ludo-die-tilt { transform: rotateX(-22deg) rotateY(24deg); }
-.ludo-die-face { position: absolute; inset: 0; display: grid; grid-template: repeat(3, 1fr) / repeat(3, 1fr); padding: 14%; border-radius: 16%; background: linear-gradient(145deg, #fffdf6, #e9dfc6); border: 1px solid #c9b98f; backface-visibility: hidden; }
-.ludo-die-pip { width: 62%; height: 62%; margin: auto; border-radius: 50%; background: #2b2418; }
+.ludo-die-face { position: absolute; inset: 0; display: grid; grid-template: repeat(3, 1fr) / repeat(3, 1fr); padding: 14%; border-radius: 18%; background: radial-gradient(circle at 30% 25%, #ffffff, #f3ead2 60%, #e2d5b4); border: 1px solid #c9b98f; box-shadow: inset 0 0 6px rgba(120,90,40,0.25); backface-visibility: hidden; }
+.ludo-die-pip { width: 62%; height: 62%; margin: auto; border-radius: 50%; background: radial-gradient(circle at 35% 30%, #5a4b36, #2b2418 70%); box-shadow: inset 0 1px 1px rgba(0,0,0,0.5); }
 .ludo-drawer { transition: transform 300ms; }
 .ludo-banner { position: absolute; left: 0; right: 0; top: 38%; height: 4.5rem; display: grid; place-items: center; }
 .ludo-banner-band { position: absolute; inset: 0; background: linear-gradient(90deg, transparent, color-mix(in srgb, var(--c) 70%, #17060a) 18%, color-mix(in srgb, var(--c) 70%, #17060a) 82%, transparent); border-block: 2px solid color-mix(in srgb, var(--c) 60%, #f5c842); box-shadow: 0 0 40px color-mix(in srgb, var(--c) 55%, transparent); }

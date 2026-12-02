@@ -24,9 +24,10 @@ export function hudStatus(state: LudoState, turn: SeatInfo | undefined, mine: Se
 }
 
 /** One-line "what to do now" tip for the viewer, or null when it is not their move. */
-export function hudHint(state: LudoState, turn: SeatInfo | undefined, mine: SeatInfo | undefined, legalCount: number): string | null {
+export function hudHint(state: LudoState, turn: SeatInfo | undefined, mine: SeatInfo | undefined, legalCount: number, allowPass = false): string | null {
   if (state.phase === 'over' || !turn || !mine || mine.seat.eliminated || mine.idx !== turn.idx) return null
   if (state.phase === 'roll') return 'Bấm nút Gieo hoặc nhấn phím Space để gieo xúc xắc.'
+  if (allowPass && legalCount > 0) return 'Bấm vào ngựa đang sáng để đi, hoặc bấm Không đi (phím P) để bỏ lượt này.'
   if (legalCount === 1) return 'Chỉ có một nước đi, máy sẽ tự đi giúp bạn.'
   if (legalCount > 1) return 'Bấm vào ngựa đang sáng hoặc ô đích được đánh dấu. Phím 1–4 đi nhanh ngựa số tương ứng.'
   return null
@@ -118,13 +119,17 @@ export interface TurnHudProps {
   busy: boolean
   now: () => number
   onRoll: () => void
+  /** Room allows skipping a move; the button shows only when `canPass` (my move phase, idle board). */
+  allowPass?: boolean
+  canPass?: boolean
+  onPass?: () => void
 }
 
 /** Small floating control: whose colour plays, status, turn timer, the roll button and (2D only) the dice. */
-export function TurnHud({ state, infos, turnSeconds, reducedMotion, turn, mine, legalCount, dice, diceCount, showDice, spins, canRoll, busy, now, onRoll }: TurnHudProps) {
+export function TurnHud({ state, infos, turnSeconds, reducedMotion, turn, mine, legalCount, dice, diceCount, showDice, spins, canRoll, busy, now, onRoll, allowPass = false, canPass = false, onPass }: TurnHudProps) {
   const seconds = useSecondsLeft(state.deadline, now)
   const status = hudStatus(state, turn, mine, legalCount)
-  const hint = hudHint(state, turn, mine, legalCount)
+  const hint = hudHint(state, turn, mine, legalCount, allowPass)
   const diceRef = useRef<HTMLDivElement>(null)
 
   // The dice jump while they tumble (Web Animations; skipped where unsupported or reduced).
@@ -184,6 +189,18 @@ export function TurnHud({ state, infos, turnSeconds, reducedMotion, turn, mine, 
         >
           <RollIcon size={18} /> Gieo
         </button>
+        {allowPass && canPass && (
+          <button
+            type="button"
+            onClick={onPass}
+            disabled={busy}
+            aria-label="Không đi"
+            aria-keyshortcuts="P"
+            className="rounded-full border border-[#f5c842] px-4 py-2.5 font-bold text-[#f5c842] transition hover:bg-[#f5c842]/15 active:scale-95 disabled:opacity-50"
+          >
+            Không đi
+          </button>
+        )}
       </div>
     </section>
   )

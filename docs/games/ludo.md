@@ -6,7 +6,7 @@
 
 Platform rules (lifecycle, recording, Elo) are in [gameplay](../gameplay.md). Ludo is always ranked.
 
-The rules are those of the Vietnamese board game as implemented by the reference project the owner chose (kdat21/boardgame-server, `games/co-ca-ngua`). The engine is our own TypeScript. No rule here is invented: every option is a house rule of that game, except the turn time limit.
+The rules are those of the Vietnamese board game as implemented by the reference project the owner chose (kdat21/boardgame-server, `games/co-ca-ngua`). The engine is our own TypeScript. No rule here is invented: every option is a house rule of that game, except the turn time limit and two options added at the owner's request (`allowPass`, `startWithHorse`).
 
 ## Board and horses
 
@@ -49,9 +49,16 @@ The rules are those of the Vietnamese board game as implemented by the reference
 | `dice` | Xúc xắc | `1`, `2` | `1` |
 | `reverse` | Đi lùi | `off`, `capture`, `any` | `off` |
 | `captureOnStart` | Xuất chuồng đá ngựa ở cửa | boolean | true |
+| `allowPass` | Cho phép không đi | boolean | false |
+| `startWithHorse` | Có sẵn 1 ngựa ở cửa | boolean | false |
 | `turnSeconds` | Giới hạn thời gian mỗi lượt (giây) | 15-120 (5) | 45 |
 
-`turnSeconds` is a time limit, not a rule. The match length is the room duration (the reference's timed mode maps to it). Stored values that are missing or invalid fall back to the defaults, and unknown keys are dropped.
+`turnSeconds` is a time limit, not a rule. `allowPass` and `startWithHorse` are not from the reference project; they were added at the owner's request.
+
+- **`allowPass`.** In the move phase the current player may send `{type:"pass"}` instead of moving, even with legal moves. It forfeits every unused die of that roll and ends the turn outright: no bonus roll, even after a 6 or a double (otherwise a player could decline a move just to reroll). The no-legal-move and timeout paths are unchanged. The log gets `pass` with reason `skip`. The server refuses it as `illegal_move` when the setting is off. The turn-timeout bot never passes, and the client does not auto-play a forced single move (the player gets the choice).
+- **`startWithHorse`.** At match start each seat has horse 0 on its start square (progress 0) and the other three in the stable. Captures, blocking and winning work as usual.
+
+ The match length is the room duration (the reference's timed mode maps to it). Stored values that are missing or invalid fall back to the defaults, and unknown keys are dropped.
 
 ## Turns and timeouts
 
@@ -70,7 +77,7 @@ The rules are those of the Vietnamese board game as implemented by the reference
 
 ## Characters
 
-Cosmetic characters (see `characters.ts`). They are unique per room and have no effect on the rules. The 3D board draws a low-poly toy figure per character (`src/web/games/ludo/three/Figures.tsx`; a test checks that every selectable id has one). The roster includes footballers, anime, business, superhero and K-pop picks (G-Dragon, Taeyang, Daesung, T.O.P), team members (Vu Phan, Vuong Pham, Dac Bui, Tran Hung, Thu Doan, Cuong Vu: office looks with a name lanyard and a desk prop such as a laptop, mug, phone, clipboard or trophy), plus the plain horse. Each figure carries the character's trademarks, not just outfit colours: a signature prop or effect (ball, Rasengan, Chidori, shield, hammer, lasso, mic, wine glass, toy car...), facial details (beard, iris colour, eye-smile, grin) and a trademark pose.
+Cosmetic characters (see `characters.ts`). They are unique per room and have no effect on the rules. The 3D board draws a low-poly toy figure per character (`src/web/games/ludo/three/Figures.tsx`; a test checks that every selectable id has one). The roster includes footballers, anime, business, superhero and K-pop picks (G-Dragon, Taeyang, Daesung, T.O.P), a second roster of anime, game and folk characters (Goku, Luffy, Conan, Shin-chan, Tanjiro, Gojo, a Pikachu-style mouse, Elsa, Hulk, Black Panther, Joker, Deadpool, Thánh Gióng, Tôn Ngộ Không), team members (Vu Phan, Vuong Pham, Dac Bui, Tran Hung, Thu Doan, Cuong Vu: office looks with a name lanyard and a desk prop such as a laptop, mug, phone, clipboard or trophy), plus the plain horse. Each figure carries the character's trademarks, not just outfit colours: a signature prop or effect (ball, Rasengan, Chidori, shield, hammer, lasso, mic, wine glass, toy car...), facial details (beard, iris colour, eye-smile, grin) and a trademark pose.
 
 ## Client presentation
 
@@ -80,13 +87,13 @@ Source: `src/web/games/ludo/`. None of this affects the rules. The server stays 
 - **Animation order** (`playback.ts`). Accepted states are played one at a time. The next snapshot is shown only after the previous one's dice tumble, horse walk and kick have finished. A snapshot that holds both a roll and its move (a timeout auto-play, or a fast opponent between two polls) is split: dice first, then the walk. While anything is still animating, the viewer cannot roll or move, and move hints stay hidden.
 - **Kick ("đá").** The victim stays on its square until the attacker arrives (`kick.ts`). Then a centred card names who kicked whom (with their characters), and the victim flies back to its stable.
 - **Guidance.** The turn panel shows a one-line "what to do now" hint on the viewer's own turn (`hudHint` in `TurnHud.tsx`). The header's "Hướng dẫn" button opens `RulesModal.tsx`: controls (roll button or Space/Enter, click a lit horse or a marked target, keys 1-4, 3D camera drag/zoom, toolbar), the basic rules, and the room's active settings. Keep its control list in sync with `Match.tsx`, `Board.tsx` and `Board3D.tsx`.
-- **Forced move.** When a roll leaves exactly one legal move, the client plays it automatically shortly after the dice settle. The server still validates it like any other move.
+- **Forced move.** When a roll leaves exactly one legal move, the client plays it automatically shortly after the dice settle (not when `allowPass` is on; then a "Không đi" button and the P key are offered). The server still validates it like any other move.
 
 ## Authority and anti-cheat
 
 - The state lives in `rooms.game_state_json`. The shared engine applies every action on the server, and the stored version is checked as an optimistic lock.
 - **Dice** come from the server's secure random source. Clients cannot choose a roll.
-- **Actions** are exactly `{type:"roll"}` or `{type:"move", horse, die?, dir?}` (`horse` 0-3, `die` 0-1, `dir` 1 or -1) with no other keys. Without `die` the first matching die is used. The server checks the actor, turn and phase, and recomputes legal moves itself.
+- **Actions** are exactly `{type:"roll"}`, `{type:"pass"}` (only with `allowPass`) or `{type:"move", horse, die?, dir?}` (`horse` 0-3, `die` 0-1, `dir` 1 or -1) with no other keys. Without `die` the first matching die is used. The server checks the actor, turn and phase, and recomputes legal moves itself.
 - A move that is not legal is `illegal_move`; acting out of turn is `not_your_turn`.
 - **Version race.** On a conflict the server retries up to three times, then answers `conflict`.
 - **Rate limit.** 120 actions per minute per user. See [security](../security.md#rate-limits).

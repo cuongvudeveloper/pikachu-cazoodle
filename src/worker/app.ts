@@ -8,6 +8,7 @@ import { accountRoutes } from './routes/account'
 import { authRoutes } from './routes/auth'
 import { catalogueRoutes } from './routes/catalogue'
 import { chatRoutes } from './routes/chat'
+import { dmRoutes } from './routes/dm'
 import { giphyRoutes } from './routes/giphy'
 import { roomRoutes } from './routes/rooms'
 import { soloRoutes } from './routes/solo'
@@ -27,6 +28,7 @@ api.route('/account', accountRoutes)
 api.route('/', catalogueRoutes)
 api.route('/', roomRoutes)
 api.route('/', chatRoutes)
+api.route('/', dmRoutes)
 api.route('/', giphyRoutes)
 api.route('/', soloRoutes)
 api.all('*', (c) => c.json<ApiError>({ error: 'not_found' }, 404))

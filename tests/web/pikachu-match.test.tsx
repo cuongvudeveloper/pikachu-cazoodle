@@ -39,7 +39,7 @@ function pikachuRoom(over: Partial<RoomView> = {}): RoomView {
 }
 
 function respond(r: RoomView): RoomResponse {
-  return { room: r, serverNow: Date.now() }
+  return { room: r, serverNow: Date.now(), chatLastId: 0 }
 }
 
 function mount(r: RoomView, strict = false) {

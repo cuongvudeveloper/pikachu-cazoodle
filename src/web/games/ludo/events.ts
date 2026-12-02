@@ -20,6 +20,7 @@ export function describeEvent(event: LudoEvent, nameOf: (username: string) => st
       return `${who} được gieo thêm lượt`
     case 'pass':
       if (event.reason === 'no_move') return `${who} không có nước đi nên mất lượt`
+      if (event.reason === 'skip') return `${who} chọn không đi`
       if (event.reason === 'extra_cap') return `${who} đã gieo thêm quá nhiều lần liền nên mất lượt`
       return `${who} hết giờ, máy đi thay`
     case 'win':

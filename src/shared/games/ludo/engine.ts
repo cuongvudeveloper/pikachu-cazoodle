@@ -7,6 +7,9 @@
 //    active player is left. A game cut by the room clock is ranked by score (see rankLudo).
 //  - Dice are fair (uniform 1..6); there is no luck compensation.
 //  - Eliminated players' horses stay where they are but are ignored (no capture, no blocking).
+//  - With `allowPass` a player may `pass` in the move phase: the rest of the roll (all unused dice)
+//    is forfeited and the turn ends outright: no bonus roll, even after a 6 or a double (so a
+//    player cannot decline a move just to reroll). "No legal move" and timeouts are unchanged.
 //  - A timeout plays one whole roll (all dice) for the idle player; the 3rd consecutive timeout
 //    eliminates them instead.
 import {
@@ -284,6 +287,12 @@ function performRoll(draft: LudoState, settings: LudoSettings, now: number, rng:
   offerMoves(draft, settings, now)
 }
 
+/** The player gives up the rest of the roll and the turn passes at once (no bonus roll). */
+function performPass(draft: LudoState, settings: LudoSettings, now: number): void {
+  pushEvent(draft, { type: 'pass', user: currentSeat(draft).username, reason: 'skip' })
+  advanceTurn(draft, settings, now)
+}
+
 function performMove(draft: LudoState, settings: LudoSettings, move: LudoMove, now: number): void {
   const seat = currentSeat(draft)
   draft.dice[move.die].used = true
@@ -318,7 +327,7 @@ export function createLudoState(settings: LudoSettings, usernames: string[], now
     seats: usernames.map((username, i) => ({
       username,
       seat: layout[i],
-      horses: new Array<number>(LUDO_HORSES).fill(LUDO_STABLE),
+      horses: Array.from({ length: LUDO_HORSES }, (_, h) => (settings.startWithHorse && h === 0 ? 0 : LUDO_STABLE)),
       timeouts: 0,
       eliminated: false,
     })),
@@ -341,6 +350,7 @@ export function parseLudoAction(raw: unknown): LudoAction | null {
   if (!isObject(raw)) return null
   const keys = Object.keys(raw)
   if (raw.type === 'roll') return keys.length === 1 ? { type: 'roll' } : null
+  if (raw.type === 'pass') return keys.length === 1 ? { type: 'pass' } : null
   if (raw.type !== 'move') return null
   if (keys.some((k) => k !== 'type' && k !== 'horse' && k !== 'die' && k !== 'dir')) return null
   if (!isIntIn(raw.horse, 0, LUDO_HORSES - 1)) return null
@@ -381,7 +391,8 @@ export function applyLudoAction(
   const parsed = parseLudoAction(action)
   if (!parsed) return { ok: false, error: 'invalid_action' }
   if (currentSeat(state).username !== actor) return { ok: false, error: 'not_your_turn' }
-  if (state.phase !== parsed.type) return { ok: false, error: 'wrong_phase' }
+  if (state.phase !== (parsed.type === 'roll' ? 'roll' : 'move')) return { ok: false, error: 'wrong_phase' }
+  if (parsed.type === 'pass' && !settings.allowPass) return { ok: false, error: 'illegal_move' }
   let move: LudoMove | null = null
   if (parsed.type === 'move') {
     move = findMove(state, settings, parsed)
@@ -390,6 +401,7 @@ export function applyLudoAction(
   const next = structuredClone(state)
   currentSeat(next).timeouts = 0
   if (move) performMove(next, settings, move, now)
+  else if (parsed.type === 'pass') performPass(next, settings, now)
   else performRoll(next, settings, now, rng)
   next.moveCount += 1
   return { ok: true, state: next }

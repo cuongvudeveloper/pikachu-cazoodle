@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { CurrentRoomResponse, RoomView } from '../../src/shared/api'
 import { ludoMeta } from '../../src/shared/games/ludo/meta'
 import { advance, createRoom, getRoom, joinRoom, newPlayer, resetDb, startRoom } from './helpers'
+import { removeMember } from '../../src/worker/db/rooms'
 import { resetThrottles } from '../../src/worker/services/roomActions'
 import { resetSweepThrottle } from '../../src/worker/services/sweep'
 
@@ -229,5 +230,54 @@ describe('chat', () => {
     await startRoom(owner, room.id)
     advance(11 * 60_000)
     expect((await owner.client.get(`/api/rooms/${room.id}/chat`)).body).toEqual({ error: 'room_finished' })
+  })
+})
+
+describe('leave / kick racing with start', () => {
+  it('a delete issued after the room started cannot remove a contestant, but still removes a spectator', async () => {
+    const owner = await newPlayer('own')
+    const room = await createRoom(owner, 'ludo')
+    const guest = await newPlayer('gst')
+    await joinRoom(guest, room.id)
+    const spec = await newPlayer('spc')
+    await joinRoom(spec, room.id, { asSpectator: true })
+    await startRoom(owner, room.id)
+    // The service checked "waiting" before the start committed; the write lands afterwards.
+    expect(await removeMember(env.DB, room.id, guest.id)).toBe(false)
+    expect((await getRoom(owner, room.id)).members.map((m) => m.user.id)).toContain(guest.id)
+    expect(await removeMember(env.DB, room.id, spec.id)).toBe(true)
+  })
+})
+
+describe('leaving', () => {
+  it('a contestant who forfeited a running match is no longer "in" it for /me/room, and can join elsewhere', async () => {
+    const owner = await newPlayer('own')
+    const room = await createRoom(owner, 'ludo')
+    const b = await newPlayer('bbb')
+    const c = await newPlayer('ccc')
+    await joinRoom(b, room.id)
+    await joinRoom(c, room.id)
+    await startRoom(owner, room.id)
+    expect((await b.client.post(`/api/rooms/${room.id}/forfeit`)).status).toBe(200)
+    expect((await getRoom(owner, room.id)).status).toBe('playing')
+    expect((await b.client.get<CurrentRoomResponse>('/api/me/room')).body).toEqual({ room: null, locked: false })
+    expect((await owner.client.get<CurrentRoomResponse>('/api/me/room')).body.locked).toBe(true)
+  })
+
+  it('owner leaving a waiting room hands it over, drops out of /me/room and the list, and can rejoin', async () => {
+    const owner = await newPlayer('own')
+    const room = await createRoom(owner, 'ludo')
+    const guest = await newPlayer('gst')
+    await joinRoom(guest, room.id)
+    expect((await owner.client.post(`/api/rooms/${room.id}/leave`)).status).toBe(200)
+    expect((await owner.client.get<CurrentRoomResponse>('/api/me/room')).body.room).toBeNull()
+    const view = await getRoom(guest, room.id)
+    expect(view.ownerId).toBe(guest.id)
+    expect(view.me?.isOwner).toBe(true)
+    expect(view.members).toHaveLength(1)
+    const back = await joinRoom(owner, room.id)
+    expect(back.me?.isOwner).toBe(false)
+    expect((await guest.client.post(`/api/rooms/${room.id}/leave`)).status).toBe(200)
+    expect((await getRoom(owner, room.id)).ownerId).toBe(owner.id)
   })
 })

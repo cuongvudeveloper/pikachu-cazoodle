@@ -6,6 +6,7 @@ import { accentStyle } from '../../lib/accent'
 import { useAuth } from '../../lib/auth'
 import { ApiRequestError, isErrorCode } from '../../lib/errors'
 import { useGames } from '../../lib/games'
+import { useChatUnread } from '../../lib/chatUnread'
 import { usePolling } from '../../lib/usePolling'
 import { useMediaQuery } from '../../lib/useMediaQuery'
 import { useRoomActions } from '../../components/useRoomActions'
@@ -15,13 +16,18 @@ import { ChatIcon, ClockIcon, LockIcon } from '../../ui/icons'
 import { NotFoundView } from '../NotFoundPage'
 import { ChatPanel } from './ChatPanel'
 import { FinishedView } from './FinishedView'
+import { CountBadge } from '../../components/social/CountBadge'
 import { PlayingView } from './PlayingView'
 import { WaitingView } from './WaitingView'
 
-function pollInterval(status: RoomStatus | null, awaitingMatch: boolean): number | null {
+/** `matchWaitMs`: how long a finished room has waited for its match record (null = not waiting). */
+export function pollInterval(status: RoomStatus | null, matchWaitMs: number | null): number | null {
   if (status === 'playing') return 2000
   if (status === 'waiting' || status === null) return 3000
-  return awaitingMatch ? 3000 : null
+  if (matchWaitMs === null) return null
+  // Recording normally lands within seconds; a room that never records is not polled forever.
+  if (matchWaitMs < 15_000) return 3000
+  return matchWaitMs < 60_000 ? 10_000 : null
 }
 
 export function Component() {
@@ -80,6 +86,8 @@ function RoomBody({ roomId }: { roomId: number }) {
   const { data, setData, refresh } = sync
   const room = data?.room
   const meta = room ? get(room.gameId) : undefined
+  // The chat is unmounted while hidden (mobile drawer), so new messages are detected through the room poll.
+  const chatUnread = useChatUnread(data?.chatLastId, desktop || chatOpen || data?.room.status === 'playing') // PlayingView owns the badge while playing
 
   const applyUpdate = useCallback(
     (res: RoomResponse) => {
@@ -91,9 +99,11 @@ function RoomBody({ roomId }: { roomId: number }) {
 
   // Derive the poll cadence from the latest accepted data (never from aborted/stale fetches).
   useEffect(() => {
-    if (!room) return
-    setPollMs(pollInterval(room.status, room.status === 'finished' && room.matchId === null))
-  }, [room])
+    if (!data) return
+    const r = data.room
+    const waiting = r.status === 'finished' && r.matchId === null
+    setPollMs(pollInterval(r.status, waiting ? Math.max(0, data.serverNow - (r.endedAt ?? data.serverNow)) : null))
+  }, [data])
 
   // Announce transitions: match start and being removed from the room.
   const prev = useRef<{ status: RoomStatus; member: boolean } | null>(null)
@@ -107,7 +117,8 @@ function RoomBody({ roomId }: { roomId: number }) {
     if (p.status === 'waiting' && cur.status === 'playing' && cur.member) toast.success('Trận đấu bắt đầu!')
   }, [room, toast, leaveBusy])
 
-  if (sync.error && sync.data === undefined) {
+  // A deleted room (everyone idled out) is gone even when stale data is still on screen.
+  if (isErrorCode(sync.error, 'not_found') || (sync.error && sync.data === undefined)) {
     if (sync.error instanceof ApiRequestError && sync.error.code === 'not_found') {
       return <NotFoundView title="Phòng không tồn tại" description="Phòng này đã bị xóa hoặc chưa từng tồn tại." />
     }
@@ -157,7 +168,7 @@ function RoomBody({ roomId }: { roomId: number }) {
       <div style={accentStyle(meta?.accent ?? '#e1b75a')}>
         {/* Floats above immersive (full-viewport) matches too. */}
         {banner && <div className="fixed top-12 left-1/2 z-[36] -translate-x-1/2 overflow-hidden rounded-full shadow-lg">{banner}</div>}
-        <PlayingView room={room} meta={meta} serverNow={data.serverNow} me={user} refresh={refresh} onRoomUpdate={applyUpdate} />
+        <PlayingView room={room} meta={meta} serverNow={data.serverNow} me={user} refresh={refresh} onRoomUpdate={applyUpdate} chatLastId={data.chatLastId} />
         {actions.dialog}
       </div>
     )
@@ -218,13 +229,16 @@ function RoomBody({ roomId }: { roomId: number }) {
 
       {!desktop && (
         <>
-          <IconButton
-            label="Mở trò chuyện"
-            onClick={() => setChatOpen(true)}
-            className="fixed right-4 bottom-4 z-30 size-12 rounded-full bg-brass-400 text-ink-950 shadow-brass hover:bg-brass-300 hover:text-ink-950"
-          >
-            <ChatIcon size={22} />
-          </IconButton>
+          <div className="fixed right-4 bottom-4 z-30">
+            <IconButton
+              label={chatUnread > 0 ? `Mở trò chuyện (${chatUnread} tin mới)` : 'Mở trò chuyện'}
+              onClick={() => setChatOpen(true)}
+              className="size-12 rounded-full bg-brass-400 text-ink-950 shadow-brass hover:bg-brass-300 hover:text-ink-950"
+            >
+              <ChatIcon size={22} />
+            </IconButton>
+            <CountBadge count={chatUnread} className="ring-ink-950" />
+          </div>
           <Modal open={chatOpen} onClose={() => setChatOpen(false)} title="Trò chuyện" variant="drawer">
             <div className="h-[60dvh]">
               <ChatPanel roomId={room.id} canPost={isMember} className="h-full" />

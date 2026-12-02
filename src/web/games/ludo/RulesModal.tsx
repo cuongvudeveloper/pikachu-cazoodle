@@ -16,7 +16,8 @@ const CONTROLS: ReadonlyArray<[string, string]> = [
   ['Gieo xúc xắc', 'Khi tới lượt, nút Gieo sáng lên: bấm nút hoặc nhấn phím Space / Enter.'],
   ['Đi ngựa', 'Ngựa đi được sẽ sáng lên. Bấm vào ngựa, hoặc bấm ô đích được đánh dấu (ô đỏ là nước đá ngựa đối thủ). Phím 1–4 đi nhanh ngựa số tương ứng.'],
   ['Nhiều nước đi', 'Ở bàn 2D, nếu một ngựa có nhiều nước, bấm ngựa để chọn rồi bấm ô đích. Chơi hai xúc xắc thì mỗi xúc xắc là một nước riêng, đi theo thứ tự tùy ý.'],
-  ['Tự đi', 'Chỉ có một nước đi thì máy tự đi giúp. Hết giờ lượt thì máy đi thay; hết giờ 3 lần liên tiếp sẽ bị loại.'],
+  ['Không đi', 'Nếu phòng bật "Cho phép không đi": bấm nút Không đi (hoặc phím P) để bỏ phần còn lại của lượt gieo thay vì đi ngựa; lượt kết thúc ngay, kể cả khi gieo 6 hoặc đổ đôi. Khi đó máy không tự đi giúp.'],
+  ['Tự đi', 'Chỉ có một nước đi thì máy tự đi giúp (trừ khi phòng cho phép không đi). Hết giờ lượt thì máy đi thay; hết giờ 3 lần liên tiếp sẽ bị loại.'],
   ['Bàn 3D', 'Nút 2D / 3D ở thanh trên đổi kiểu bàn. Ở bàn 3D, kéo để xoay góc nhìn, cuộn chuột hoặc chụm hai ngón để phóng to / thu nhỏ.'],
   ['Thanh công cụ', 'Bật/tắt âm thanh, xem Diễn biến ván đấu, mở Trò chuyện hoặc Bảng điểm, và nút cửa để bỏ cuộc.'],
 ]

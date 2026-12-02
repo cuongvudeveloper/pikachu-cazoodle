@@ -120,7 +120,12 @@ export function usePolling<T>(
     }
 
     runRef.current = run
-    invalidateRef.current = () => ctrl?.abort()
+    // Fresh data from elsewhere ends the failure streak: back to the base cadence from now on.
+    invalidateRef.current = () => {
+      failures = 0
+      ctrl?.abort()
+      schedule()
+    }
     void run()
     document.addEventListener('visibilitychange', onVisibility)
     return () => {

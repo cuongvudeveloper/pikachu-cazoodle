@@ -8,6 +8,10 @@ import { Avatar, IconButton, LinkButton, ToastProvider, useToast } from '../ui'
 import { LogoutIcon, MenuIcon, SettingsIcon, UserIcon, XIcon } from '../ui/icons'
 import { CurrentRoomBanner } from './CurrentRoomBanner'
 import { Logo } from './Logo'
+import { DmButton } from './social/DmButton'
+import { DmDock } from './social/DmDock'
+import { OnlineMenu } from './social/OnlineMenu'
+import { SocialProvider } from './social/SocialProvider'
 
 const LINKS = [
   { to: '/games', label: 'Trò chơi' },
@@ -186,7 +190,9 @@ function Frame() {
               <NavItem key={l.to} {...l} />
             ))}
           </nav>
-          <div className="ml-auto">
+          <div className="ml-auto flex items-center gap-1">
+            <OnlineMenu />
+            <DmButton />
             <UserMenu />
           </div>
         </div>
@@ -201,6 +207,7 @@ function Frame() {
         )}
       </header>
       <CurrentRoomBanner />
+      <DmDock />
       <main id="main" tabIndex={-1} className="flex-1 focus:outline-none">
         <Outlet />
       </main>
@@ -219,7 +226,9 @@ export function Shell() {
     <AuthProvider>
       <GamesProvider>
         <ToastProvider>
-          <Frame />
+          <SocialProvider>
+            <Frame />
+          </SocialProvider>
         </ToastProvider>
       </GamesProvider>
     </AuthProvider>

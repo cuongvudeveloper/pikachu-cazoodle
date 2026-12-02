@@ -1,6 +1,7 @@
-// Cờ cá ngựa per-room settings: the declarative form fields and the total parser. Every option
-// except `turnSeconds` is a house rule of the real game (labels and hints follow the reference
-// project's rule dialog); `turnSeconds` is only a time limit.
+// Cờ cá ngựa per-room settings: the declarative form fields and the total parser. Most options are
+// house rules of the real game (labels and hints follow the reference project's rule dialog).
+// Exceptions: `turnSeconds` is only a time limit, and `allowPass` and `startWithHorse` were added
+// at the owner's explicit request (they are not taken from the reference project).
 import { makeParseSettings } from '../settings'
 import type { SettingField } from '../types'
 import type { LudoSettings } from './types'
@@ -66,6 +67,20 @@ export const LUDO_FIELDS: ReadonlyArray<SettingField> = [
     label: 'Xuất chuồng đá ngựa ở cửa',
     help: 'Ngựa đối thủ đứng ở cửa xuất chuồng của bạn sẽ bị đá khi bạn ra quân.',
     default: true,
+  },
+  {
+    key: 'allowPass',
+    type: 'boolean',
+    label: 'Cho phép không đi',
+    help: 'Sau khi gieo, người chơi được bỏ lượt dù còn nước đi. Máy không tự đi giúp.',
+    default: false,
+  },
+  {
+    key: 'startWithHorse',
+    type: 'boolean',
+    label: 'Có sẵn 1 ngựa ở cửa',
+    help: 'Đầu ván mỗi người đã có 1 ngựa đứng ở cửa xuất chuồng, 3 ngựa còn lại trong chuồng.',
+    default: false,
   },
   {
     key: 'turnSeconds',

@@ -1,10 +1,11 @@
 import { Link } from 'react-router-dom'
 import type { RoomMember, RoomView } from '../../../shared/api'
 import type { GameMeta } from '../../../shared/games/types'
+import { useSocial } from '../../components/social/SocialProvider'
 import { cx } from '../../lib/cx'
 import { WEB_GAMES } from '../../games'
 import { Avatar, Badge, IconButton, Tooltip } from '../../ui'
-import { CrownIcon, EyeIcon, XIcon } from '../../ui/icons'
+import { ChatIcon, CrownIcon, EyeIcon, XIcon } from '../../ui/icons'
 
 const STATE_LABEL = { ready: 'Sẵn sàng', playing: 'Đang chơi', eliminated: 'Bị loại' } as const
 
@@ -24,6 +25,7 @@ export function MemberList({
   onKick?: (m: RoomMember) => void
   showProgress?: boolean
 }) {
+  const { openDm } = useSocial()
   const Progress = showProgress ? WEB_GAMES[room.gameId].MemberProgress : undefined
   const members = [...room.members].sort(
     (a, b) => Number(b.user.id === room.ownerId) - Number(a.user.id === room.ownerId) || (a.role === b.role ? a.joinedAt - b.joinedAt : a.role === 'player' ? -1 : 1),
@@ -71,6 +73,11 @@ export function MemberList({
               </div>
             </div>
             {Progress && m.role === 'player' && <Progress member={m} room={room} />}
+            {myUserId !== null && m.user.id !== myUserId && (
+              <IconButton label={`Nhắn tin cho ${m.user.displayName}`} size="sm" onClick={() => openDm(m.user)}>
+                <ChatIcon size={16} />
+              </IconButton>
+            )}
             {canKick?.(m) && onKick && (
               <Tooltip text="Mời ra khỏi phòng">
                 <IconButton label={`Mời ${m.user.displayName} ra khỏi phòng`} size="sm" tone="danger" onClick={() => onKick(m)}>
