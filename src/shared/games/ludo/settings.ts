@@ -101,7 +101,8 @@ export const LUDO_FIELDS: ReadonlyArray<SettingField> = [
     options: [
       { value: 'room', label: 'Phòng gỗ' },
       { value: 'sea', label: 'Biển' },
-      { value: 'concert', label: 'Concert GD & BIGBANG' },
+      { value: 'cosmos', label: 'Concert BIGBANG · Cosmos' },
+      { value: 'ubermensch', label: 'Concert G-Dragon · Übermensch' },
       { value: 'space', label: 'Vũ trụ' },
       { value: 'snow', label: 'Rừng tuyết' },
     ],

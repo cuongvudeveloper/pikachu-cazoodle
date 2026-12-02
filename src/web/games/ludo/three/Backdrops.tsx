@@ -43,8 +43,9 @@ export function Backdrop({ theme, reducedMotion, lowPower }: BackdropProps) {
   switch (theme) {
     case 'sea':
       return <SeaFloor reducedMotion={reducedMotion} />
-    case 'concert':
-      return <ConcertStage reducedMotion={reducedMotion} lowPower={lowPower} />
+    case 'cosmos':
+    case 'ubermensch':
+      return <ConcertStage key={theme} show={theme} reducedMotion={reducedMotion} lowPower={lowPower} />
     case 'space':
       return <SpaceVoid reducedMotion={reducedMotion} lowPower={lowPower} />
     case 'snow':
@@ -171,9 +172,57 @@ function SeaFloor({ reducedMotion }: { reducedMotion: boolean }) {
 }
 
 // --- concert ---------------------------------------------------------------------------------
+// Two shows share one stage (riser, truss, LED walls, moving heads, crowd); each has its own LED
+// wall art, beam colours, rim pulse and set piece: COSMOS (BIGBANG, deep-space blues and a ringed
+// planet) and ÜBERMENSCH (G-Dragon, black and blood red with a halo ring above the stage).
 
-const LIGHTSTICK = '#ffd21f' // the yellow crown light sticks of the BIGBANG fandom
-const STAGE_PURPLE = '#a64dff'
+type ConcertShow = 'cosmos' | 'ubermensch'
+
+const LIGHTSTICK = '#ffd21f' // the yellow crown light sticks of the BIGBANG / G-Dragon fandom
+
+interface ShowStyle {
+  /** LED wall gradient: edges, centre. */
+  wall: [string, string]
+  /** Centre glow behind the title. */
+  glow: string
+  title: string
+  subtitle: string
+  titleColor: string
+  subtitleColor: string
+  beams: string[]
+  /** LED rim of the riser pulses between these two. */
+  rim: [string, string]
+  /** Light stick colours of the crowd: main colour, then the occasional others. */
+  crowd: [string, string, string]
+  floor: string
+}
+
+const SHOWS: Record<ConcertShow, ShowStyle> = {
+  cosmos: {
+    wall: ['#0b1a4a', '#03061a'],
+    glow: 'rgba(120,170,255,0.35)',
+    title: 'COSMOS',
+    subtitle: 'BIGBANG · LIVE IN CONCERT',
+    titleColor: '#e8f0ff',
+    subtitleColor: '#9fc3ff',
+    beams: ['#6fd3ff', '#8a6bff', '#ffffff', LIGHTSTICK],
+    rim: ['#5ab8ff', '#9b6bff'],
+    crowd: [LIGHTSTICK, '#cfe4ff', '#8a6bff'],
+    floor: '#070b1a',
+  },
+  ubermensch: {
+    wall: ['#3a0006', '#070000'],
+    glow: 'rgba(255,40,40,0.35)',
+    title: 'ÜBERMENSCH',
+    subtitle: 'G-DRAGON · LIVE IN CONCERT',
+    titleColor: '#ffffff',
+    subtitleColor: '#ff6b6b',
+    beams: ['#ff2a2a', '#ffffff', LIGHTSTICK, '#ff2a2a'],
+    rim: ['#ff2a2a', '#ffffff'],
+    crowd: [LIGHTSTICK, '#ffffff', '#ff3b3b'],
+    floor: '#0e0607',
+  },
+}
 
 /** Filled crown centred at (cx, cy), `w` wide. */
 function drawCrown(ctx: CanvasRenderingContext2D, cx: number, cy: number, w: number): void {
@@ -201,74 +250,148 @@ function drawCrown(ctx: CanvasRenderingContext2D, cx: number, cy: number, w: num
   }
 }
 
-let concertMats: {
+/** COSMOS wall art: a starfield with a ringed planet and a crown over the title. */
+function drawCosmosArt(ctx: CanvasRenderingContext2D, W: number, H: number): void {
+  const rand = rng(91)
+  for (let i = 0; i < 260; i++) {
+    ctx.globalAlpha = 0.3 + rand() * 0.7
+    ctx.fillStyle = rand() > 0.8 ? '#bcd4ff' : '#ffffff'
+    const r = rand() * 1.8 + 0.4
+    ctx.beginPath()
+    ctx.arc(rand() * W, rand() * H, r, 0, Math.PI * 2)
+    ctx.fill()
+  }
+  ctx.globalAlpha = 1
+  // ringed planet on the right
+  const px = W * 0.83
+  const py = H * 0.34
+  const planet = ctx.createRadialGradient(px - 25, py - 25, 6, px, py, 70)
+  planet.addColorStop(0, '#d9c2ff')
+  planet.addColorStop(0.6, '#6a4bd8')
+  planet.addColorStop(1, '#1b1050')
+  ctx.fillStyle = planet
+  ctx.beginPath()
+  ctx.arc(px, py, 70, 0, Math.PI * 2)
+  ctx.fill()
+  ctx.strokeStyle = 'rgba(190,220,255,0.8)'
+  ctx.lineWidth = 6
+  ctx.beginPath()
+  ctx.ellipse(px, py, 125, 26, -0.25, 0, Math.PI * 2)
+  ctx.stroke()
+  // small moon on the left
+  ctx.fillStyle = '#9fb6d8'
+  ctx.beginPath()
+  ctx.arc(W * 0.15, H * 0.7, 26, 0, Math.PI * 2)
+  ctx.fill()
+  ctx.fillStyle = LIGHTSTICK
+  ctx.shadowColor = LIGHTSTICK
+  ctx.shadowBlur = 24
+  drawCrown(ctx, W / 2, 92, 100)
+}
+
+/** ÜBERMENSCH wall art: a red sun disc with radiating rays behind the title. */
+function drawUbermenschArt(ctx: CanvasRenderingContext2D, W: number, H: number): void {
+  ctx.save()
+  ctx.translate(W / 2, H / 2)
+  ctx.fillStyle = 'rgba(255,40,40,0.16)'
+  for (let i = 0; i < 24; i++) {
+    ctx.rotate((Math.PI * 2) / 24)
+    ctx.beginPath()
+    ctx.moveTo(0, 0)
+    ctx.lineTo(W, -22)
+    ctx.lineTo(W, 22)
+    ctx.closePath()
+    ctx.fill()
+  }
+  ctx.restore()
+  ctx.fillStyle = '#c4000f'
+  ctx.shadowColor = '#ff2a2a'
+  ctx.shadowBlur = 40
+  ctx.beginPath()
+  ctx.arc(W / 2, H / 2 - 10, 120, 0, Math.PI * 2)
+  ctx.fill()
+  ctx.shadowBlur = 0
+  // thin white frame lines, stark and graphic
+  ctx.strokeStyle = 'rgba(255,255,255,0.7)'
+  ctx.lineWidth = 3
+  ctx.strokeRect(24, 24, W - 48, H - 48)
+}
+
+interface ConcertMats {
   floor: MeshStandardMaterial
   stage: MeshStandardMaterial
   truss: MeshStandardMaterial
   screen: MeshBasicMaterial
   beams: MeshBasicMaterial[]
-} | null = null
+}
 
-function concertMaterials() {
-  if (!concertMats) {
-    // LED wall content, 3:1 like the wall itself
-    const canvas = document.createElement('canvas')
-    canvas.width = 1200
-    canvas.height = 400
-    const ctx = canvas.getContext('2d')
-    if (ctx) {
-      const W = canvas.width
-      const H = canvas.height
-      const g = ctx.createLinearGradient(0, 0, W, 0)
-      g.addColorStop(0, '#3a0b5e')
-      g.addColorStop(0.5, '#140326')
-      g.addColorStop(1, '#3a0b5e')
-      ctx.fillStyle = g
-      ctx.fillRect(0, 0, W, H)
-      const glow = ctx.createRadialGradient(W / 2, H / 2, 10, W / 2, H / 2, W * 0.45)
-      glow.addColorStop(0, 'rgba(255,210,31,0.35)')
-      glow.addColorStop(1, 'rgba(255,210,31,0)')
-      ctx.fillStyle = glow
-      ctx.fillRect(0, 0, W, H)
-      ctx.fillStyle = LIGHTSTICK
-      ctx.shadowColor = LIGHTSTICK
-      ctx.shadowBlur = 24
-      drawCrown(ctx, W / 2, 92, 110)
-      ctx.textAlign = 'center'
-      ctx.textBaseline = 'middle'
-      ctx.font = '900 120px "Arial Black", Impact, sans-serif'
-      ctx.fillText('GD & BIGBANG', W / 2, 225)
-      ctx.shadowBlur = 0
-      ctx.font = '700 40px Arial, sans-serif'
-      ctx.fillStyle = '#f3e6ff'
-      ctx.fillText('LIVE IN CONCERT', W / 2, 330)
-      // LED pixel grid
-      ctx.fillStyle = 'rgba(0,0,0,0.3)'
-      for (let i = 0; i < W; i += 6) ctx.fillRect(i, 0, 1.5, H)
-      for (let i = 0; i < H; i += 6) ctx.fillRect(0, i, W, 1.5)
-    }
-    const screen = new CanvasTexture(canvas)
-    screen.colorSpace = 'srgb'
-    screen.anisotropy = 4
-    const beamFade = canvasTexture(64, (c, s) => {
-      const fade = c.createLinearGradient(0, 0, 0, s)
-      fade.addColorStop(0, '#ffffff')
-      fade.addColorStop(0.55, '#5a5a5a')
-      fade.addColorStop(1, '#000000')
-      c.fillStyle = fade
-      c.fillRect(0, 0, s, s)
-    })
-    const beam = (color: string) =>
-      new MeshBasicMaterial({ color, alphaMap: beamFade, transparent: true, opacity: 0.22, blending: AdditiveBlending, depthWrite: false, side: DoubleSide, fog: false, toneMapped: false })
-    concertMats = {
-      floor: new MeshStandardMaterial({ color: '#0d0814', roughness: 0.35, metalness: 0.4 }),
-      stage: new MeshStandardMaterial({ color: '#16101e', roughness: 0.25, metalness: 0.55 }),
-      truss: new MeshStandardMaterial({ color: '#3a3842', roughness: 0.4, metalness: 0.8 }),
-      screen: new MeshBasicMaterial({ map: screen, toneMapped: false, fog: false }),
-      beams: [beam(LIGHTSTICK), beam(STAGE_PURPLE), beam('#ffffff'), beam('#ff4fd8')],
-    }
+const concertMats: Partial<Record<ConcertShow, ConcertMats>> = {}
+let beamFade: CanvasTexture | null = null
+
+function concertMaterials(show: ConcertShow): ConcertMats {
+  const cached = concertMats[show]
+  if (cached) return cached
+  const style = SHOWS[show]
+  // LED wall content, 3:1 like the wall itself
+  const canvas = document.createElement('canvas')
+  canvas.width = 1200
+  canvas.height = 400
+  const ctx = canvas.getContext('2d')
+  if (ctx) {
+    const W = canvas.width
+    const H = canvas.height
+    const g = ctx.createLinearGradient(0, 0, W, 0)
+    g.addColorStop(0, style.wall[0])
+    g.addColorStop(0.5, style.wall[1])
+    g.addColorStop(1, style.wall[0])
+    ctx.fillStyle = g
+    ctx.fillRect(0, 0, W, H)
+    const glow = ctx.createRadialGradient(W / 2, H / 2, 10, W / 2, H / 2, W * 0.45)
+    glow.addColorStop(0, style.glow)
+    glow.addColorStop(1, 'rgba(0,0,0,0)')
+    ctx.fillStyle = glow
+    ctx.fillRect(0, 0, W, H)
+    if (show === 'cosmos') drawCosmosArt(ctx, W, H)
+    else drawUbermenschArt(ctx, W, H)
+    ctx.textAlign = 'center'
+    ctx.textBaseline = 'middle'
+    ctx.fillStyle = style.titleColor
+    ctx.shadowColor = style.subtitleColor
+    ctx.shadowBlur = 22
+    ctx.font = '900 130px "Arial Black", Impact, sans-serif'
+    ctx.fillText(style.title, W / 2, 222, W - 120)
+    ctx.shadowBlur = 0
+    ctx.font = '700 38px Arial, sans-serif'
+    ctx.fillStyle = style.subtitleColor
+    ctx.fillText(style.subtitle, W / 2, 330)
+    // LED pixel grid
+    ctx.fillStyle = 'rgba(0,0,0,0.3)'
+    for (let i = 0; i < W; i += 6) ctx.fillRect(i, 0, 1.5, H)
+    for (let i = 0; i < H; i += 6) ctx.fillRect(0, i, W, 1.5)
   }
-  return concertMats
+  const screen = new CanvasTexture(canvas)
+  screen.colorSpace = 'srgb'
+  screen.anisotropy = 4
+  beamFade ??= canvasTexture(64, (c, s) => {
+    const fade = c.createLinearGradient(0, 0, 0, s)
+    fade.addColorStop(0, '#ffffff')
+    fade.addColorStop(0.55, '#5a5a5a')
+    fade.addColorStop(1, '#000000')
+    c.fillStyle = fade
+    c.fillRect(0, 0, s, s)
+  })
+  const fade = beamFade
+  const beam = (color: string) =>
+    new MeshBasicMaterial({ color, alphaMap: fade, transparent: true, opacity: 0.22, blending: AdditiveBlending, depthWrite: false, side: DoubleSide, fog: false, toneMapped: false })
+  const mats: ConcertMats = {
+    floor: new MeshStandardMaterial({ color: style.floor, roughness: 0.35, metalness: 0.4 }),
+    stage: new MeshStandardMaterial({ color: '#141018', roughness: 0.25, metalness: 0.55 }),
+    truss: new MeshStandardMaterial({ color: '#3a3842', roughness: 0.4, metalness: 0.8 }),
+    screen: new MeshBasicMaterial({ map: screen, toneMapped: false, fog: false }),
+    beams: style.beams.map(beam),
+  }
+  concertMats[show] = mats
+  return mats
 }
 
 const BEAM_LEN = 17
@@ -282,16 +405,14 @@ const SCREEN_Z = -24
 const SCREEN_W = 30
 const SCREEN_H = 10
 
-/** Yellow light sticks waved by the crowd around the stage, rippling in a slow wave. */
-function Crowd({ reducedMotion, lowPower }: { reducedMotion: boolean; lowPower: boolean }) {
+/** Light sticks waved by the crowd around the stage, rippling in a slow wave. */
+function Crowd({ show, reducedMotion, lowPower }: { show: ConcertShow; reducedMotion: boolean; lowPower: boolean }) {
   const count = lowPower ? 700 : 1600
   const { geometry, base } = useMemo(() => {
     const rand = rng(77)
     const pos = new Float32Array(count * 3)
     const col = new Float32Array(count * 3)
-    const yellow = new Color(LIGHTSTICK)
-    const white = new Color('#fff6d0')
-    const purple = new Color(STAGE_PURPLE)
+    const [main, second, third] = SHOWS[show].crowd.map((c) => new Color(c)) as [Color, Color, Color]
     let i = 0
     while (i < count) {
       const a = rand() * Math.PI * 2
@@ -302,14 +423,14 @@ function Crowd({ reducedMotion, lowPower }: { reducedMotion: boolean; lowPower: 
       pos[i * 3] = x
       pos[i * 3 + 1] = 1.3 + rand() * 0.5
       pos[i * 3 + 2] = z
-      const c = rand() < 0.86 ? yellow : rand() < 0.6 ? white : purple
+      const c = rand() < 0.86 ? main : rand() < 0.6 ? second : third
       col[i * 3] = c.r
       col[i * 3 + 1] = c.g
       col[i * 3 + 2] = c.b
       i++
     }
     return { geometry: pointsGeometry(pos, col), base: pos.slice() }
-  }, [count])
+  }, [count, show])
   useEffect(() => () => geometry.dispose(), [geometry])
   useFrame(({ clock }) => {
     if (reducedMotion) return
@@ -329,8 +450,8 @@ function Crowd({ reducedMotion, lowPower }: { reducedMotion: boolean; lowPower: 
 }
 
 /** Moving heads on the truss sweeping coloured beams over the stage. */
-function Beams({ reducedMotion }: { reducedMotion: boolean }) {
-  const m = concertMaterials()
+function Beams({ show, reducedMotion }: { show: ConcertShow; reducedMotion: boolean }) {
+  const m = concertMaterials(show)
   const heads = useRef<(Group | null)[]>([])
   const rig = useMemo(() => [-15, -9, -3, 3, 9, 15].map((x, i) => ({ x, mat: m.beams[i % m.beams.length]!, ph: i * 1.1, dir: i % 2 ? 1 : -1 })), [m])
   useFrame(({ clock }) => {
@@ -353,18 +474,85 @@ function Beams({ reducedMotion }: { reducedMotion: boolean }) {
   )
 }
 
-const RIM_A = new Color(LIGHTSTICK)
-const RIM_B = new Color(STAGE_PURPLE)
+/** COSMOS set piece: stars over the arena and a slowly turning ringed planet above the LED wall. */
+function CosmosSky({ reducedMotion, lowPower }: { reducedMotion: boolean; lowPower: boolean }) {
+  const count = lowPower ? 300 : 700
+  const geometry = useMemo(() => {
+    const rand = rng(131)
+    const pos = new Float32Array(count * 3)
+    const col = new Float32Array(count * 3)
+    const tints = [new Color('#ffffff'), new Color('#bcd4ff'), new Color('#d9c2ff')]
+    for (let i = 0; i < count; i++) {
+      const a = rand() * Math.PI * 2
+      const elev = 0.15 + rand() * 1.2
+      const r = 60 + rand() * 20
+      pos[i * 3] = Math.sin(a) * Math.cos(elev) * r
+      pos[i * 3 + 1] = Math.sin(elev) * r * 0.7 + 6
+      pos[i * 3 + 2] = Math.cos(a) * Math.cos(elev) * r
+      const c = tints[i % tints.length]!
+      col[i * 3] = c.r
+      col[i * 3 + 1] = c.g
+      col[i * 3 + 2] = c.b
+    }
+    return pointsGeometry(pos, col)
+  }, [count])
+  useEffect(() => () => geometry.dispose(), [geometry])
+  const planet = useRef<Group>(null)
+  useFrame((_, dt) => {
+    if (reducedMotion || !planet.current) return
+    planet.current.rotation.y += dt * 0.15
+  })
+  return (
+    <group>
+      <GlowPoints geometry={geometry} size={0.9} />
+      <group ref={planet} position={[0, 22, SCREEN_Z - 6]} rotation={[0.35, 0, 0.2]}>
+        <mesh raycast={noRaycast}>
+          <sphereGeometry args={[3.2, 32, 24]} />
+          <meshStandardMaterial color="#6a4bd8" emissive="#2a1a80" emissiveIntensity={0.8} roughness={0.6} />
+        </mesh>
+        <mesh rotation={[-Math.PI / 2, 0, 0]} raycast={noRaycast}>
+          <ringGeometry args={[4.3, 6.4, 64]} />
+          <meshBasicMaterial color="#9fc3ff" transparent opacity={0.55} side={DoubleSide} depthWrite={false} toneMapped={false} />
+        </mesh>
+      </group>
+    </group>
+  )
+}
+
+/** ÜBERMENSCH set piece: a glowing red halo ring hanging over the stage, slowly turning. */
+function UbermenschHalo({ reducedMotion }: { reducedMotion: boolean }) {
+  const halo = useRef<Group>(null)
+  const mat = useRef<MeshBasicMaterial>(null)
+  useFrame(({ clock }, dt) => {
+    if (reducedMotion) return
+    if (halo.current) halo.current.rotation.z += dt * 0.25
+    mat.current?.color.setRGB(1, 0.1 + 0.08 * Math.sin(clock.elapsedTime * 2), 0.1)
+  })
+  return (
+    <group ref={halo} position={[0, 18, SCREEN_Z + 2]}>
+      <mesh raycast={noRaycast}>
+        <torusGeometry args={[6.5, 0.28, 12, 96]} />
+        <meshBasicMaterial ref={mat} color="#ff1a1a" toneMapped={false} fog={false} />
+      </mesh>
+      <mesh raycast={noRaycast}>
+        <torusGeometry args={[5.6, 0.08, 8, 96]} />
+        <meshBasicMaterial color="#ffffff" toneMapped={false} fog={false} />
+      </mesh>
+    </group>
+  )
+}
 
 /** Concert stage: the board on a riser lit by moving beams, an LED wall and a sea of light sticks. */
-function ConcertStage({ reducedMotion, lowPower }: { reducedMotion: boolean; lowPower: boolean }) {
-  const m = concertMaterials()
+function ConcertStage({ show, reducedMotion, lowPower }: { show: ConcertShow; reducedMotion: boolean; lowPower: boolean }) {
+  const m = concertMaterials(show)
+  const rimA = useMemo(() => new Color(SHOWS[show].rim[0]), [show])
+  const rimB = useMemo(() => new Color(SHOWS[show].rim[1]), [show])
   const ring = useRef<MeshBasicMaterial>(null)
   useFrame(({ clock }) => {
     const t = reducedMotion ? 0 : clock.elapsedTime
-    // the LED rim pulses between gold and violet; the walls breathe with it
+    // the LED rim pulses between the show's two colours; the walls breathe with it
     const k = (Math.sin(t * 1.6) + 1) / 2
-    ring.current?.color.lerpColors(RIM_A, RIM_B, k)
+    ring.current?.color.lerpColors(rimA, rimB, k)
     m.screen.color.setScalar(0.82 + 0.18 * Math.sin(t * 2.4))
   })
   return (
@@ -378,7 +566,7 @@ function ConcertStage({ reducedMotion, lowPower }: { reducedMotion: boolean; low
       </mesh>
       <mesh position={[0, -0.03, 0]} rotation={[-Math.PI / 2, 0, 0]} raycast={noRaycast}>
         <ringGeometry args={[12.2, 12.6, 64]} />
-        <meshBasicMaterial ref={ring} color={LIGHTSTICK} toneMapped={false} />
+        <meshBasicMaterial ref={ring} color={SHOWS[show].rim[0]} toneMapped={false} />
       </mesh>
       {/* LED wall with its frame, and two side screens angled toward the crowd */}
       <group position={[0, SCREEN_H / 2 + 1.5, SCREEN_Z]}>
@@ -411,8 +599,9 @@ function ConcertStage({ reducedMotion, lowPower }: { reducedMotion: boolean; low
           <boxGeometry args={[0.6, 14, 0.6]} />
         </mesh>
       ))}
-      <Beams reducedMotion={reducedMotion} />
-      <Crowd reducedMotion={reducedMotion} lowPower={lowPower} />
+      <Beams show={show} reducedMotion={reducedMotion} />
+      <Crowd show={show} reducedMotion={reducedMotion} lowPower={lowPower} />
+      {show === 'cosmos' ? <CosmosSky reducedMotion={reducedMotion} lowPower={lowPower} /> : <UbermenschHalo reducedMotion={reducedMotion} />}
     </group>
   )
 }
