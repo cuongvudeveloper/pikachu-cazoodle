@@ -70,7 +70,7 @@ The rules are those of the Vietnamese board game as implemented by the reference
 
 ## Characters
 
-Cosmetic characters (see `characters.ts`). They are unique per room and have no effect on the rules. The 3D board draws a low-poly toy figure per character (`src/web/games/ludo/three/Figures.tsx`; a test checks that every selectable id has one). The roster includes footballers, anime, business, superhero and K-pop picks (G-Dragon, Taeyang, Daesung, T.O.P), plus the plain horse. Each figure carries the character's trademarks, not just outfit colours: a signature prop or effect (ball, Rasengan, Chidori, shield, hammer, lasso, mic, wine glass, toy car...), facial details (beard, iris colour, eye-smile, grin) and a trademark pose.
+Cosmetic characters (see `characters.ts`). They are unique per room and have no effect on the rules. The 3D board draws a low-poly toy figure per character (`src/web/games/ludo/three/Figures.tsx`; a test checks that every selectable id has one). The roster includes footballers, anime, business, superhero and K-pop picks (G-Dragon, Taeyang, Daesung, T.O.P), team members (Vu Phan, Vuong Pham, Dac Bui, Tran Hung, Thu Doan, Cuong Vu: office looks with a name lanyard and a desk prop such as a laptop, mug, phone, clipboard or trophy), plus the plain horse. Each figure carries the character's trademarks, not just outfit colours: a signature prop or effect (ball, Rasengan, Chidori, shield, hammer, lasso, mic, wine glass, toy car...), facial details (beard, iris colour, eye-smile, grin) and a trademark pose.
 
 ## Client presentation
 

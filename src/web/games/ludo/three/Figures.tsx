@@ -993,6 +993,253 @@ function Top() {
   )
 }
 
+// --- team -------------------------------------------------------------------------------------
+
+/** Company lanyard with a name card showing the badge text (torso-local). */
+function Lanyard({ text, c }: { text: string; c: string }) {
+  return (
+    <>
+      {[-1, 1].map((s) => (
+        <Bx key={s} s={[0.012, 0.14, 0.006]} p={[s * 0.04, 0.06, 0.006]} r={[0, 0, s * 0.3]} c={c} shadow={false} />
+      ))}
+      <Bx s={[0.09, 0.11, 0.008]} p={[0, -0.05, 0.01]} c="#ffffff" />
+      <Bx s={[0.09, 0.025, 0.009]} p={[0, -0.007, 0.011]} c={c} shadow={false} />
+      <Label text={text} color="#17171a" p={[0, -0.065, 0.016]} size={0.05} />
+    </>
+  )
+}
+
+/** Open laptop (arm-local, for the 'forward' pose). */
+function Laptop({ c = '#9aa3ad' }: { c?: string }) {
+  return (
+    <Held p={[0, -0.04, 0.04]}>
+      <Bx s={[0.2, 0.012, 0.14]} c={c} metal={0.6} rough={0.35} />
+      <group position={[0, 0.006, -0.07]} rotation={[-0.35, 0, 0]}>
+        <Bx s={[0.2, 0.13, 0.01]} p={[0, 0.065, 0]} c={c} metal={0.6} rough={0.35} />
+        <Bx s={[0.18, 0.11, 0.004]} p={[0, 0.065, 0.006]} c="#1e3a5f" glow="#3b82f6" shadow={false} />
+      </group>
+    </Held>
+  )
+}
+
+/** Coffee mug (arm-local). */
+function Mug({ c }: { c: string }) {
+  return (
+    <Held p={[0, -0.03, 0]}>
+      <Cy s={[0.04, 0.08]} p={[0, 0.04, 0]} c={c} />
+      <Cy s={[0.034, 0.005]} p={[0, 0.081, 0]} c="#4a2c1a" shadow={false} />
+      <Cy s={[0.022, 0.012]} p={[0.048, 0.04, 0]} r={[Math.PI / 2, 0, 0]} c={c} />
+    </Held>
+  )
+}
+
+/** Smartphone (arm-local). */
+function Phone() {
+  return (
+    <Held p={[0, -0.03, 0]}>
+      <Bx s={[0.06, 0.11, 0.012]} p={[0, 0.05, 0]} c="#1c1c22" />
+      <Bx s={[0.05, 0.095, 0.004]} p={[0, 0.05, 0.007]} c="#60a5fa" glow="#2563eb" shadow={false} />
+    </Held>
+  )
+}
+
+/** Small gold trophy (arm-local). */
+function Trophy() {
+  return (
+    <Held p={[0, -0.03, 0]}>
+      <Cy s={[0.035, 0.02]} p={[0, 0.01, 0]} c="#3b2a1a" />
+      <Cy s={[0.01, 0.05]} p={[0, 0.045, 0]} c={GOLD} metal={0.8} rough={0.25} />
+      <Co s={[0.045, 0.06]} p={[0, 0.1, 0]} r={[Math.PI, 0, 0]} c={GOLD} metal={0.8} rough={0.25} />
+    </Held>
+  )
+}
+
+/** Clipboard with a checklist (arm-local). */
+function Clipboard() {
+  return (
+    <Held p={[0, -0.03, 0.02]}>
+      <Bx s={[0.11, 0.15, 0.01]} p={[0, 0.06, 0]} c="#a16207" />
+      <Bx s={[0.095, 0.12, 0.004]} p={[0, 0.055, 0.007]} c="#ffffff" shadow={false} />
+      {[0.09, 0.06, 0.03].map((y) => (
+        <Bx key={y} s={[0.06, 0.008, 0.004]} p={[0.01, y, 0.01]} c="#16a34a" shadow={false} />
+      ))}
+      <Bx s={[0.04, 0.015, 0.012]} p={[0, 0.135, 0.004]} c={SILVER} metal={0.8} />
+    </Held>
+  )
+}
+
+/** Shirt collar and placket for the office looks (torso-local). */
+function Collar({ c }: { c: string }) {
+  return (
+    <>
+      {[-1, 1].map((s) => (
+        <Bx key={s} s={[0.06, 0.035, 0.01]} p={[s * 0.035, 0.12, 0.004]} r={[0, 0, s * -0.5]} c={c} shadow={false} />
+      ))}
+      {[0.06, 0.0, -0.06].map((y) => (
+        <Sp key={y} s={0.008} p={[0.0, y, 0.008]} c="#e5e7eb" shadow={false} />
+      ))}
+    </>
+  )
+}
+
+function VuPhan() {
+  return (
+    <Chibi
+      top="#0891b2"
+      bottom="#1f2937"
+      shoes="#f2f2f2"
+      head={
+        <>
+          <Hair c="#17171a" y={0.04} />
+          <Bx s={[0.16, 0.04, 0.08]} p={[0.02, 0.12, 0.06]} r={[0.35, 0, -0.15]} c="#17171a" rough={0.85} />
+          <Glasses />
+          <Mouth smile />
+        </>
+      }
+      chest={
+        <>
+          <Collar c="#0e7490" />
+          <Lanyard text="VU" c="#0891b2" />
+        </>
+      }
+      // Typing on a laptop.
+      right="forward"
+      rightItem={<Laptop />}
+      left="forward"
+    />
+  )
+}
+
+function VuongPham() {
+  return (
+    <Chibi
+      top="#65a30d"
+      bottom="#27272a"
+      shoes="#111111"
+      head={
+        <>
+          <Hair c="#2a1d15" y={0.03} />
+          <Spikes c="#2a1d15" list={[[-0.05, 0.13, 0.03, 0.2, 0.3, 0.08], [0.03, 0.14, 0.02, 0.2, -0.2, 0.09], [0.09, 0.12, 0, 0, -0.6, 0.08]]} />
+          <Mouth smile />
+        </>
+      }
+      chest={<Lanyard text="VG" c="#65a30d" />}
+      // Raising a trophy.
+      right="up"
+      rightItem={<group position={[0, -0.02, 0]}><Trophy /></group>}
+      left="hip"
+    />
+  )
+}
+
+function DacBui() {
+  return (
+    <Chibi
+      top="#f5f5f4"
+      bottom="#3f3f46"
+      shoes="#3b2414"
+      head={
+        <>
+          <Hair c="#17171a" y={0.025} />
+          <Beard c="#17171a" />
+          <Mouth smile />
+        </>
+      }
+      chest={
+        <>
+          <Collar c="#d6d3d1" />
+          <Lanyard text="DB" c="#b45309" />
+        </>
+      }
+      // Morning coffee.
+      right="forward"
+      rightItem={<Mug c="#b45309" />}
+      left="down"
+    />
+  )
+}
+
+function TranHung() {
+  return (
+    <Suit
+      jacket="#312e81"
+      tie="#facc15"
+      glasses
+      hair={
+        <>
+          <Hair c="#17171a" y={0.035} />
+          <Bx s={[0.17, 0.03, 0.09]} p={[-0.02, 0.12, 0.05]} r={[0.25, 0, 0.12]} c="#17171a" rough={0.85} />
+        </>
+      }
+      // On a call.
+      rightPose="forward"
+      right={<Phone />}
+      leftPose="hip"
+    />
+  )
+}
+
+function ThuDoan() {
+  return (
+    <Chibi
+      top="#db2777"
+      bottom="#fbcfe8"
+      shoes="#f5f5f5"
+      dress
+      head={
+        <>
+          <Hair c="#2a1810" back={0.12} />
+          <Bx s={[0.2, 0.05, 0.06]} p={[0, 0.1, 0.1]} r={[0.35, 0, 0]} c="#2a1810" rough={0.85} />
+          <Mouth smile />
+        </>
+      }
+      chest={<Lanyard text="TD" c="#db2777" />}
+      // Checklist in hand, waving with the other.
+      right="forward"
+      rightItem={<Clipboard />}
+      left="up"
+    />
+  )
+}
+
+function CuongVu() {
+  return (
+    <Chibi
+      top="#0d9488"
+      bottom="#1e293b"
+      shoes="#f2f2f2"
+      head={
+        <>
+          <Hair c="#17171a" y={0.04} />
+          <Spikes c="#17171a" list={[[0, 0.14, 0.06, 0.4, 0, 0.09], [-0.06, 0.13, 0.04, 0.3, 0.4, 0.08], [0.06, 0.13, 0.04, 0.3, -0.4, 0.08]]} />
+          <Glasses rim="#0f172a" />
+          <Mouth smile />
+        </>
+      }
+      chest={
+        <>
+          <Bx s={[0.12, 0.05, 0.01]} p={[0, 0.03, 0]} c="#ffffff" />
+          <Label text="</>" color="#0d9488" p={[0, 0.03, 0.008]} size={0.045} />
+          <Lanyard text="CV" c="#0d9488" />
+        </>
+      }
+      body={
+        // Headphones around the neck.
+        <group position={[0, 0.5, 0.02]}>
+          <Cy s={[0.1, 0.02]} r={[Math.PI / 2, 0, 0]} c="#1f2937" />
+          {[-1, 1].map((s) => (
+            <Cy key={s} s={[0.035, 0.03]} p={[s * 0.1, 0, 0.02]} r={[0, 0, Math.PI / 2]} c="#0d9488" />
+          ))}
+        </group>
+      }
+      // Coffee and code.
+      right="forward"
+      rightItem={<Mug c="#0f172a" />}
+      left="up"
+    />
+  )
+}
+
 // --- horse ------------------------------------------------------------------------------------
 
 /** Plain horse piece, painted in the seat colour. */
@@ -1039,6 +1286,12 @@ export const FIGURES: Readonly<Record<string, ComponentType<FigureProps>>> = {
   taeyang: Taeyang,
   daesung: Daesung,
   top: Top,
+  vuphan: VuPhan,
+  vuongpham: VuongPham,
+  dacbui: DacBui,
+  tranhung: TranHung,
+  thudoan: ThuDoan,
+  cuongvu: CuongVu,
   horse: HorseFigure,
 }
 
