@@ -859,8 +859,16 @@ function GDragon() {
       shoes="#f2f2f2"
       head={
         <>
-          <Hair c="#facc15" />
-          <Bx s={[0.2, 0.05, 0.06]} p={[0.02, 0.09, 0.1]} r={[0.3, 0, -0.25]} c="#facc15" rough={0.85} />
+          {/* Long black hair, dyed red at the ends, falling past the shoulders under the hat. */}
+          <Hair c={BLACK} back={0.24} />
+          <Sp s={[0.14, 0.07, 0.065]} p={[0, -0.235, -0.105]} c="#dc2626" rough={0.8} />
+          <Bx s={[0.2, 0.05, 0.06]} p={[0.02, 0.09, 0.1]} r={[0.3, 0, -0.25]} c={BLACK} rough={0.85} />
+          {[-1, 1].map((s) => (
+            <group key={`h${s}`}>
+              <Sp s={[0.045, 0.11, 0.05]} p={[s * 0.138, -0.06, 0.02]} c={BLACK} rough={0.8} />
+              <Sp s={[0.04, 0.075, 0.045]} p={[s * 0.13, -0.16, 0.0]} c="#dc2626" rough={0.8} />
+            </group>
+          ))}
           <Shades />
           {[-1, 1].map((s) => (
             <Sp key={s} s={0.014} p={[s * 0.15, -0.045, 0]} c={SILVER} metal={0.9} rough={0.2} shadow={false} />
@@ -898,15 +906,16 @@ function Taeyang() {
       shoes="#111111"
       head={
         <>
-          <Sp s={[0.152, 0.13, 0.152]} p={[0, 0.03, -0.03]} c="#b91c1c" rough={0.9} />
-          {/* Mohawk ridge */}
+          {/* White hair slicked straight back off the forehead. */}
+          <Sp s={[0.155, 0.13, 0.155]} p={[0, 0.045, -0.035]} c="#f4f4f0" rough={0.45} />
           <Spikes
-            c="#dc2626"
+            c="#ffffff"
             list={[
-              [0, 0.14, 0.06, 0.3, 0, 0.1],
-              [0, 0.15, 0, 0, 0, 0.12],
-              [0, 0.13, -0.07, -0.3, 0, 0.1],
-              [0, 0.08, -0.13, -0.8, 0, 0.09],
+              [-0.06, 0.13, 0.07, -1.25, 0.1, 0.15],
+              [0, 0.14, 0.08, -1.3, 0, 0.16],
+              [0.06, 0.13, 0.07, -1.25, -0.1, 0.15],
+              [-0.09, 0.09, 0.03, -1.35, 0.35, 0.13],
+              [0.09, 0.09, 0.03, -1.35, -0.35, 0.13],
             ]}
           />
           <Mouth smile />
@@ -1110,6 +1119,33 @@ function Phone() {
     <Held p={[0, -0.03, 0]}>
       <Bx s={[0.06, 0.11, 0.012]} p={[0, 0.05, 0]} c="#1c1c22" />
       <Bx s={[0.05, 0.095, 0.004]} p={[0, 0.05, 0.007]} c="#60a5fa" glow="#2563eb" shadow={false} />
+    </Held>
+  )
+}
+
+const TITANIUM = '#d6d1c8'
+
+/**
+ * Big flagship phone held up for a selfie (arm-local): the screen faces the holder, so the viewer
+ * sees the back with its full-width camera plateau, three lenses and a flash.
+ */
+function ProMax() {
+  return (
+    <Held p={[0, -0.02, 0]}>
+      <Bx s={[0.078, 0.16, 0.014]} p={[0, 0.07, 0]} c={TITANIUM} metal={0.75} rough={0.3} />
+      <Bx s={[0.07, 0.15, 0.004]} p={[0, 0.07, -0.008]} c="#111827" glow="#a78bfa" shadow={false} />
+      <Bx s={[0.078, 0.045, 0.008]} p={[0, 0.125, 0.01]} c={TITANIUM} metal={0.75} rough={0.3} shadow={false} />
+      {[
+        [-0.022, 0.135],
+        [-0.022, 0.113],
+        [0.0, 0.124],
+      ].map(([x, y]) => (
+        <group key={`${x}${y}`}>
+          <Cy s={[0.0105, 0.006]} p={[x!, y!, 0.016]} r={[Math.PI / 2, 0, 0]} c="#2a2a30" metal={0.6} rough={0.2} shadow={false} />
+          <Cy s={[0.0065, 0.007]} p={[x!, y!, 0.017]} r={[Math.PI / 2, 0, 0]} c="#0b0b10" rough={0.05} shadow={false} />
+        </group>
+      ))}
+      <Sp s={0.005} p={[0.024, 0.132, 0.015]} c="#fff7d6" glow="#fff3c0" shadow={false} />
     </Held>
   )
 }
@@ -1374,21 +1410,9 @@ function ThuThu() {
           ))}
         </>
       }
-      // A bouquet of roses in one hand, a heart wave with the other.
+      // A big iPhone 18 Pro Max held up for a selfie in one hand, a heart wave with the other.
       right="forward"
-      rightItem={
-        <Held>
-          <Co s={[0.04, 0.09]} p={[0, 0.03, 0]} r={[Math.PI, 0, 0]} c="#fbcfe8" />
-          {[
-            [0, 0.1, 0, '#e11d48'],
-            [-0.03, 0.09, 0.01, '#f472b6'],
-            [0.03, 0.09, 0.01, '#ffffff'],
-            [0, 0.095, 0.03, '#fb7185'],
-          ].map(([x, y, z, c]) => (
-            <Sp key={`${x}${z}`} s={0.024} p={[x as number, y as number, z as number]} c={c as string} rough={0.6} shadow={false} />
-          ))}
-        </Held>
-      }
+      rightItem={<ProMax />}
       left="up"
       leftItem={
         <group position={[0, -0.02, 0.03]}>

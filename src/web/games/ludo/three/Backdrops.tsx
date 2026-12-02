@@ -19,15 +19,19 @@ import {
   CylinderGeometry,
   DoubleSide,
   type Group,
+  IcosahedronGeometry,
   type InstancedMesh,
   MeshBasicMaterial,
   MeshStandardMaterial,
   Object3D,
+  SphereGeometry,
+  type Sprite,
   type Texture,
 } from 'three'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import type { SceneTheme } from '../scenes'
-import { canvasTexture, glowTexture, rng } from './Scenery'
+import { HauntedHouse, Hospital, Prison } from './Interiors'
+import { canvasTexture, glowTexture, grainTexture, rng } from './Scenery'
 
 export interface BackdropProps {
   theme: SceneTheme
@@ -45,22 +49,34 @@ export function Backdrop({ theme, reducedMotion, lowPower }: BackdropProps) {
       return <SeaFloor reducedMotion={reducedMotion} />
     case 'cosmos':
     case 'ubermensch':
+    case 'blackpink':
       return <ConcertStage key={theme} show={theme} reducedMotion={reducedMotion} lowPower={lowPower} />
     case 'space':
       return <SpaceVoid reducedMotion={reducedMotion} lowPower={lowPower} />
     case 'snow':
       return <SnowField reducedMotion={reducedMotion} lowPower={lowPower} />
+    case 'sakura':
+      return <SakuraGarden reducedMotion={reducedMotion} lowPower={lowPower} />
+    case 'desert':
+      return <Desert reducedMotion={reducedMotion} />
+    case 'prison':
+      return <Prison reducedMotion={reducedMotion} />
+    case 'hospital':
+      return <Hospital reducedMotion={reducedMotion} />
+    case 'haunted':
+      return <HauntedHouse reducedMotion={reducedMotion} />
     default:
       return null
   }
 }
 
 /** Points cloud sharing the soft glow sprite, additive and unaffected by fog. */
-function GlowPoints({ geometry, size, opacity = 1, sizeAttenuation = true }: { geometry: BufferGeometry; size: number; opacity?: number; sizeAttenuation?: boolean }) {
+function GlowPoints({ geometry, size, opacity = 1, sizeAttenuation = true, color = '#ffffff' }: { geometry: BufferGeometry; size: number; opacity?: number; sizeAttenuation?: boolean; color?: string }) {
   return (
     <points geometry={geometry} frustumCulled={false} raycast={noRaycast}>
       <pointsMaterial
         map={glowTexture() as Texture}
+        color={color}
         size={size}
         sizeAttenuation={sizeAttenuation}
         transparent
@@ -80,25 +96,6 @@ function pointsGeometry(positions: Float32Array, colors?: Float32Array): BufferG
   geo.setAttribute('position', new BufferAttribute(positions, 3))
   if (colors) geo.setAttribute('color', new BufferAttribute(colors, 3))
   return geo
-}
-
-/** Flat colour sprinkled with fine light and dark grains; tiles seamlessly. */
-function grainTexture(seed: number, base: string, dark: string, light: string): CanvasTexture {
-  return canvasTexture(
-    256,
-    (ctx, s) => {
-      const rand = rng(seed)
-      ctx.fillStyle = base
-      ctx.fillRect(0, 0, s, s)
-      for (let i = 0; i < 4000; i++) {
-        ctx.globalAlpha = 0.05 + rand() * 0.12
-        ctx.fillStyle = rand() > 0.5 ? dark : light
-        ctx.fillRect(rand() * s, rand() * s, 1 + rand() * 1.5, 1 + rand() * 1.5)
-      }
-      ctx.globalAlpha = 1
-    },
-    true,
-  )
 }
 
 // --- sea -------------------------------------------------------------------------------------
@@ -172,13 +169,15 @@ function SeaFloor({ reducedMotion }: { reducedMotion: boolean }) {
 }
 
 // --- concert ---------------------------------------------------------------------------------
-// Two shows share one stage (riser, truss, LED walls, moving heads, crowd); each has its own LED
+// Three shows share one stage (riser, truss, LED walls, moving heads, crowd); each has its own LED
 // wall art, beam colours, rim pulse and set piece: COSMOS (BIGBANG, deep-space blues and a ringed
-// planet) and ÜBERMENSCH (G-Dragon, black and blood red with a halo ring above the stage).
+// planet), ÜBERMENSCH (G-Dragon, black and blood red with a halo ring above the stage) and BORN
+// PINK (BLACKPINK, black and pink with a neon heart and a sea of pink light sticks).
 
-type ConcertShow = 'cosmos' | 'ubermensch'
+type ConcertShow = 'cosmos' | 'ubermensch' | 'blackpink'
 
 const LIGHTSTICK = '#ffd21f' // the yellow crown light sticks of the BIGBANG / G-Dragon fandom
+const PINK = '#ff4fa3' // the pink hammer light sticks of the BLACKPINK fandom
 
 interface ShowStyle {
   /** LED wall gradient: edges, centre. */
@@ -221,6 +220,18 @@ const SHOWS: Record<ConcertShow, ShowStyle> = {
     rim: ['#ff2a2a', '#ffffff'],
     crowd: [LIGHTSTICK, '#ffffff', '#ff3b3b'],
     floor: '#0e0607',
+  },
+  blackpink: {
+    wall: ['#2a0718', '#050003'],
+    glow: 'rgba(255,79,163,0.4)',
+    title: 'BLACKPINK',
+    subtitle: 'BORN PINK · WORLD TOUR',
+    titleColor: '#ff8cc6',
+    subtitleColor: '#ffd1e6',
+    beams: ['#ff4fa3', '#ffffff', '#ff9ccf', '#ff4fa3'],
+    rim: ['#ff4fa3', '#ffffff'],
+    crowd: [PINK, '#ffffff', '#ff9ccf'],
+    floor: '#0d0609',
   },
 }
 
@@ -317,6 +328,35 @@ function drawUbermenschArt(ctx: CanvasRenderingContext2D, W: number, H: number):
   ctx.strokeRect(24, 24, W - 48, H - 48)
 }
 
+/** Heart path centred at (cx, cy), `w` wide. */
+function heartPath(ctx: CanvasRenderingContext2D, cx: number, cy: number, w: number): void {
+  const h = w * 0.9
+  ctx.beginPath()
+  ctx.moveTo(cx, cy + h * 0.45)
+  ctx.bezierCurveTo(cx - w * 0.6, cy + h * 0.05, cx - w * 0.5, cy - h * 0.5, cx, cy - h * 0.2)
+  ctx.bezierCurveTo(cx + w * 0.5, cy - h * 0.5, cx + w * 0.6, cy + h * 0.05, cx, cy + h * 0.45)
+  ctx.closePath()
+}
+
+/** BORN PINK wall art: a big neon heart outline behind the title, small hearts scattered around. */
+function drawBlackpinkArt(ctx: CanvasRenderingContext2D, W: number, H: number): void {
+  const rand = rng(57)
+  for (let i = 0; i < 40; i++) {
+    ctx.globalAlpha = 0.25 + rand() * 0.5
+    ctx.fillStyle = rand() > 0.3 ? PINK : '#ffffff'
+    heartPath(ctx, rand() * W, rand() * H, 14 + rand() * 26)
+    ctx.fill()
+  }
+  ctx.globalAlpha = 1
+  ctx.strokeStyle = PINK
+  ctx.shadowColor = PINK
+  ctx.shadowBlur = 30
+  ctx.lineWidth = 10
+  heartPath(ctx, W / 2, H / 2 + 10, 420)
+  ctx.stroke()
+  ctx.shadowBlur = 0
+}
+
 interface ConcertMats {
   floor: MeshStandardMaterial
   stage: MeshStandardMaterial
@@ -352,6 +392,7 @@ function concertMaterials(show: ConcertShow): ConcertMats {
     ctx.fillStyle = glow
     ctx.fillRect(0, 0, W, H)
     if (show === 'cosmos') drawCosmosArt(ctx, W, H)
+    else if (show === 'blackpink') drawBlackpinkArt(ctx, W, H)
     else drawUbermenschArt(ctx, W, H)
     ctx.textAlign = 'center'
     ctx.textBaseline = 'middle'
@@ -542,6 +583,38 @@ function UbermenschHalo({ reducedMotion }: { reducedMotion: boolean }) {
   )
 }
 
+/** BORN PINK set piece: a neon heart of pink lights hanging over the stage, beating slowly. */
+function NeonHeart({ reducedMotion }: { reducedMotion: boolean }) {
+  const geometry = useMemo(() => {
+    const count = 160
+    const pos = new Float32Array(count * 3)
+    for (let i = 0; i < count; i++) {
+      const t = (i / count) * Math.PI * 2
+      // classic heart curve, scaled to about 7 units wide
+      pos[i * 3] = Math.sin(t) ** 3 * 4.2
+      pos[i * 3 + 1] = (13 * Math.cos(t) - 5 * Math.cos(2 * t) - 2 * Math.cos(3 * t) - Math.cos(4 * t)) * 0.24
+      pos[i * 3 + 2] = 0
+    }
+    return pointsGeometry(pos)
+  }, [])
+  useEffect(() => () => geometry.dispose(), [geometry])
+  const heart = useRef<Group>(null)
+  useFrame(({ clock }) => {
+    if (reducedMotion || !heart.current) return
+    // a double beat every ~1.2 s
+    const t = (clock.elapsedTime % 1.2) / 1.2
+    const beat = Math.exp(-((t - 0.1) ** 2) / 0.002) * 0.12 + Math.exp(-((t - 0.3) ** 2) / 0.002) * 0.08
+    heart.current.scale.setScalar(1 + beat)
+  })
+  return (
+    <group ref={heart} position={[0, 19, SCREEN_Z + 2]}>
+      <points geometry={geometry} frustumCulled={false} raycast={noRaycast}>
+        <pointsMaterial map={glowTexture() as Texture} color={PINK} size={1.1} transparent depthWrite={false} blending={AdditiveBlending} fog={false} toneMapped={false} />
+      </points>
+    </group>
+  )
+}
+
 /** Concert stage: the board on a riser lit by moving beams, an LED wall and a sea of light sticks. */
 function ConcertStage({ show, reducedMotion, lowPower }: { show: ConcertShow; reducedMotion: boolean; lowPower: boolean }) {
   const m = concertMaterials(show)
@@ -601,7 +674,9 @@ function ConcertStage({ show, reducedMotion, lowPower }: { show: ConcertShow; re
       ))}
       <Beams show={show} reducedMotion={reducedMotion} />
       <Crowd show={show} reducedMotion={reducedMotion} lowPower={lowPower} />
-      {show === 'cosmos' ? <CosmosSky reducedMotion={reducedMotion} lowPower={lowPower} /> : <UbermenschHalo reducedMotion={reducedMotion} />}
+      {show === 'cosmos' && <CosmosSky reducedMotion={reducedMotion} lowPower={lowPower} />}
+      {show === 'ubermensch' && <UbermenschHalo reducedMotion={reducedMotion} />}
+      {show === 'blackpink' && <NeonHeart reducedMotion={reducedMotion} />}
     </group>
   )
 }
@@ -768,11 +843,11 @@ function snowPieces() {
   return snowParts
 }
 
-/** Pine tree placements (x, z, scale, turn): around the clearing, none between the board and the viewer. */
-const TREES: ReadonlyArray<[number, number, number, number]> = (() => {
-  const rand = rng(91)
+/** Tree placements (x, z, scale, turn): around the clearing, none between the board and the viewer. */
+function treeRing(seed: number, n: number): ReadonlyArray<[number, number, number, number]> {
+  const rand = rng(seed)
   const out: [number, number, number, number][] = []
-  while (out.length < 34) {
+  while (out.length < n) {
     const a = rand() * Math.PI * 2
     const r = 15 + rand() * 24
     const x = Math.sin(a) * r
@@ -781,16 +856,18 @@ const TREES: ReadonlyArray<[number, number, number, number]> = (() => {
     out.push([x, z, 1.2 + rand() * 1.5, rand() * Math.PI])
   }
   return out
-})()
+}
 
-function Forest() {
-  const p = snowPieces()
+const TREES = treeRing(91, 34)
+
+/** Instanced trees: every part is one instanced mesh placed at each of `trees`. */
+function Grove({ trees, parts }: { trees: ReadonlyArray<[number, number, number, number]>; parts: ReadonlyArray<[BufferGeometry, MeshStandardMaterial]> }) {
   const refs = useRef<(InstancedMesh | null)[]>([])
   useLayoutEffect(() => {
     const o = new Object3D()
     for (const mesh of refs.current) {
       if (!mesh) continue
-      TREES.forEach(([x, z, s, turn], i) => {
+      trees.forEach(([x, z, s, turn], i) => {
         o.position.set(x, -0.1, z)
         o.rotation.set(0, turn, 0)
         o.scale.setScalar(s)
@@ -800,18 +877,27 @@ function Forest() {
       mesh.instanceMatrix.needsUpdate = true
       mesh.computeBoundingSphere()
     }
-  }, [])
-  const parts: [BufferGeometry, MeshStandardMaterial][] = [
-    [p.trunk, p.bark],
-    [p.foliage, p.pine],
-    [p.caps, p.cap],
-  ]
+  }, [trees])
   return (
     <group>
       {parts.map(([geo, mat], i) => (
-        <instancedMesh key={i} ref={(m) => void (refs.current[i] = m)} args={[geo, mat, TREES.length]} castShadow raycast={noRaycast} />
+        <instancedMesh key={i} ref={(m) => void (refs.current[i] = m)} args={[geo, mat, trees.length]} castShadow raycast={noRaycast} />
       ))}
     </group>
+  )
+}
+
+function Forest() {
+  const p = snowPieces()
+  return (
+    <Grove
+      trees={TREES}
+      parts={[
+        [p.trunk, p.bark],
+        [p.foliage, p.pine],
+        [p.caps, p.cap],
+      ]}
+    />
   )
 }
 
@@ -851,9 +937,9 @@ function Snowman() {
 const SNOW_SPREAD = 22
 const SNOW_TOP = 14
 
-/** Flakes drifting down over the clearing. Frozen in place when motion is reduced. */
-function Snowfall({ reducedMotion, lowPower }: { reducedMotion: boolean; lowPower: boolean }) {
-  const count = lowPower ? 320 : 700
+/** Flakes (or petals) drifting down over the clearing. Frozen in place when motion is reduced. */
+function Snowfall({ reducedMotion, lowPower, color, size = 0.22, density = 1 }: { reducedMotion: boolean; lowPower: boolean; color?: string; size?: number; density?: number }) {
+  const count = Math.round((lowPower ? 320 : 700) * density)
   const { geometry, seeds } = useMemo(() => {
     const rand = rng(13)
     const pos = new Float32Array(count * 3)
@@ -883,7 +969,7 @@ function Snowfall({ reducedMotion, lowPower }: { reducedMotion: boolean; lowPowe
     }
     attr.needsUpdate = true
   })
-  return <GlowPoints geometry={geometry} size={0.22} opacity={0.9} />
+  return <GlowPoints geometry={geometry} size={size} opacity={0.9} color={color} />
 }
 
 /** A snowy clearing in a pine forest, with a snowman and falling snow. */
@@ -901,6 +987,191 @@ function SnowField({ reducedMotion, lowPower }: { reducedMotion: boolean; lowPow
       <Forest />
       <Snowman />
       <Snowfall reducedMotion={reducedMotion} lowPower={lowPower} />
+    </group>
+  )
+}
+
+// --- cherry blossom garden -------------------------------------------------------------------
+
+let sakuraParts: {
+  grass: MeshStandardMaterial
+  bark: MeshStandardMaterial
+  bloom: MeshStandardMaterial
+  bloomLight: MeshStandardMaterial
+  stone: MeshStandardMaterial
+  trunk: BufferGeometry
+  crown: BufferGeometry
+  crownTop: BufferGeometry
+} | null = null
+
+function sakuraPieces() {
+  if (!sakuraParts) {
+    const grass = grainTexture(71, '#7fae5a', '#4f7d35', '#b5d98a')
+    grass.repeat.set(14, 14)
+    const puff = (r: number, x: number, y: number, z: number) => new IcosahedronGeometry(r, 1).translate(x, y, z)
+    sakuraParts = {
+      grass: new MeshStandardMaterial({ map: grass, roughness: 0.95 }),
+      bark: new MeshStandardMaterial({ color: '#4a2f2a', roughness: 0.9 }),
+      bloom: new MeshStandardMaterial({ color: '#f7a8c8', roughness: 0.8, flatShading: true }),
+      bloomLight: new MeshStandardMaterial({ color: '#ffd6e6', roughness: 0.8, flatShading: true }),
+      stone: new MeshStandardMaterial({ color: '#a7a29a', roughness: 0.9, flatShading: true }),
+      trunk: new CylinderGeometry(0.18, 0.3, 2.2, 7).translate(0, 1.1, 0),
+      crown: mergeGeometries([puff(1.3, 0, 2.8, 0), puff(1, 0.9, 2.5, 0.3), puff(1, -0.8, 2.6, -0.3)]) ?? puff(1.4, 0, 2.8, 0),
+      crownTop: mergeGeometries([puff(0.8, 0.3, 3.7, 0.2), puff(0.7, -0.5, 3.5, 0.5)]) ?? puff(0.8, 0, 3.7, 0),
+    }
+  }
+  return sakuraParts
+}
+
+const SAKURA_TREES = treeRing(113, 26)
+
+/** Stone lanterns placed beside the board (x, z). */
+const LANTERNS: ReadonlyArray<[number, number]> = [
+  [-11.5, -9],
+  [11.5, -9],
+]
+
+function StoneLantern({ x, z }: { x: number; z: number }) {
+  const p = sakuraPieces()
+  return (
+    <group position={[x, -0.1, z]}>
+      <mesh position={[0, 0.15, 0]} material={p.stone} castShadow raycast={noRaycast}>
+        <cylinderGeometry args={[0.6, 0.7, 0.3, 6]} />
+      </mesh>
+      <mesh position={[0, 1, 0]} material={p.stone} castShadow raycast={noRaycast}>
+        <cylinderGeometry args={[0.2, 0.25, 1.4, 6]} />
+      </mesh>
+      <mesh position={[0, 1.95, 0]} material={p.stone} raycast={noRaycast}>
+        <boxGeometry args={[0.8, 0.6, 0.8]} />
+      </mesh>
+      <mesh position={[0, 1.95, 0]} raycast={noRaycast}>
+        <boxGeometry args={[0.82, 0.3, 0.3]} />
+        <meshBasicMaterial color="#ffd27a" toneMapped={false} />
+      </mesh>
+      <mesh position={[0, 2.5, 0]} material={p.stone} castShadow raycast={noRaycast}>
+        <coneGeometry args={[0.85, 0.6, 4]} />
+      </mesh>
+    </group>
+  )
+}
+
+/** A garden of blossoming cherry trees, stone lanterns and pink petals drifting down. */
+function SakuraGarden({ reducedMotion, lowPower }: { reducedMotion: boolean; lowPower: boolean }) {
+  const p = sakuraPieces()
+  return (
+    <group>
+      <mesh position={[0, -0.12, 0]} rotation={[-Math.PI / 2, 0, 0]} material={p.grass} receiveShadow raycast={noRaycast}>
+        <circleGeometry args={[70, 64]} />
+      </mesh>
+      {/* a ring of fallen petals around the board */}
+      <mesh position={[0, -0.1, 0]} rotation={[-Math.PI / 2, 0, 0]} raycast={noRaycast}>
+        <ringGeometry args={[9, 13.5, 64]} />
+        <meshStandardMaterial color="#f9c4d8" roughness={0.9} transparent opacity={0.75} />
+      </mesh>
+      <Grove
+        trees={SAKURA_TREES}
+        parts={[
+          [p.trunk, p.bark],
+          [p.crown, p.bloom],
+          [p.crownTop, p.bloomLight],
+        ]}
+      />
+      {LANTERNS.map(([x, z]) => (
+        <StoneLantern key={x} x={x} z={z} />
+      ))}
+      <Snowfall reducedMotion={reducedMotion} lowPower={lowPower} color="#ff9cc4" size={0.3} density={0.6} />
+    </group>
+  )
+}
+
+// --- desert ----------------------------------------------------------------------------------
+
+let desertParts: { sand: MeshStandardMaterial; dune: MeshStandardMaterial; cactus: MeshStandardMaterial; rock: MeshStandardMaterial; saguaro: BufferGeometry } | null = null
+
+function desertPieces() {
+  if (!desertParts) {
+    const sand = grainTexture(83, '#e2a964', '#b97a3d', '#f6d39a')
+    sand.repeat.set(10, 10)
+    const capsule = (r: number, h: number) => new CylinderGeometry(r, r, h, 8).translate(0, h / 2, 0)
+    const top = (r: number, y: number) => new SphereGeometry(r, 8, 6, 0, Math.PI * 2, 0, Math.PI / 2).translate(0, y, 0)
+    // a saguaro: trunk with two arms bent upward
+    const arm = (side: number, y: number, up: number) => [
+      new CylinderGeometry(0.22, 0.22, 0.9, 8).rotateZ(Math.PI / 2).translate(side * 0.6, y, 0),
+      capsule(0.22, up).translate(side * 1.05, y, 0),
+      top(0.22, y + up).translate(side * 1.05, 0, 0),
+    ]
+    const saguaro = mergeGeometries([capsule(0.38, 4.2), top(0.38, 4.2), ...arm(-1, 1.8, 1.4), ...arm(1, 2.5, 1.1)])
+    desertParts = {
+      sand: new MeshStandardMaterial({ map: sand, roughness: 0.95 }),
+      dune: new MeshStandardMaterial({ color: '#d99a55', roughness: 0.95 }),
+      cactus: new MeshStandardMaterial({ color: '#4f7a3a', roughness: 0.8, flatShading: true }),
+      rock: new MeshStandardMaterial({ color: '#9c5b3b', roughness: 0.95, flatShading: true }),
+      saguaro: saguaro ?? capsule(0.4, 4),
+    }
+  }
+  return desertParts
+}
+
+/** Dunes on the horizon (x, z, width, height). */
+const DUNES: ReadonlyArray<[number, number, number, number]> = [
+  [-34, -40, 26, 6],
+  [-6, -52, 34, 9],
+  [26, -44, 28, 7],
+  [44, -18, 20, 5],
+  [-46, -14, 22, 5],
+]
+
+/** Cacti (x, z, scale, turn) and mesas (x, z, radius, height). */
+const CACTI: ReadonlyArray<[number, number, number, number]> = [
+  [-15, -12, 1.2, 0.3],
+  [17, -9, 1, 2.1],
+  [-21, 2, 0.8, 1.2],
+  [22, 6, 1.3, 0.6],
+  [6, -20, 0.9, 2.8],
+]
+const MESAS: ReadonlyArray<[number, number, number, number]> = [
+  [-38, -56, 7, 10],
+  [40, -60, 9, 13],
+]
+
+/** Sand dunes under a setting sun, with cacti and red rock mesas on the horizon. */
+function Desert({ reducedMotion }: { reducedMotion: boolean }) {
+  const p = desertPieces()
+  const sun = useRef<Sprite>(null)
+  useFrame(({ clock }) => {
+    if (reducedMotion || !sun.current) return
+    const k = 1 + Math.sin(clock.elapsedTime * 0.8) * 0.04
+    sun.current.scale.set(38 * k, 38 * k, 1)
+  })
+  return (
+    <group>
+      <mesh position={[0, -0.12, 0]} rotation={[-Math.PI / 2, 0, 0]} material={p.sand} receiveShadow raycast={noRaycast}>
+        <circleGeometry args={[70, 64]} />
+      </mesh>
+      <mesh position={[0, -0.2, 0]} material={p.sand} receiveShadow raycast={noRaycast}>
+        <cylinderGeometry args={[11.8, 13.4, 0.3, 48]} />
+      </mesh>
+      {DUNES.map(([x, z, w, h]) => (
+        <mesh key={`${x}|${z}`} position={[x, -0.5, z]} scale={[w, h, w * 0.45]} material={p.dune} raycast={noRaycast}>
+          <sphereGeometry args={[1, 24, 12, 0, Math.PI * 2, 0, Math.PI / 2]} />
+        </mesh>
+      ))}
+      {MESAS.map(([x, z, r, h]) => (
+        <mesh key={`${x}|${z}`} position={[x, h / 2 - 0.5, z]} material={p.rock} raycast={noRaycast}>
+          <cylinderGeometry args={[r * 0.8, r, h, 9]} />
+        </mesh>
+      ))}
+      {CACTI.map(([x, z, s, turn]) => (
+        <mesh key={`${x}|${z}`} geometry={p.saguaro} position={[x, -0.15, z]} rotation={[0, turn, 0]} scale={s} material={p.cactus} castShadow raycast={noRaycast} />
+      ))}
+      {/* the low sun behind the dunes */}
+      <sprite ref={sun} position={[8, 9, -66]} scale={[38, 38, 1]} raycast={noRaycast}>
+        <spriteMaterial map={glowTexture()} color="#ffb347" transparent depthWrite={false} blending={AdditiveBlending} fog={false} toneMapped={false} />
+      </sprite>
+      <mesh position={[8, 9, -65]} raycast={noRaycast}>
+        <circleGeometry args={[5, 48]} />
+        <meshBasicMaterial color="#ffd37a" fog={false} toneMapped={false} />
+      </mesh>
     </group>
   )
 }

@@ -94,6 +94,60 @@ const PALETTES: Record<SceneTheme, Palette> = {
     rim: '#ffd9b0',
     dust: ['#ffffff', 0.6],
   },
+  blackpink: {
+    bg: ['#080104', '#3a0620', '#030001'],
+    fog: ['#14030b', 45, 120],
+    hemi: ['#ffd6ea', '#1a0410', 0.32],
+    key: ['#ffffff', 2.3],
+    fill: '#ff4fa3',
+    rim: '#ff9ccf',
+    dust: ['#ff9ccf', 0.7],
+  },
+  sakura: {
+    bg: ['#9fc3e6', '#fde3ec', '#c9a3b6'],
+    fog: ['#f6dde7', 36, 95],
+    hemi: ['#fff4f8', '#6f8f4f', 0.65],
+    key: ['#fff6ec', 2.3],
+    fill: '#ffc6dc',
+    rim: '#ffd9b0',
+    dust: ['#ffc6dc', 0.55],
+  },
+  desert: {
+    bg: ['#3b3a78', '#f29a52', '#ffd08a'],
+    fog: ['#f2b277', 40, 110],
+    hemi: ['#ffe2bf', '#8a4f2a', 0.55],
+    key: ['#ffc58a', 2.4],
+    fill: '#8f8fd8',
+    rim: '#ff9a4a',
+    dust: ['#ffd9a0', 0.45],
+  },
+  prison: {
+    bg: ['#101311', '#1e2420', '#070908'],
+    fog: ['#1a1f1c', 34, 95],
+    hemi: ['#e8f0e0', '#2a2a24', 0.5],
+    key: ['#fff1d0', 2.2],
+    fill: '#9fb8d8',
+    rim: '#ffcf8a',
+    dust: ['#e8e0c8', 0.45],
+  },
+  hospital: {
+    bg: ['#4a625c', '#a9c4bc', '#3e524d'],
+    fog: ['#dbe8e3', 40, 110],
+    hemi: ['#ffffff', '#9fb8b0', 0.75],
+    key: ['#ffffff', 2.0],
+    fill: '#bfe8ff',
+    rim: '#e8fff6',
+    dust: ['#ffffff', 0.3],
+  },
+  haunted: {
+    bg: ['#05040a', '#1a1430', '#020104'],
+    fog: ['#120e1c', 30, 85],
+    hemi: ['#9fb0d8', '#1a1410', 0.32],
+    key: ['#bcd0ff', 1.6],
+    fill: '#6f7fb8',
+    rim: '#ff9a4a',
+    dust: ['#d8d0c0', 0.6],
+  },
 }
 
 // --- procedural textures ---------------------------------------------------------------------
@@ -228,6 +282,25 @@ function backdropTexture([top, mid, bottom]: Palette['bg']): CanvasTexture {
   const tex = new CanvasTexture(canvas)
   tex.colorSpace = SRGBColorSpace
   return tex
+}
+
+/** Flat colour sprinkled with fine light and dark grains; tiles seamlessly. */
+export function grainTexture(seed: number, base: string, dark: string, light: string): CanvasTexture {
+  return canvasTexture(
+    256,
+    (ctx, s) => {
+      const rand = rng(seed)
+      ctx.fillStyle = base
+      ctx.fillRect(0, 0, s, s)
+      for (let i = 0; i < 4000; i++) {
+        ctx.globalAlpha = 0.05 + rand() * 0.12
+        ctx.fillStyle = rand() > 0.5 ? dark : light
+        ctx.fillRect(rand() * s, rand() * s, 1 + rand() * 1.5, 1 + rand() * 1.5)
+      }
+      ctx.globalAlpha = 1
+    },
+    true,
+  )
 }
 
 // --- shared materials ------------------------------------------------------------------------
