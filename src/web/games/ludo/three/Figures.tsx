@@ -1,11 +1,12 @@
 // Stylised toy figures for the Ludo characters (see shared/games/ludo/characters.ts). Each is the
 // shared chibi body plus outfit colours, headgear, signature props and a trademark pose; they are original
-// low-poly models, not likenesses. Feet at y = 0, about 0.8 tall; the dispatcher also adds a
-// base disc in the seat colour so every piece reads as "whose it is".
+// low-poly models, not likenesses. Feet at y = 0, about 0.8 tall; the dispatcher also stands each
+// on a base in its stable's colours (seat colour rim, field-tinted top) so every piece on the track
+// reads as "whose it is".
 import type { ComponentType, ReactNode } from 'react'
 import { Baked } from './bake'
 import { Chibi, Cape, Glasses, Hair, Headband, Spikes, type Pose } from './Chibi'
-import { Bx, Co, Cy, Label, Sp, mat } from './parts'
+import { Bx, Co, Cy, Label, Sp, mat, mix } from './parts'
 
 const BLACK = '#17171a'
 const GOLD = '#e8b923'
@@ -2055,9 +2056,11 @@ export function CharacterFigure({ id, color, scale = 1 }: CharacterFigureProps) 
   return (
     <group scale={scale}>
       <Baked cacheKey={`${id ?? ''}|${color}`}>
-        <Cy s={[0.27, 0.05]} p={[0, 0.025, 0]} c={color} rough={0.5} />
-        <Cy s={[0.29, 0.015]} p={[0, 0.007, 0]} c="#2b2418" rough={0.8} shadow={false} />
-        <group position={[0, 0.05, 0]}>
+        {/* base in the stable's look: lacquered seat-colour plinth with a field-tinted top */}
+        <Cy s={[0.38, 0.02]} p={[0, 0.01, 0]} c="#2b2418" rough={0.8} shadow={false} />
+        <Cy s={[0.36, 0.09]} p={[0, 0.065, 0]} c={color} rough={0.35} coat={0.7} />
+        <Cy s={[0.29, 0.012]} p={[0, 0.112, 0]} c={mix(color, '#f3ead6', 0.55)} rough={0.5} shadow={false} />
+        <group position={[0, 0.118, 0]}>
           <Model color={color} />
         </group>
       </Baked>
