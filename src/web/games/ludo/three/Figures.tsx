@@ -486,6 +486,141 @@ function Spiderman() {
   )
 }
 
+// --- k-pop ------------------------------------------------------------------------------------
+
+/** Handheld microphone (arm-local: extends along the held hand). */
+function Mic({ c = '#2b2b30' }: { c?: string }) {
+  return (
+    <group position={[0, -0.03, 0]}>
+      <Cy s={[0.016, 0.12]} p={[0, -0.03, 0]} c={c} />
+      <Sp s={0.034} p={[0, -0.1, 0]} c="#b9c0c8" metal={0.7} rough={0.35} />
+    </group>
+  )
+}
+
+/** Dark sunglasses (head-local). */
+function Shades({ c = '#111114' }: { c?: string }) {
+  return (
+    <>
+      <Bx s={[0.07, 0.04, 0.012]} p={[-0.055, 0.015, 0.146]} c={c} rough={0.2} shadow={false} />
+      <Bx s={[0.07, 0.04, 0.012]} p={[0.055, 0.015, 0.146]} c={c} rough={0.2} shadow={false} />
+      <Bx s={[0.05, 0.01, 0.01]} p={[0, 0.025, 0.15]} c={c} shadow={false} />
+    </>
+  )
+}
+
+/** Small flower pin on the chest (torso-local). */
+function Daisy({ p }: { p: [number, number, number] }) {
+  return (
+    <group position={p}>
+      {[0, 1, 2, 3, 4].map((i) => (
+        <Sp key={i} s={[0.018, 0.018, 0.006]} p={[Math.cos((i * 2 * Math.PI) / 5) * 0.022, Math.sin((i * 2 * Math.PI) / 5) * 0.022, 0]} c="#ffffff" shadow={false} />
+      ))}
+      <Sp s={[0.014, 0.014, 0.008]} p={[0, 0, 0.004]} c={GOLD} shadow={false} />
+    </group>
+  )
+}
+
+function GDragon() {
+  return (
+    <Chibi
+      top="#141418"
+      bottom="#1f1f25"
+      shoes="#f2f2f2"
+      head={
+        <>
+          <Hair c="#f3e3a1" />
+          <Bx s={[0.2, 0.05, 0.06]} p={[0.02, 0.09, 0.1]} r={[0.3, 0, -0.25]} c="#f3e3a1" rough={0.85} />
+          <Shades />
+        </>
+      }
+      chest={
+        <>
+          <Bx s={[0.07, 0.2, 0.008]} p={[0, 0.02, 0]} c="#2e2e36" />
+          <Daisy p={[-0.075, 0.06, 0.008]} />
+        </>
+      }
+      right="forward"
+      rightItem={<Mic />}
+    />
+  )
+}
+
+function Taeyang() {
+  return (
+    <Chibi
+      top="#f4f4f4"
+      bottom="#2c2c34"
+      sleeve="#f1c7a1"
+      shoes="#111111"
+      head={
+        <>
+          <Sp s={[0.152, 0.13, 0.152]} p={[0, 0.03, -0.03]} c="#2a2a2e" rough={0.9} />
+          <Spikes
+            c="#17171a"
+            list={[
+              [0, 0.14, 0.06, 0.3, 0, 0.1],
+              [0, 0.15, 0, 0, 0, 0.12],
+              [0, 0.13, -0.07, -0.3, 0, 0.1],
+            ]}
+          />
+        </>
+      }
+      chest={<Bx s={[0.14, 0.018, 0.01]} p={[0, 0.08, 0]} r={[0, 0, 0.15]} c={GOLD} metal={0.7} rough={0.3} />}
+      right="up"
+      left="forward"
+      leftItem={<Mic />}
+    />
+  )
+}
+
+function Daesung() {
+  return (
+    <Chibi
+      top="#2a2f45"
+      bottom="#2a2f45"
+      shoes={BLACK}
+      head={
+        <>
+          <Hair c="#4a3020" />
+          <Bx s={[0.07, 0.012, 0.01]} p={[0, -0.05, 0.142]} c="#7a2a2a" shadow={false} />
+        </>
+      }
+      chest={
+        <>
+          <Bx s={[0.07, 0.2, 0.008]} p={[0, 0.03, 0]} c="#f6f6f6" />
+          <Bx s={[0.06, 0.03, 0.014]} p={[0, 0.115, 0.004]} c="#c1121f" />
+        </>
+      }
+      right="forward"
+      rightItem={<Mic />}
+      left="wide"
+    />
+  )
+}
+
+function Top() {
+  return (
+    <Chibi
+      top="#3b2a4f"
+      bottom="#1b1b22"
+      shoes={BLACK}
+      head={
+        <>
+          <Hair c="#6d4aa3" y={0.04} />
+          <Bx s={[0.17, 0.035, 0.09]} p={[0, 0.12, 0.04]} r={[0.2, 0, 0]} c="#6d4aa3" rough={0.85} />
+          <Shades c="#1a1030" />
+        </>
+      }
+      chest={<Bx s={[0.07, 0.2, 0.008]} p={[0, 0.03, 0]} c="#d9d2e6" />}
+      body={<Cape c="#2a1d3a" len={0.42} w={0.3} />}
+      right="hip"
+      left="forward"
+      leftItem={<Mic />}
+    />
+  )
+}
+
 // --- horse ------------------------------------------------------------------------------------
 
 /** Plain horse piece, painted in the seat colour. */
@@ -528,6 +663,10 @@ export const FIGURES: Readonly<Record<string, ComponentType<FigureProps>>> = {
   jensen: Jensen,
   kratos: Kratos,
   spiderman: Spiderman,
+  gdragon: GDragon,
+  taeyang: Taeyang,
+  daesung: Daesung,
+  top: Top,
   horse: HorseFigure,
 }
 

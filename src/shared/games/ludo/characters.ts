@@ -34,5 +34,10 @@ export const LUDO_CHARACTERS: ReadonlyArray<MemberChoiceOption> = [
   { id: 'jensen', label: 'Jensen Huang', badge: 'JH', effect: 'rocket', color: '#76b900' },
   { id: 'kratos', label: 'Kratos', badge: 'KR', effect: 'skill', color: '#9f1239' },
   { id: 'spiderman', label: 'Spider-Man', badge: 'SP', effect: 'skill', color: '#e11d48' },
+  // K-pop group members.
+  { id: 'gdragon', label: 'G-Dragon', badge: 'GD', effect: 'skill', color: '#a3e635' },
+  { id: 'taeyang', label: 'Taeyang', badge: 'TY', effect: 'rocket', color: '#ea580c' },
+  { id: 'daesung', label: 'Daesung', badge: 'DS', effect: 'ball', color: '#fde047' },
+  { id: 'top', label: 'T.O.P', badge: 'TOP', effect: 'skill', color: '#7c3aed' },
   { id: 'horse', label: 'Ngựa', badge: 'NG', effect: 'ball', color: '#c08457' },
 ]
