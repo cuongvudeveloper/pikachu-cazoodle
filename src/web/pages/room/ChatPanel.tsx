@@ -241,7 +241,28 @@ export function ChatPanel({
               {panel === 'gif' ? <GifPicker onPick={(url) => void send(`gif:${url}`)} /> : <EmojiPicker onPick={insertEmoji} />}
             </div>
           )}
-          <div className="flex items-end gap-2">
+          {/* full-width composer, actions underneath */}
+          <label htmlFor={`chat-input-${roomId}`} className="sr-only">
+            Tin nhắn
+          </label>
+          <textarea
+            ref={inputRef}
+            id={`chat-input-${roomId}`}
+            value={text}
+            rows={1}
+            maxLength={CHAT_MAX}
+            autoComplete="off"
+            placeholder="Nhắn gì đó... (Shift+Enter để xuống dòng)"
+            onChange={(e) => setText(e.target.value)}
+            onKeyDown={(e) => {
+              // Enter sends, Shift+Enter breaks the line; never while an IME (Telex/VNI) is composing.
+              if (e.key !== 'Enter' || e.shiftKey || e.nativeEvent.isComposing) return
+              e.preventDefault()
+              if (text.trim() && !sending) void send()
+            }}
+            className="max-h-28 min-h-10 block w-full resize-none rounded-control border border-ink-600 bg-ink-900 px-3 py-2 text-sm leading-5 text-paper-50 placeholder:text-paper-400 focus:border-brass-400 focus:outline-none"
+          />
+          <div className="mt-2 flex items-center gap-1">
             <button
               type="button"
               aria-label="Chọn biểu tượng cảm xúc"
@@ -260,35 +281,13 @@ export function ChatPanel({
             >
               GIF
             </button>
-            <label htmlFor={`chat-input-${roomId}`} className="sr-only">
-              Tin nhắn
-            </label>
-            <textarea
-              ref={inputRef}
-              id={`chat-input-${roomId}`}
-              value={text}
-              rows={1}
-              maxLength={CHAT_MAX}
-              autoComplete="off"
-              placeholder="Nhắn gì đó... (Shift+Enter để xuống dòng)"
-              onChange={(e) => setText(e.target.value)}
-              onKeyDown={(e) => {
-                // Enter sends, Shift+Enter breaks the line; never while an IME (Telex/VNI) is composing.
-                if (e.key !== 'Enter' || e.shiftKey || e.nativeEvent.isComposing) return
-                e.preventDefault()
-                if (text.trim() && !sending) void send()
-              }}
-              className="max-h-28 min-h-10 min-w-0 flex-1 resize-none rounded-control border border-ink-600 bg-ink-900 px-3 py-2 text-sm leading-5 text-paper-50 placeholder:text-paper-400 focus:border-brass-400 focus:outline-none"
-            />
+            <span className="ml-auto pr-1 text-xs text-paper-400" aria-live="polite">
+              {text.length > CHAT_MAX - 60 ? `${text.length}/${CHAT_MAX}` : ''}
+            </span>
             <IconButton type="submit" label="Gửi tin nhắn" disabled={!text.trim() || sending} className="bg-brass-400 text-ink-950 hover:bg-brass-300 hover:text-ink-950">
               {sending ? <Spinner size={16} /> : <SendIcon size={18} />}
             </IconButton>
           </div>
-          {text.length > CHAT_MAX - 60 && (
-            <p className="mt-1 text-right text-xs text-paper-400">
-              {text.length}/{CHAT_MAX}
-            </p>
-          )}
         </form>
       )}
     </section>
