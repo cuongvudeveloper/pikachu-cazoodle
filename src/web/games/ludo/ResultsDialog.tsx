@@ -33,12 +33,19 @@ export function ResultsDialog({ open, onClose, state, infos, myUsername }: { ope
           </tr>
         </thead>
         <tbody className="divide-y divide-ink-700">
-          {ranking.map((row) => {
+          {ranking.map((row, index) => {
             const info = infos.find((i) => i.seat.username === row.username)
             if (!info) return null
             return (
-              <tr key={row.username}>
-                <td className="py-2.5 pr-2 font-display text-lg font-bold text-brass-300">#{row.placement}</td>
+              <tr key={row.username} className="ludo-row-in" style={{ animationDelay: `${0.15 + index * 0.08}s` }}>
+                <td className="py-2.5 pr-2 font-display text-lg font-bold text-brass-300">
+                  #{row.placement}
+                  {row.placement === 1 && (
+                    <span aria-hidden="true" className="ludo-trophy ml-1 text-base">
+                      ★
+                    </span>
+                  )}
+                </td>
                 <td className="py-2.5">
                   <span className="flex items-center gap-3">
                     <HorseIcon color={info.color} className="size-6" />

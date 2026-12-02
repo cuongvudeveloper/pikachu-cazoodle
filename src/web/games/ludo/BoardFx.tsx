@@ -1,12 +1,12 @@
 // Finish effects (position-driven) and the kick ("đá") effect (driven by useKickSequence).
 import { useEffect, useRef, useState, type CSSProperties } from 'react'
-import { LUDO_HOME_START, type LudoState } from '../../../shared/games/ludo/types'
+import { LUDO_HOME_START, LUDO_STABLE, type LudoState } from '../../../shared/games/ludo/types'
 import { positionPoint, type Point } from './geometry'
 import { KICK_IMPACT_S, kickStyle, type ActiveKick } from './kick'
 import type { SeatInfo } from './seats'
 import { horseKey } from './useTokenWalk'
 
-export type Fx = { id: number; kind: 'finish'; at: Point; color: string }
+export type Fx = { id: number; kind: 'finish' | 'enter'; at: Point; color: string; label?: string }
 
 const FX_LIFETIME_MS = 1200
 
@@ -43,8 +43,12 @@ export function useBoardFx(state: LudoState, infos: SeatInfo[], viewSeat: number
       s.horses.forEach((pos, h) => {
         const was = before[horseKey(s.seat, h)]
         if (was === undefined || was === pos) return
-        if (pos >= LUDO_HOME_START && was < LUDO_HOME_START && info) {
-          fresh.push({ id: nextId.current++, kind: 'finish', at: positionPoint(s.seat, pos, h, viewSeat), color: info.color })
+        if (!info) return
+        const at = positionPoint(s.seat, pos, h, viewSeat)
+        if (pos >= LUDO_HOME_START && pos > was) {
+          fresh.push({ id: nextId.current++, kind: 'finish', at, color: info.color, label: `Bậc ${pos - LUDO_HOME_START + 1}` })
+        } else if (was === LUDO_STABLE && pos >= 0) {
+          fresh.push({ id: nextId.current++, kind: 'enter', at, color: info.color })
         }
       })
     }
@@ -158,12 +162,30 @@ function KickFx({ active, viewSeat }: { active: ActiveKick; viewSeat: number }) 
 
 const BURST = [0, 60, 120, 180, 240, 300].map((deg) => ({ dx: Math.cos((deg * Math.PI) / 180) * 0.9, dy: Math.sin((deg * Math.PI) / 180) * 0.9 }))
 
-function FinishFx({ fx }: { fx: Extract<Fx, { kind: 'finish' }> }) {
+function FinishFx({ fx }: { fx: Fx }) {
   return (
     <g transform={`translate(${fx.at.x} ${fx.at.y})`} pointerEvents="none">
       <circle className="ludo-ring" r={0.45} fill="none" stroke="#f0d28a" strokeWidth={0.1} />
       {BURST.map((b, i) => (
         <circle key={i} className="ludo-burst" r={0.09} fill={i % 2 ? '#f0d28a' : fx.color} style={vars({ '--dx': `${b.dx}px`, '--dy': `${b.dy}px` })} />
+      ))}
+      {fx.label && (
+        <text className="ludo-rise" y={-0.7} textAnchor="middle" fontSize={0.42} fontWeight={900} fill="#fff6d6" stroke="#7a5a14" strokeWidth={0.1} paintOrder="stroke">
+          {fx.label}
+        </text>
+      )}
+    </g>
+  )
+}
+
+/** A horse leaving its stable: a coloured shock ring and dust puffs on the start square. */
+function EnterFx({ fx }: { fx: Fx }) {
+  return (
+    <g transform={`translate(${fx.at.x} ${fx.at.y})`} pointerEvents="none">
+      <circle className="ludo-flash" r={0.7} fill={fx.color} fillOpacity={0.5} />
+      <circle className="ludo-ring" r={0.5} fill="none" stroke={fx.color} strokeWidth={0.14} />
+      {SPARKS.map((b, i) => (
+        <circle key={i} className="ludo-burst" r={0.07} fill={i % 2 ? '#fffaf0' : fx.color} style={vars({ '--dx': `${b.dx * 0.6}px`, '--dy': `${b.dy * 0.6}px` })} />
       ))}
     </g>
   )
@@ -172,9 +194,7 @@ function FinishFx({ fx }: { fx: Extract<Fx, { kind: 'finish' }> }) {
 export function BoardFxLayer({ fx, kick, viewSeat }: { fx: Fx[]; kick: ActiveKick | null; viewSeat: number }) {
   return (
     <g aria-hidden="true">
-      {fx.map((f) => (
-        <FinishFx key={f.id} fx={f} />
-      ))}
+      {fx.map((f) => (f.kind === 'enter' ? <EnterFx key={f.id} fx={f} /> : <FinishFx key={f.id} fx={f} />))}
       {kick && <KickFx key={kick.kick.id} active={kick} viewSeat={viewSeat} />}
     </g>
   )

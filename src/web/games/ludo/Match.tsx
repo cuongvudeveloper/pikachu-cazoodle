@@ -14,6 +14,7 @@ import { useFreshestState } from './freshest'
 import { HorseIcon } from './HorsePiece'
 import { BookIcon, LogIcon, SpeakerIcon } from './icons'
 import { LudoStyles } from './LudoStyles'
+import { Ambient, MatchFx } from './MatchFx'
 import { actionOf, toBoardMoves } from './moves'
 import { ResultsDialog } from './ResultsDialog'
 import { RulesModal } from './RulesModal'
@@ -148,6 +149,7 @@ export default function LudoMatch({ room, serverNow, me, refresh, onRoomUpdate, 
       style={{ background: 'radial-gradient(ellipse at 50% 30%, #5a1620 0%, #17060a 75%)' }}
     >
       <LudoStyles />
+      <Ambient reduced={reduced} />
       {view === '3d' ? (
         // The 3D table fills the whole screen; the dice are thrown onto it.
         <div className="absolute inset-0">
@@ -184,8 +186,11 @@ export default function LudoMatch({ room, serverNow, me, refresh, onRoomUpdate, 
 
       <TurnHud
         state={state}
+        infos={infos}
         turn={turn}
         mine={mine}
+        turnSeconds={settings.turnSeconds}
+        reducedMotion={reduced}
         legalCount={legal.length}
         dice={state.dice}
         diceCount={diceCount}
@@ -196,6 +201,7 @@ export default function LudoMatch({ room, serverNow, me, refresh, onRoomUpdate, 
         now={now}
         onRoll={roll}
       />
+      <MatchFx state={state} infos={infos} me={me?.username ?? null} reduced={reduced} nameOf={nameOf} />
       {lastEvent && (
         <p aria-live="polite" className="sr-only">
           {describeEvent(lastEvent, nameOf)}

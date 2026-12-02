@@ -1,9 +1,10 @@
+import { useEffect, useRef, type CSSProperties } from 'react'
 import { useSecondsLeft } from '../../ui/Countdown'
 import { cx } from '../../lib/cx'
-import { LUDO_MAX_EXTRA_TURNS, type LudoDie, type LudoState } from '../../../shared/games/ludo/types'
+import { LUDO_MAX_EXTRA_TURNS, LUDO_WIN_PROGRESS, type LudoDie, type LudoState } from '../../../shared/games/ludo/types'
 import { Dice } from './Dice'
-import { RollIcon, TimerIcon } from './icons'
-import type { SeatInfo } from './seats'
+import { RollIcon } from './icons'
+import { textOn, type SeatInfo } from './seats'
 
 export interface HudStatus {
   text: string
@@ -22,8 +23,78 @@ export function hudStatus(state: LudoState, turn: SeatInfo | undefined, mine: Se
   return { text: mine ? 'Lượt đối thủ' : 'Đang xem ván đấu', tone: 'wait' }
 }
 
+/** 0..1: how close a seat is to winning (every horse on home step 3 or higher). */
+export function seatProgress(horses: readonly number[]): number {
+  const cap = LUDO_WIN_PROGRESS + 1
+  const sum = horses.reduce((acc, pos) => acc + Math.min(Math.max(pos + 1, 0), cap), 0)
+  return horses.length ? sum / (horses.length * cap) : 0
+}
+
+const RING_R = 9
+const RING_LEN = 2 * Math.PI * RING_R
+
+/** Countdown ring around the seconds left; shakes in the last five seconds. */
+function TimerRing({ seconds, total }: { seconds: number; total: number }) {
+  const urgent = seconds <= 5
+  const frac = total > 0 ? Math.min(1, seconds / total) : 0
+  return (
+    <span role="timer" aria-label={`Còn ${seconds} giây`} className={cx('relative grid size-9 shrink-0 place-items-center', urgent && 'ludo-urgent')}>
+      <svg viewBox="0 0 24 24" className="ludo-timer-ring absolute inset-0 -rotate-90" aria-hidden="true">
+        <circle cx={12} cy={12} r={RING_R} fill="none" stroke="#5c1f28" strokeWidth={3} />
+        <circle
+          className="ludo-timer-arc"
+          cx={12}
+          cy={12}
+          r={RING_R}
+          fill="none"
+          stroke={urgent ? '#fb7185' : '#f5c842'}
+          strokeWidth={3}
+          strokeLinecap="round"
+          strokeDasharray={RING_LEN}
+          strokeDashoffset={RING_LEN * (1 - frac)}
+        />
+      </svg>
+      <span className={cx('relative text-xs font-bold tabular-nums', urgent ? 'text-rose-300' : 'text-[#f5c842]')}>{seconds}</span>
+    </span>
+  )
+}
+
+/** One chip per player: badge, progress bar; the player to act glows. */
+function PlayerStrip({ infos, turnIdx, over }: { infos: SeatInfo[]; turnIdx: number; over: boolean }) {
+  return (
+    <ul aria-label="Tiến độ người chơi" className="mb-2.5 flex gap-1.5">
+      {infos.map((info) => {
+        const active = !over && info.idx === turnIdx
+        const pct = Math.round(seatProgress(info.seat.horses) * 100)
+        return (
+          <li
+            key={info.idx}
+            title={`${info.name}: ${pct}%`}
+            className={cx('flex min-w-0 flex-1 items-center gap-1.5 rounded-full bg-black/30 py-0.5 pl-0.5 pr-2 transition', active && 'ludo-chip-active bg-black/50', info.seat.eliminated && 'opacity-40')}
+            style={{ '--c': info.color } as CSSProperties}
+          >
+            <span
+              className={cx('grid size-5 shrink-0 place-items-center rounded-full text-[9px] font-black ring-1 ring-white/70 transition-transform', active && 'scale-110')}
+              style={{ backgroundColor: info.color, color: textOn(info.color) }}
+            >
+              {info.badge.slice(0, 2)}
+            </span>
+            <span className="h-1.5 min-w-0 flex-1 overflow-hidden rounded-full bg-white/15">
+              <span className="ludo-progress-fill block h-full rounded-full" style={{ width: `${pct}%`, backgroundColor: info.color }} />
+            </span>
+          </li>
+        )
+      })}
+    </ul>
+  )
+}
+
 export interface TurnHudProps {
   state: LudoState
+  infos: SeatInfo[]
+  /** Time limit per action (seconds), the full length of the timer ring. */
+  turnSeconds: number
+  reducedMotion: boolean
   turn: SeatInfo | undefined
   mine: SeatInfo | undefined
   legalCount: number
@@ -41,10 +112,26 @@ export interface TurnHudProps {
 }
 
 /** Small floating control: whose colour plays, status, turn timer, the roll button and (2D only) the dice. */
-export function TurnHud({ state, turn, mine, legalCount, dice, diceCount, showDice, spins, canRoll, busy, now, onRoll }: TurnHudProps) {
+export function TurnHud({ state, infos, turnSeconds, reducedMotion, turn, mine, legalCount, dice, diceCount, showDice, spins, canRoll, busy, now, onRoll }: TurnHudProps) {
   const seconds = useSecondsLeft(state.deadline, now)
   const status = hudStatus(state, turn, mine, legalCount)
-  const urgent = seconds !== null && seconds <= 5
+  const diceRef = useRef<HTMLDivElement>(null)
+
+  // The dice jump while they tumble (Web Animations; skipped where unsupported or reduced).
+  useEffect(() => {
+    const el = diceRef.current
+    if (!el || reducedMotion || spins === 0 || typeof el.animate !== 'function') return
+    el.animate(
+      [
+        { transform: 'translateY(0) scale(1)' },
+        { transform: 'translateY(-18px) scale(1.15)', offset: 0.35 },
+        { transform: 'translateY(0) scale(0.92, 1.08)', offset: 0.7 },
+        { transform: 'translateY(-4px) scale(1.04)', offset: 0.85 },
+        { transform: 'translateY(0) scale(1)' },
+      ],
+      { duration: 700, easing: 'ease-out' },
+    )
+  }, [spins, reducedMotion])
   const bonus = state.phase === 'roll' && state.extraTurns > 0 && !!turn
   const ready = canRoll && !busy
 
@@ -53,26 +140,21 @@ export function TurnHud({ state, turn, mine, legalCount, dice, diceCount, showDi
       aria-label="Lượt chơi"
       className="ludo-hud z-20 rounded-2xl border border-[#5c1f28] bg-[#17060a]/80 p-3 text-[#fbeee6] shadow-2xl backdrop-blur"
     >
+      {infos.length > 0 && <PlayerStrip infos={infos} turnIdx={state.turn} over={state.phase === 'over'} />}
       <div className="flex items-center gap-2">
-        {turn && <span aria-hidden="true" className="size-3.5 shrink-0 rounded-full ring-2 ring-white/70" style={{ backgroundColor: turn.color }} />}
-        <span aria-live="polite" className="flex-1 text-sm font-semibold">
-          {status.text}
-        </span>
-        {seconds !== null && state.phase !== 'over' && (
-          <span
-            role="timer"
-            aria-label={`Còn ${seconds} giây`}
-            className={cx('flex items-center gap-1 text-sm font-bold tabular-nums', urgent ? 'text-rose-400' : 'text-[#f5c842]')}
-          >
-            <TimerIcon size={14} /> {seconds}s
+        {turn && <span aria-hidden="true" className="size-3.5 shrink-0 rounded-full ring-2 ring-white/70 transition-colors duration-500" style={{ backgroundColor: turn.color }} />}
+        <span aria-live="polite" className="flex-1 overflow-hidden text-sm font-semibold">
+          <span key={status.text} className="ludo-status block">
+            {status.text}
           </span>
-        )}
+        </span>
+        {seconds !== null && state.phase !== 'over' && <TimerRing seconds={seconds} total={turnSeconds} />}
       </div>
       {turn && state.phase !== 'over' && <p className="mt-0.5 truncate pl-5 text-xs text-[#e3b9ad]">Đang chơi: {turn.name}</p>}
       {bonus && <p className="pl-5 text-xs text-[#e3b9ad]">Được gieo thêm lượt ({state.extraTurns}/{LUDO_MAX_EXTRA_TURNS})</p>}
       <div className="mt-2.5 flex items-center gap-3">
         {showDice && (
-          <div className="flex gap-2">
+          <div ref={diceRef} className="flex gap-2">
             {Array.from({ length: diceCount }, (_, i) => (
               <Dice key={i} value={dice[i]?.value ?? null} spins={spins} second={i === 1} dimmed={!dice[i] || state.phase === 'roll' || dice[i].used} />
             ))}

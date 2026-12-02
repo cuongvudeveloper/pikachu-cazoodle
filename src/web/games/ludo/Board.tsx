@@ -277,11 +277,26 @@ export function Board({ state, infos, viewSeat, legalMoves, busy, reducedMotion,
         )
       })}
 
-      {/* Centre: four triangles, one per home column */}
+      {/* Centre: four triangles, one per home column; the active player's one breathes */}
       <g>
+        {turnInfo && state.phase !== 'over' && (
+          <circle className="ludo-centre-glow" cx={7.5} cy={7.5} r={0.78} fill="none" stroke={turnInfo.color} strokeWidth={0.08} strokeDasharray="0.18 0.14" strokeOpacity={0.9} pointerEvents="none" />
+        )}
         {[0, 1, 2, 3].map((seatNo) => {
           const info = seatInfoByNo(seatNo)
-          return <polygon key={seatNo} points={centerTriangle(seatNo, viewSeat)} fill={info?.color ?? UNUSED} fillOpacity={info ? 1 : 0.35} stroke="#fffaf0" strokeWidth={0.05} strokeLinejoin="round" />
+          const active = !!info && info.idx === state.turn && state.phase !== 'over'
+          return (
+            <polygon
+              key={seatNo}
+              className={active ? 'ludo-tri-active' : undefined}
+              points={centerTriangle(seatNo, viewSeat)}
+              fill={info?.color ?? UNUSED}
+              fillOpacity={info ? 1 : 0.35}
+              stroke="#fffaf0"
+              strokeWidth={0.05}
+              strokeLinejoin="round"
+            />
+          )
         })}
       </g>
 
@@ -332,6 +347,15 @@ export function Board({ state, infos, viewSeat, legalMoves, busy, reducedMotion,
                 </KnockFlight>
               ) : isAttacker ? (
                 <g className="ludo-lunge" style={lungeVars(kick.kick.dir, t.seatNo, kick.kick.to, t.horse, viewSeat)}>
+                  <HorsePiece color={t.info.color} />
+                </g>
+              ) : isWalking ? (
+                // Re-keyed on every square so the hop replays once per step.
+                <g key={`hop-${t.pos}`} className="ludo-hop">
+                  <HorsePiece color={t.info.color} />
+                </g>
+              ) : t.info.idx === state.turn && state.phase !== 'over' ? (
+                <g className="ludo-bob" style={{ animationDelay: `${t.horse * -0.4}s` }}>
                   <HorsePiece color={t.info.color} />
                 </g>
               ) : (
