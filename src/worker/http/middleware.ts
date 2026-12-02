@@ -8,14 +8,15 @@ export function isHttps(url: string): boolean {
 }
 
 // The SPA is a Vite build: bundled scripts and CSS from the same origin, inline styles for
-// component libraries, data: images, same-origin media (sounds) and API calls.
+// component libraries, data: images, same-origin media (sounds) and API calls, plus the
+// Cloudflare Web Analytics beacon that Cloudflare injects into the HTML at the edge.
 export const CONTENT_SECURITY_POLICY = [
   "default-src 'self'",
-  "script-src 'self'",
+  "script-src 'self' https://static.cloudflareinsights.com",
   "style-src 'self' 'unsafe-inline'",
   "img-src 'self' data: https://media.giphy.com https://*.giphy.com",
   "media-src 'self'",
-  "connect-src 'self'",
+  "connect-src 'self' https://cloudflareinsights.com",
   "font-src 'self'",
   "object-src 'none'",
   "base-uri 'self'",

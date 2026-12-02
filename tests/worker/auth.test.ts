@@ -89,7 +89,7 @@ describe('http guards', () => {
     const res = await new Client().get('/api/nope')
     expect(res.status).toBe(404)
     expect(res.body).toEqual({ error: 'not_found' })
-    expect(res.headers.get('content-security-policy')).toContain("script-src 'self'")
+    expect(res.headers.get('content-security-policy')).toContain("script-src 'self' https://static.cloudflareinsights.com")
     expect(res.headers.get('content-security-policy')).toContain("frame-ancestors 'none'")
     expect(res.headers.get('strict-transport-security')).toBeTruthy()
     expect(res.headers.get('x-content-type-options')).toBe('nosniff')

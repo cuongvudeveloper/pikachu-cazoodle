@@ -41,12 +41,12 @@ Static files (the SPA shell and assets) get the same headers from `public/_heade
 **Content-Security-Policy** (identical in both places):
 
 ```
-default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: https://media.giphy.com https://*.giphy.com;
-media-src 'self'; connect-src 'self'; font-src 'self'; object-src 'none'; base-uri 'self';
+default-src 'self'; script-src 'self' https://static.cloudflareinsights.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: https://media.giphy.com https://*.giphy.com;
+media-src 'self'; connect-src 'self' https://cloudflareinsights.com; font-src 'self'; object-src 'none'; base-uri 'self';
 form-action 'self'; frame-ancestors 'none'
 ```
 
-`'unsafe-inline'` is allowed for styles only.
+`'unsafe-inline'` is allowed for styles only. `static.cloudflareinsights.com` (script) and `cloudflareinsights.com` (beacon POST) are allowed for the Cloudflare Web Analytics script that Cloudflare injects at the edge.
 
 ## Rate limits
 
