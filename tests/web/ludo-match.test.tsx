@@ -121,12 +121,22 @@ describe('Ludo match', () => {
     expect(list.textContent).toContain('user2 hết giờ, máy đi thay')
   })
 
-  it('opens the rules modal with the active settings', () => {
+  it('opens the guide with controls and the active settings', () => {
     mount(build({ deadline: NOW + 30_000 }))
-    fireEvent.click(screen.getByRole('button', { name: /Luật chơi/ }))
-    expect(screen.getByRole('dialog', { name: 'Luật của phòng này' })).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: /Hướng dẫn chơi/ }))
+    expect(screen.getByRole('dialog', { name: 'Hướng dẫn chơi' })).toBeTruthy()
+    expect(screen.getByText('Cách thao tác')).toBeTruthy()
+    expect(screen.getByText('Gieo xúc xắc')).toBeTruthy()
     expect(screen.getByText('Gieo được 6')).toBeTruthy()
     expect(screen.getByText('Giới hạn thời gian mỗi lượt (giây)')).toBeTruthy()
+  })
+
+  it('shows a what-to-do hint only on the viewer\'s own turn', () => {
+    mount(build({ deadline: NOW + 30_000 }), 1)
+    expect(screen.getByText(/Bấm nút Gieo hoặc nhấn phím Space/)).toBeTruthy()
+    cleanup()
+    mount(build({ deadline: NOW + 30_000 }), 2)
+    expect(screen.queryByText(/Bấm nút Gieo/)).toBeNull()
   })
 
   it('describes every event type', () => {

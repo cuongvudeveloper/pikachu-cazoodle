@@ -219,8 +219,8 @@ export default function LudoMatch({ room, serverNow, me, refresh, onRoomUpdate, 
         <button type="button" className={HEADER_BTN} aria-pressed={logOpen} aria-label="Diễn biến" onClick={() => setLogOpen((x) => !x)}>
           <LogIcon /> <span className="hidden sm:inline">Diễn biến</span>
         </button>
-        <button type="button" className={HEADER_BTN} aria-label="Luật chơi" onClick={() => setRulesOpen(true)}>
-          <BookIcon /> <span className="hidden sm:inline">Luật chơi</span>
+        <button type="button" className={HEADER_BTN} aria-label="Hướng dẫn chơi" onClick={() => setRulesOpen(true)}>
+          <BookIcon /> <span className="hidden sm:inline">Hướng dẫn</span>
         </button>
       </header>
 

@@ -70,7 +70,7 @@ The rules are those of the Vietnamese board game as implemented by the reference
 
 ## Characters
 
-Cosmetic characters (see `characters.ts`). They are unique per room and have no effect on the rules. The 3D board draws a low-poly toy figure per character (`src/web/games/ludo/three/Figures.tsx`; a test checks that every selectable id has one). The roster includes footballers, anime, business, superhero and K-pop picks (G-Dragon, Taeyang, Daesung, T.O.P), plus the plain horse.
+Cosmetic characters (see `characters.ts`). They are unique per room and have no effect on the rules. The 3D board draws a low-poly toy figure per character (`src/web/games/ludo/three/Figures.tsx`; a test checks that every selectable id has one). The roster includes footballers, anime, business, superhero and K-pop picks (G-Dragon, Taeyang, Daesung, T.O.P), plus the plain horse. Each figure carries the character's trademarks, not just outfit colours: a signature prop or effect (ball, Rasengan, Chidori, shield, hammer, lasso, mic, wine glass, toy car...), facial details (beard, iris colour, eye-smile, grin) and a trademark pose.
 
 ## Client presentation
 
@@ -79,6 +79,7 @@ Source: `src/web/games/ludo/`. None of this affects the rules. The server stays 
 - **Views.** A full-screen match with a 2D board or a 3D table (toggle in the header). In 3D the dice are thrown onto the roller's stable, and each stable shows a name plate with the player's name and, below it, the chosen character.
 - **Animation order** (`playback.ts`). Accepted states are played one at a time. The next snapshot is shown only after the previous one's dice tumble, horse walk and kick have finished. A snapshot that holds both a roll and its move (a timeout auto-play, or a fast opponent between two polls) is split: dice first, then the walk. While anything is still animating, the viewer cannot roll or move, and move hints stay hidden.
 - **Kick ("đá").** The victim stays on its square until the attacker arrives (`kick.ts`). Then a centred card names who kicked whom (with their characters), and the victim flies back to its stable.
+- **Guidance.** The turn panel shows a one-line "what to do now" hint on the viewer's own turn (`hudHint` in `TurnHud.tsx`). The header's "Hướng dẫn" button opens `RulesModal.tsx`: controls (roll button or Space/Enter, click a lit horse or a marked target, keys 1-4, 3D camera drag/zoom, toolbar), the basic rules, and the room's active settings. Keep its control list in sync with `Match.tsx`, `Board.tsx` and `Board3D.tsx`.
 - **Forced move.** When a roll leaves exactly one legal move, the client plays it automatically shortly after the dice settle. The server still validates it like any other move.
 
 ## Authority and anti-cheat

@@ -23,6 +23,15 @@ export function hudStatus(state: LudoState, turn: SeatInfo | undefined, mine: Se
   return { text: mine ? 'Lượt đối thủ' : 'Đang xem ván đấu', tone: 'wait' }
 }
 
+/** One-line "what to do now" tip for the viewer, or null when it is not their move. */
+export function hudHint(state: LudoState, turn: SeatInfo | undefined, mine: SeatInfo | undefined, legalCount: number): string | null {
+  if (state.phase === 'over' || !turn || !mine || mine.seat.eliminated || mine.idx !== turn.idx) return null
+  if (state.phase === 'roll') return 'Bấm nút Gieo hoặc nhấn phím Space để gieo xúc xắc.'
+  if (legalCount === 1) return 'Chỉ có một nước đi, máy sẽ tự đi giúp bạn.'
+  if (legalCount > 1) return 'Bấm vào ngựa đang sáng hoặc ô đích được đánh dấu. Phím 1–4 đi nhanh ngựa số tương ứng.'
+  return null
+}
+
 /** 0..1: how close a seat is to winning (every horse on home step 3 or higher). */
 export function seatProgress(horses: readonly number[]): number {
   const cap = LUDO_WIN_PROGRESS + 1
@@ -115,6 +124,7 @@ export interface TurnHudProps {
 export function TurnHud({ state, infos, turnSeconds, reducedMotion, turn, mine, legalCount, dice, diceCount, showDice, spins, canRoll, busy, now, onRoll }: TurnHudProps) {
   const seconds = useSecondsLeft(state.deadline, now)
   const status = hudStatus(state, turn, mine, legalCount)
+  const hint = hudHint(state, turn, mine, legalCount)
   const diceRef = useRef<HTMLDivElement>(null)
 
   // The dice jump while they tumble (Web Animations; skipped where unsupported or reduced).
@@ -152,6 +162,7 @@ export function TurnHud({ state, infos, turnSeconds, reducedMotion, turn, mine, 
       </div>
       {turn && state.phase !== 'over' && <p className="mt-0.5 truncate pl-5 text-xs text-[#e3b9ad]">Đang chơi: {turn.name}</p>}
       {bonus && <p className="pl-5 text-xs text-[#e3b9ad]">Được gieo thêm lượt ({state.extraTurns}/{LUDO_MAX_EXTRA_TURNS})</p>}
+      {hint && <p className="mt-1 pl-5 text-xs leading-snug text-[#f5c842]">💡 {hint}</p>}
       <div className="mt-2.5 flex items-center gap-3">
         {showDice && (
           <div ref={diceRef} className="flex gap-2">
