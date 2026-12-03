@@ -21,6 +21,9 @@ type Panel = 'chat' | 'standings' | null
 
 /** Room buttons sitting in an immersive game's own header. */
 const IMMERSIVE_BTN = 'size-8 rounded-full bg-ink-900/80 text-paper-50'
+// Immersive games draw the clock straight over their backdrop (bright ones such as Ludo's snow scene):
+// a dark pill keeps it readable whatever the scene.
+const IMMERSIVE_CLOCK = 'h-8 rounded-full bg-ink-900/80 px-2.5 shadow-md ring-1 ring-black/30 backdrop-blur-sm'
 
 /**
  * Full-bleed match: slim top bar, the game's Match component, collapsible standings and chat.
@@ -89,7 +92,7 @@ export function PlayingView({
 
   const controls = (
     <>
-      {room.endsAt !== null && <Countdown endsAt={room.endsAt} now={now} onDone={onClockDone} />}
+      {room.endsAt !== null && <Countdown endsAt={room.endsAt} now={now} onDone={onClockDone} className={immersive ? IMMERSIVE_CLOCK : undefined} />}
       {immersive && <DmButton className={IMMERSIVE_BTN} />}
       <Tooltip text="Bảng điểm">
         <IconButton label="Bảng điểm" aria-pressed={panel === 'standings'} className={cx(immersive && IMMERSIVE_BTN, panel === 'standings' && 'bg-ink-700 text-brass-300')} onClick={() => toggle('standings')}>
