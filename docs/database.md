@@ -1,6 +1,6 @@
 # Database
 
-**Last updated:** 2026-12-03
+**Last updated:** 2026-12-04
 **Source of truth:** `migrations/*.sql` (schema, CHECKs, indexes, ON DELETE rules; `0001_init.sql` holds the base schema) and `src/worker/db/*.ts` (queries).
 
 Cloudflare D1 (SQLite). Foreign keys are enforced. All times are INTEGER epoch milliseconds.
@@ -10,7 +10,7 @@ Cloudflare D1 (SQLite). Foreign keys are enforced. All times are INTEGER epoch m
 | Table | Rows are | Notes |
 |---|---|---|
 | `games` | one per game id | Seeded with `pikachu` and `ludo` (`0001`) and `olympia` (`0007`). `rooms`, `matches`, `match_participants` and `user_game_stats` reference it. |
-| `users` | an account | `username_key` is the NFKC + lowercase form used for uniqueness. `avatar_updated_at` (migration `0004`) is NULL without a profile picture, otherwise the upload time, used as the picture URL version. |
+| `users` | an account | `username_key` is the NFKC + lowercase form used for uniqueness. `avatar_updated_at` (migration `0004`) is NULL without a profile picture, otherwise the upload time, used as the picture URL version. `announcements_seen_id` (migration `0009`) is the highest announcement id the user has opened. |
 | `user_avatars` | a profile picture | One per user (migration `0004`): `mime` and the image `data` BLOB. Kept apart from `users` so user joins never load image bytes. |
 | `sessions` | a login | Keyed by the SHA-256 of the cookie token. |
 | `rooms` | a room, all states | Holds settings, game state and (Pikachu) the server-only boards. |
@@ -21,6 +21,7 @@ Cloudflare D1 (SQLite). Foreign keys are enforced. All times are INTEGER epoch m
 | `matches` | a finished room or a solo run | One row per room (unique `room_id`). |
 | `match_participants` | a user in a match | Denormalised `game_id`, `ranked`, `ended_at` for index scans. |
 | `user_game_stats` | per user and game | Aggregates and current Elo rating. |
+| `announcements` | a site-wide announcement | Migration `0009`, no foreign keys. `title` (1-200 chars) and `body` (plain text, at most 4000) are shown as written. `published_at` defaults to the insert time and is only displayed. Order and the unread badge go by `id`. Inserted by hand; see [Publish an announcement](#publish-an-announcement). |
 | `rate_limits` | one hit | Sliding-window counter for login and action limits. |
 | `olympia_questions` | a quiz question | Olympia question bank (migration `0006`), no foreign keys. `qid` is the unique source id, `round` is `KD`, `VCNV` or `VD`. `accepted_answers` and `required_keywords` (migration `0008`) are the grading keys. Loaded from `data/olympia/questions_reviewed.csv`, not by the migration; see [Seed the Olympia questions](#seed-the-olympia-questions). |
 
@@ -129,7 +130,7 @@ The sweep runs on `GET /api/rooms`, `GET /api/leaderboard/:gameId` and `GET /api
 
 ## Migrations
 
-- Migrations live in `migrations/`, applied in name order. Today there are eight: `0001_init.sql`, `0002_direct_messages.sql` (direct messages and read markers), `0003_presence_index.sql` (presence index), `0004_user_avatars.sql` (profile pictures), `0005_member_ready.sql` (waiting-room ready flag), `0006_olympia_questions.sql` (Olympia question bank, schema only), `0007_olympia_game.sql` (registers the `olympia` game) and `0008_olympia_accepted_answers.sql` (Olympia grading keys).
+- Migrations live in `migrations/`, applied in name order. Today there are nine: `0001_init.sql`, `0002_direct_messages.sql` (direct messages and read markers), `0003_presence_index.sql` (presence index), `0004_user_avatars.sql` (profile pictures), `0005_member_ready.sql` (waiting-room ready flag), `0006_olympia_questions.sql` (Olympia question bank, schema only), `0007_olympia_game.sql` (registers the `olympia` game) `0008_olympia_accepted_answers.sql` (Olympia grading keys) and `0009_announcements.sql` (announcements, the per-user seen marker and the announcements shipped so far).
 - Apply locally: `npm run db:migrate:local`. Apply to the remote database: `npm run db:migrate:remote`. Both wrap `wrangler d1 migrations apply pikachu-cazoodle`.
 - Wrangler records applied files in `d1_migrations`. Do not edit a migration that has already run; add a new numbered file.
 - A new game needs a migration that inserts its id into `games`, because `rooms.game_id` references that table. See [architecture](architecture.md#adding-a-game).
@@ -144,6 +145,17 @@ npm run db:migrate:remote && npm run db:seed:olympia:remote   # production
 ```
 
 To refresh the bank, replace the CSV and re-run the seed. Rows removed from the CSV are not deleted.
+
+### Publish an announcement
+
+There is no admin page: insert a row directly. Every signed-in user whose seen marker is below the new `id` gets the bell badge on their next poll (within 60 s); visitors keep their marker in the browser.
+
+```bash
+npx wrangler d1 execute pikachu-cazoodle --remote --command \
+  "INSERT INTO announcements (title, body) VALUES ('Tiêu đề', 'Nội dung, xuống dòng bằng char(10)')"
+```
+
+Editing a row's text does not bring the badge back; only a new row does. Deleting a row is safe.
 
 ### Reset a database
 

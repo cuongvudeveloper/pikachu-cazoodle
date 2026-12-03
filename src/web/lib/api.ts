@@ -1,6 +1,8 @@
 // Typed client for the HTTP contract in src/shared/api.ts. Every method returns the response DTO
 // or throws ApiRequestError carrying the server's machine code.
 import type {
+  AnnouncementsResponse,
+  AnnouncementsSeenBody,
   AvatarBody,
   ChatBody,
   DmBody,
@@ -200,6 +202,10 @@ export const api = {
     request<DmThreadResponse>('GET', `/dm/${userId}${qs({ after })}`, undefined, o),
   dmSend: (userId: number, b: DmBody) => request<DmPostResponse>('POST', `/dm/${userId}`, b),
   dmRead: (userId: number, upTo?: number) => request<OkResponse>('POST', `/dm/${userId}/read`, { upTo }),
+
+  // Announcements
+  announcements: (o?: RequestOptions) => request<AnnouncementsResponse>('GET', '/announcements', undefined, o),
+  announcementsSeen: (b: AnnouncementsSeenBody) => request<OkResponse>('POST', '/announcements/seen', b),
 
   // Solo
   soloResult: (gameId: GameId, b: SoloResultBody) =>

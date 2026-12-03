@@ -6,6 +6,7 @@ import { GamesProvider } from '../lib/games'
 import { cx } from '../lib/cx'
 import { Avatar, IconButton, LinkButton, ToastProvider, useToast } from '../ui'
 import { LogoutIcon, MenuIcon, SettingsIcon, UserIcon, XIcon } from '../ui/icons'
+import { AnnouncementsButton } from './AnnouncementsButton'
 import { CurrentRoomBanner } from './CurrentRoomBanner'
 import { Logo } from './Logo'
 import { DmButton } from './social/DmButton'
@@ -193,6 +194,7 @@ function Frame() {
             ))}
           </nav>
           <div className="ml-auto flex items-center gap-1">
+            <AnnouncementsButton />
             <OnlineMenu />
             <DmButton />
             <UserMenu />

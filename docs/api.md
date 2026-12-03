@@ -1,6 +1,6 @@
 # HTTP API
 
-**Last updated:** 2026-12-02
+**Last updated:** 2026-12-04
 **Source of truth:** `src/worker/routes/*.ts` (behaviour), `src/worker/http/errors.ts` (status codes), `src/shared/api.ts` (request and response types).
 
 Related: [architecture](architecture.md) (request flow), [security](security.md) (sessions, CSRF, rate limits), [gameplay](gameplay.md) (room rules behind the errors).
@@ -104,6 +104,15 @@ Chat rules are in [gameplay](gameplay.md#chat). A `GET` with `after` at or above
 | POST | `/api/dm/:userId/read` | user | `{ upTo? }` (last message id the client displayed; later messages stay unread) | `OkResponse` | `not_found`, `bad_request` (self) |
 
 A user only ever reads their own conversations: every query is scoped to the caller. Rules are in [gameplay](gameplay.md#presence-and-direct-messages).
+
+### Announcements
+
+| Method | Path | Auth | Body | Success | Notable errors |
+|---|---|---|---|---|---|
+| GET | `/api/announcements` | opt | - | `AnnouncementsResponse` (`announcements`: newest 50 by id, `seenId`: the caller's marker, `null` for visitors) | - |
+| POST | `/api/announcements/seen` | user | `{ upTo }` (highest id the client displayed) | `OkResponse` | `invalid_body` |
+
+The marker only moves forward and is capped at the newest existing id. Rows are added in D1 by hand; see [database](database.md#publish-an-announcement).
 
 ### Giphy
 

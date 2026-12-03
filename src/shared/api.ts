@@ -52,6 +52,10 @@
 //   POST   /api/dm/:userId      DmBody         user  -> DmPostResponse
 //   POST   /api/dm/:userId/read {upTo?}        user  -> OkResponse
 //
+//  Announcements (rows are inserted directly in D1 by an admin)
+//   GET    /api/announcements                  opt   -> AnnouncementsResponse
+//   POST   /api/announcements/seen AnnouncementsSeenBody user -> OkResponse
+//
 //  Solo play
 //   POST   /api/solo/:gameId/results SoloResultBody user -> MatchDetailResponse (history only, unranked)
 //
@@ -442,6 +446,26 @@ export interface PresenceResponse {
   /** Total unread direct messages of the caller. */
   unreadDm: number
   serverNow: number
+}
+
+/** A site-wide announcement. `body` is plain text (line breaks are significant, never HTML). */
+export interface Announcement {
+  id: number
+  title: string
+  body: string
+  publishedAt: number
+}
+
+export interface AnnouncementsResponse {
+  /** Newest first (by id). */
+  announcements: Announcement[]
+  /** Highest id the signed-in caller has opened; null for visitors (the client keeps theirs locally). */
+  seenId: number | null
+}
+
+export interface AnnouncementsSeenBody {
+  /** Highest announcement id the client displayed. */
+  upTo: number
 }
 
 export interface DirectMessage {

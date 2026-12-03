@@ -58,6 +58,7 @@ export const CopyIcon = make(
 )
 export const CheckIcon = make('Check', <path d="M4.5 12.5l5 5L19.5 7" />)
 export const XIcon = make('X', <path d="M6 6l12 12M18 6L6 18" />)
+export const BellIcon = make('Bell', <path d="M6 16V11a6 6 0 0112 0v5l1.5 2h-15L6 16zM10 20.5a2 2 0 004 0" />)
 export const ChatIcon = make('Chat', <path d="M4 5h16v11H9l-5 4V5z" />)
 export const SendIcon = make('Send', <path d="M4 12L20 4l-6 16-3-7-7-1z" />)
 export const LogoutIcon = make(

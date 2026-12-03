@@ -5,6 +5,7 @@ import type { AppEnv } from './env'
 import { ApiException } from './http/errors'
 import { bodyLimit, csrfGuard, securityHeaders } from './http/middleware'
 import { accountRoutes } from './routes/account'
+import { announcementRoutes } from './routes/announcements'
 import { authRoutes } from './routes/auth'
 import { catalogueRoutes } from './routes/catalogue'
 import { chatRoutes } from './routes/chat'
@@ -31,6 +32,7 @@ api.route('/', chatRoutes)
 api.route('/', dmRoutes)
 api.route('/', giphyRoutes)
 api.route('/', soloRoutes)
+api.route('/', announcementRoutes)
 api.all('*', (c) => c.json<ApiError>({ error: 'not_found' }, 404))
 
 app.route('/api', api)
