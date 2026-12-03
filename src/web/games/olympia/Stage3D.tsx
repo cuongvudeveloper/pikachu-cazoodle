@@ -3,8 +3,8 @@
 //
 // It reuses the Ludo table's look: the same sky, fog, lights and dust (../ludo/three/Scenery), the
 // room's chosen backdrop (../ludo/three/Backdrops) and each contestant's character figure
-// (../ludo/three/Figures). The Ludo board itself is replaced by a round stage with one podium per
-// contestant. Purely presentational: no pointer interaction, the HUD is HTML on top.
+// (../ludo/three/Figures). The Ludo board itself is replaced by a round stage with one spot per
+// contestant (no desk, so nothing hides the figures). Purely presentational: no pointer interaction, the HUD is HTML on top.
 import { Canvas, useFrame, useThree } from '@react-three/fiber'
 import { memo, useEffect, useMemo, useRef, useState } from 'react'
 import { ACESFilmicToneMapping, CanvasTexture, PCFShadowMap, SRGBColorSpace, SpriteMaterial, Vector3, type Group } from 'three'
@@ -37,9 +37,8 @@ export interface Stage3DProps {
 const GOLD = '#e7b841'
 const STAGE_BLUE = '#123a7a'
 const PODIUM_Z = 1.2
-const PODIUM_H = 1.25
 const FIGURE_SCALE = 2.3
-const LOOK_AT = new Vector3(0, 2.4, 0)
+const LOOK_AT = new Vector3(0, 1.8, 0)
 const noRaycast = () => null
 
 function podiumX(i: number, n: number): number {
@@ -179,23 +178,19 @@ function Podium({ podium, x, active, verdict, reducedMotion }: { podium: StagePo
       ring.current.rotation.y = reducedMotion ? 0 : t * 1.4
     }
   })
-  const body = podium.eliminated ? '#4a4d5c' : podium.color
   return (
     <group position={[x, 0.44, PODIUM_Z]}>
-      <Bx s={[2.1, PODIUM_H, 1.3]} p={[0, PODIUM_H / 2, 0]} c={mix(body, '#0a1430', 0.35)} coat={0.6} rough={0.35} receive />
-      <Bx s={[2.2, 0.1, 1.4]} p={[0, PODIUM_H + 0.05, 0]} c={GOLD} metal={0.7} rough={0.3} />
-      <Bx s={[1.7, 0.18, 0.04]} p={[0, PODIUM_H * 0.72, 0.67]} c={body} glow={podium.eliminated ? undefined : body} shadow={false} />
-      <group ref={ring} position={[0, PODIUM_H + 0.12, 0]}>
+      <group ref={ring} position={[0, 0.03, 0]}>
         <mesh rotation={[Math.PI / 2, 0, 0]} raycast={noRaycast}>
           <torusGeometry args={[0.95, 0.05, 8, 40]} />
           <meshBasicMaterial color={GOLD} toneMapped={false} />
         </mesh>
       </group>
-      <group ref={figure} position={[0, PODIUM_H + 0.1, 0]}>
+      <group ref={figure} position={[0, 0, 0]}>
         <CharacterFigure id={podium.characterId} color={podium.color} scale={FIGURE_SCALE} />
       </group>
-      <sprite position={[0, -0.05 + PODIUM_H / 2, 1.05]} scale={[1.9, 0.95, 1]} material={plateMaterial(podium)} renderOrder={9} raycast={noRaycast} />
-      {verdict !== undefined && <sprite position={[0, PODIUM_H + 3.4, 0]} scale={[0.9, 0.9, 1]} material={markMaterial(verdict)} renderOrder={10} raycast={noRaycast} />}
+      <sprite position={[0, 0.05, 1.5]} scale={[1.9, 0.95, 1]} material={plateMaterial(podium)} renderOrder={9} raycast={noRaycast} />
+      {verdict !== undefined && <sprite position={[0, 3.5, 0]} scale={[0.9, 0.9, 1]} material={markMaterial(verdict)} renderOrder={10} raycast={noRaycast} />}
     </group>
   )
 }

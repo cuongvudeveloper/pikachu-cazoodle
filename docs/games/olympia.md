@@ -57,7 +57,7 @@ Answers are typed instead of spoken and graded by the server (see [Answer gradin
 
 ## Characters and stage
 
-The member choice is the Ludo character list (`LUDO_CHARACTERS`), unique per room. The match draws a 3D stage (`src/web/games/olympia/Stage3D.tsx`) that reuses the Ludo table's look: sky, fog, lights and dust from `ludo/three/Scenery`, the chosen backdrop from `ludo/three/Backdrops`, and each contestant's figure from `ludo/three/Figures` standing on a podium with their name and score. The waiting-room previews (character turntable, backdrop) are the Ludo components. Without WebGL the match shows flat podium cards on the scene's gradient.
+The member choice is the Ludo character list (`LUDO_CHARACTERS`), unique per room. The match draws a 3D stage (`src/web/games/olympia/Stage3D.tsx`) that reuses the Ludo table's look: sky, fog, lights and dust from `ludo/three/Scenery`, the chosen backdrop from `ludo/three/Backdrops`, and each contestant's figure from `ludo/three/Figures` standing on the stage floor (no desk in front, so nothing hides it) with a name-and-score plate at its feet. The waiting-room previews (character turntable, backdrop) are the Ludo components. Without WebGL the match shows flat podium cards on the scene's gradient.
 
 ## Answer grading
 
