@@ -1,10 +1,11 @@
-import { useEffect, useRef, useState } from 'react'
+import { useRef, useState } from 'react'
 import type { DirectMessage, UserPublic } from '../../../shared/api'
 import { parseGifMessage } from '../../../shared/giphy'
 import { api } from '../../lib/api'
 import { cx } from '../../lib/cx'
 import { errorMessage } from '../../lib/errors'
 import { usePolling } from '../../lib/usePolling'
+import { useStickToBottom } from '../../lib/useStickToBottom'
 import { CHAT_MAX } from '../../lib/validation'
 import { IconButton, Spinner } from '../../ui'
 import { SendIcon } from '../../ui/icons'
@@ -26,8 +27,6 @@ export function DmThread({ peer }: { peer: UserPublic }) {
   const [text, setText] = useState('')
   const [sending, setSending] = useState(false)
   const [sendError, setSendError] = useState<string | null>(null)
-  const listRef = useRef<HTMLDivElement>(null)
-  const stick = useRef(true)
   // A read is owed on open and whenever a peer message arrives; it is only sent while the tab is visible.
   const readOwed = useRef(true)
 
@@ -51,10 +50,7 @@ export function DmThread({ peer }: { peer: UserPublic }) {
     { key: `dm${peer.id}` }, // paused while hidden; resumes with an immediate fetch that settles any owed read
   )
 
-  useEffect(() => {
-    const el = listRef.current
-    if (el && stick.current) el.scrollTop = el.scrollHeight
-  }, [messages])
+  const list = useStickToBottom(messages.at(-1)?.id)
 
   const send = async () => {
     const body = text.trim()
@@ -64,7 +60,6 @@ export function DmThread({ peer }: { peer: UserPublic }) {
     try {
       const res = await api.dmSend(peer.id, { text: body })
       // The poll owns the cursor: advancing it here could skip a peer message sent just before ours.
-      stick.current = true
       setMessages((prev) => merge(prev, [res.message]))
       setText('')
     } catch (err) {
@@ -77,11 +72,8 @@ export function DmThread({ peer }: { peer: UserPublic }) {
   return (
     <>
       <div
-        ref={listRef}
-        onScroll={() => {
-          const el = listRef.current
-          if (el) stick.current = el.scrollHeight - el.scrollTop - el.clientHeight < 60
-        }}
+        ref={list.ref}
+        onScroll={list.onScroll}
         className="min-h-0 flex-1 space-y-2.5 overflow-y-auto px-3 py-3"
         role="log"
         aria-live="polite"

@@ -1,11 +1,12 @@
 import { parseGifMessage } from '../../../shared/giphy'
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import type { ChatMessage } from '../../../shared/api'
 import { api } from '../../lib/api'
 import { useAuth } from '../../lib/auth'
 import { cx } from '../../lib/cx'
 import { errorMessage, isErrorCode } from '../../lib/errors'
 import { usePolling } from '../../lib/usePolling'
+import { useStickToBottom } from '../../lib/useStickToBottom'
 import { CHAT_MAX } from '../../lib/validation'
 import { Avatar, IconButton, Spinner } from '../../ui'
 import { ChatIcon, SendIcon, XIcon } from '../../ui/icons'
@@ -56,8 +57,6 @@ export function ChatPanel({
   const [text, setText] = useState('')
   const [sending, setSending] = useState(false)
   const [sendError, setSendError] = useState<string | null>(null)
-  const listRef = useRef<HTMLDivElement>(null)
-  const stick = useRef(true)
   // The server answers 410 room_finished once the room is over: chat is then closed, not broken.
   const [closed, setClosed] = useState(false)
   const [panel, setPanel] = useState<Panel>(null)
@@ -95,15 +94,7 @@ export function ChatPanel({
     if (loaded.current && newestId !== undefined && newestId > lastId.current) void refresh()
   }, [newestId, refresh])
 
-  useEffect(() => {
-    const el = listRef.current
-    if (el && stick.current) el.scrollTop = el.scrollHeight
-  }, [messages])
-
-  const onScroll = useCallback(() => {
-    const el = listRef.current
-    if (el) stick.current = el.scrollHeight - el.scrollTop - el.clientHeight < 60
-  }, [])
+  const list = useStickToBottom(messages.at(-1)?.id)
 
   // Close the pickers on outside click or Escape.
   useEffect(() => {
@@ -159,7 +150,6 @@ export function ChatPanel({
     try {
       const res = await api.postChat(roomId, { text: body })
       lastId.current = Math.max(lastId.current, res.message.id)
-      stick.current = true
       setMessages((prev) => merge(prev, [res.message]))
       if (override === undefined) setText('')
     } catch (err) {
@@ -183,7 +173,7 @@ export function ChatPanel({
           </IconButton>
         )}
       </header>
-      <div ref={listRef} onScroll={onScroll} className="min-h-40 flex-1 space-y-3 overflow-y-auto px-4 py-3" role="log" aria-live="polite">
+      <div ref={list.ref} onScroll={list.onScroll} className="min-h-40 flex-1 space-y-3 overflow-y-auto px-4 py-3" role="log" aria-live="polite">
         {!canPost ? (
           <p className="py-8 text-center text-sm text-paper-400">Vào phòng để xem và gửi tin nhắn.</p>
         ) : poll.loading && !closed && messages.length === 0 ? (
