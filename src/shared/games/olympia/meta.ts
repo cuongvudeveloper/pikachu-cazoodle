@@ -26,7 +26,7 @@ export const olympiaMeta: GameMeta = {
     'Khởi động, phần thi chung: 12 câu hỏi, ai bấm chuông trước được trả lời. Đúng được 10 điểm, sai hoặc không trả lời bị trừ 5 điểm.',
     'Vượt chướng ngại vật: các thí sinh lần lượt chọn hàng ngang; mọi thí sinh cùng trả lời, mỗi đáp án đúng được 10 điểm. Ô trung tâm (nếu có) được hỏi sau cùng. Bộ câu hỏi không có từ khóa chướng ngại vật nên không có phần đoán từ khóa.',
     'Về đích: mỗi thí sinh chọn gói 3 câu, mỗi câu 20 hoặc 30 điểm, và có thể đặt Ngôi sao hy vọng vào một câu: đúng được gấp đôi, sai bị trừ đúng số điểm câu đó.',
-    'Về đích: trả lời sai hoặc hết giờ thì các thí sinh khác được bấm chuông giành quyền. Đúng được số điểm câu hỏi, lấy từ thí sinh đang thi; sai bị trừ một nửa số điểm câu hỏi.',
+    'Về đích: trả lời sai hoặc hết giờ thì các thí sinh khác được bấm chuông giành quyền. Đúng được số điểm câu hỏi, lấy từ thí sinh đang thi (thí sinh đã bị trừ vì Ngôi sao thì không bị trừ thêm); sai bị trừ một nửa số điểm câu hỏi.',
     'Câu 30 điểm ở Về đích có thêm 5 giây suy nghĩ. Thời gian gõ đáp án và thời gian bấm chuông do chủ phòng chọn.',
     'Kết thúc trận, thí sinh nhiều điểm nhất lên đỉnh Olympia. Bằng điểm thì đồng hạng. Nếu phòng hết giờ trước, xếp hạng theo điểm hiện có.',
   ],

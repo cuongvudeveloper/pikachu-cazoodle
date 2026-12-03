@@ -29,7 +29,7 @@ Answers are typed instead of spoken and graded by the server (see [Answer gradin
 | Khởi động, shared | 12 questions; the first contestant to buzz | +10 right, -5 wrong or silent |
 | Vượt chướng ngại vật | The chooser (rotating) picks one of rows 1-4; every contestant answers each row at once, hidden from the others. The centre tile comes last, if the bank has one | +10 per right answer. A row with a right answer opens, otherwise it closes |
 | Về đích | Each contestant in turn picks a pack of 3 questions, each 20 or 30 points, and may put the Ngôi sao hy vọng on one | Right: + value (x2 with the star). Wrong or silent: 0, or - value with the star |
-| Về đích steal | After a wrong or silent answer the others may buzz | Right: + value, taken from the contestant. Wrong or silent: - half the value |
+| Về đích steal | After a wrong or silent answer the others may buzz | Right: + value, taken from the contestant unless a starred miss already cost it (the contestant loses the value once). Wrong or silent: - half the value |
 
 - A VCNV row ends early once every active contestant has submitted; an answer can be changed until then.
 - The pack is picked before the first question (the star is placed with it). An unpicked pack defaults to 20/20/20 with no star.

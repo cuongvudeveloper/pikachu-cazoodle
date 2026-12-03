@@ -324,7 +324,8 @@ function vdStealAttempt(game: OlympiaGame, username: string, text: string, now: 
   const correct = text !== '' && grade(game, text)
   if (correct) {
     addScore(s, username, value)
-    addScore(s, mainName(s), -value)
+    // The contestant loses the value once: a starred miss has already cost it.
+    if (!s.question?.star) addScore(s, mainName(s), -value)
     s.attempts.push({ username, text, correct, delta: value, stolen: value })
   } else {
     const delta = -Math.floor(value / 2)

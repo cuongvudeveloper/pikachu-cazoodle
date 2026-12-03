@@ -226,7 +226,7 @@ describe('Về đích', () => {
     expect(g.state.phase).toBe('reveal')
   })
 
-  it('a starred miss costs the value; a right steal takes the value from the contestant', () => {
+  it('a starred miss costs the value once, even when the steal is right', () => {
     let g = atPack()
     let now = g.state.deadline - 10_000
     g = act(g, 'an', { type: 'pack', values: [20, 20, 20], star: 0 }, now)
@@ -238,7 +238,7 @@ describe('Về đích', () => {
     g = act(g, 'binh', { type: 'buzz' }, now)
     g = act(g, 'binh', { type: 'answer', text: right(g) }, now)
     expect(score(g.state, 'binh')).toBe(s0.binh + 20)
-    expect(score(g.state, 'an')).toBe(s0.an - 40)
+    expect(score(g.state, 'an')).toBe(s0.an - 20)
     expect(g.state.attempts.at(-1)).toMatchObject({ username: 'binh', correct: true, delta: 20, stolen: 20 })
     // next question: a wrong steal costs the stealer half the value; a plain miss costs nothing
     ;({ g, now } = expire(g))
