@@ -423,6 +423,35 @@ export function loadGameStateRow(
     .first<{ game_state_json: string | null; state_version: number }>()
 }
 
+/** Public game state, server-only secret and version, read together (one consistent row). */
+export function loadGameAndSecretRow(
+  db: D1Database,
+  roomId: number
+): Promise<{ game_state_json: string | null; secret_json: string | null; state_version: number } | null> {
+  return db
+    .prepare('SELECT game_state_json, secret_json, state_version FROM rooms WHERE id = ?')
+    .bind(roomId)
+    .first<{ game_state_json: string | null; secret_json: string | null; state_version: number }>()
+}
+
+/** saveGameState that also replaces the room's secret (same version guard). */
+export async function saveGameAndSecret(
+  db: D1Database,
+  roomId: number,
+  stateJson: string,
+  secretJson: string,
+  expectedVersion: number
+): Promise<boolean> {
+  const res = await db
+    .prepare(
+      `UPDATE rooms SET game_state_json = ?, secret_json = ?, state_version = state_version + 1
+       WHERE id = ? AND state_version = ? AND status = 'playing'`
+    )
+    .bind(stateJson, secretJson, roomId, expectedVersion)
+    .run()
+  return changesOf(res) > 0
+}
+
 /** Removes members of waiting rooms that stopped sending heartbeats; returns the affected rooms. */
 export async function removeIdleWaitingMembers(db: D1Database, cutoff: number): Promise<number[]> {
   const res = await db

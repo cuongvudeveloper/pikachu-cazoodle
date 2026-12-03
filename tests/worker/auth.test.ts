@@ -13,7 +13,7 @@ describe('schema', () => {
       expect(names).toContain(t)
     }
     const games = await env.DB.prepare('SELECT id FROM games ORDER BY id').all<{ id: string }>()
-    expect(games.results.map((g) => g.id)).toEqual(['ludo', 'pikachu'])
+    expect(games.results.map((g) => g.id)).toEqual(['ludo', 'olympia', 'pikachu'])
     expect((await env.DB.prepare('SELECT COUNT(*) AS n FROM users').first<{ n: number }>())!.n).toBe(0)
   })
 })

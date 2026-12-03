@@ -4,19 +4,21 @@ import type { GameId } from '../../src/shared/games/types'
 import { GAMES, getGameMeta, isGameId, listGames, parseGameSettings } from '../../src/shared/games'
 import { LUDO_CHARACTERS } from '../../src/shared/games/ludo/characters'
 import { ludoMeta } from '../../src/shared/games/ludo/meta'
+import { olympiaMeta } from '../../src/shared/games/olympia/meta'
 import { pikachuMeta } from '../../src/shared/games/pikachu/meta'
 import { defaultsFromFields } from '../../src/shared/games/settings'
 
 describe('registry', () => {
-  it('has exactly pikachu and ludo, keyed by their own id', () => {
-    expect(Object.keys(GAMES).sort()).toEqual(['ludo', 'pikachu'])
+  it('has exactly pikachu, ludo and olympia, keyed by their own id', () => {
+    expect(Object.keys(GAMES).sort()).toEqual(['ludo', 'olympia', 'pikachu'])
     for (const id of Object.keys(GAMES) as GameId[]) expect(GAMES[id].id).toBe(id)
-    expect(listGames().map((g) => g.id).sort()).toEqual(['ludo', 'pikachu'])
+    expect(listGames().map((g) => g.id).sort()).toEqual(['ludo', 'olympia', 'pikachu'])
   })
 
   it('isGameId accepts only registered ids (not prototype keys)', () => {
     expect(isGameId('pikachu')).toBe(true)
     expect(isGameId('ludo')).toBe(true)
+    expect(isGameId('olympia')).toBe(true)
     for (const bad of ['chess', '', 'Pikachu', 'toString', '__proto__', 'constructor', null, undefined, 3, {}]) {
       expect(isGameId(bad)).toBe(false)
     }
@@ -25,6 +27,7 @@ describe('registry', () => {
   it('getGameMeta returns undefined for unknown ids and never throws', () => {
     expect(getGameMeta('pikachu')).toBe(pikachuMeta)
     expect(getGameMeta('ludo')).toBe(ludoMeta)
+    expect(getGameMeta('olympia')).toBe(olympiaMeta)
     expect(getGameMeta('nope')).toBeUndefined()
     expect(getGameMeta('__proto__')).toBeUndefined()
     expect(getGameMeta('hasOwnProperty')).toBeUndefined()
@@ -57,6 +60,19 @@ describe('metadata', () => {
     expect(ludoMeta.memberChoice).toMatchObject({ unique: true })
     expect(ludoMeta.memberChoice?.options).toBe(LUDO_CHARACTERS)
     expect(ludoMeta.fields).toHaveLength(10)
+  })
+
+  it('olympia: server authoritative, 1 to 4 players, rating ranking, the Ludo characters and backdrops', () => {
+    expect(olympiaMeta).toMatchObject({
+      id: 'olympia', name: 'Đường lên đỉnh Olympia', minPlayers: 1, maxPlayers: 4, defaultDurationMinutes: 30,
+      authority: 'server', hasSolo: false, rankingMetric: 'rating',
+    })
+    expect(olympiaMeta.memberChoice).toMatchObject({ unique: true })
+    expect(olympiaMeta.memberChoice?.options).toBe(LUDO_CHARACTERS)
+    const scene = olympiaMeta.fields.find((f) => f.key === 'scene')
+    const ludoScene = ludoMeta.fields.find((f) => f.key === 'scene')
+    expect(scene?.type === 'select' && ludoScene?.type === 'select' && scene.options).toEqual(ludoScene?.type === 'select' && ludoScene.options)
+    expect(parseGameSettings('olympia', { answerSeconds: 999, buzzSeconds: 1, scene: 'tet' })).toEqual({ answerSeconds: 60, buzzSeconds: 3, scene: 'tet' })
   })
 
   it('every game is well formed', () => {

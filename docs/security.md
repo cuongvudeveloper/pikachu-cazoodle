@@ -71,6 +71,7 @@ Anti-cheat is per game and summarised here. Details and the exact checks are in 
 
 - **Pikachu** is client-authoritative. The server hides the boards until entry, bounds and plausibility-checks every progress report, and eliminates silent or replayed players. See [games/pikachu](games/pikachu.md#anti-cheat-checks).
 - **Ludo** is server-authoritative. The server owns the dice, the turn order and the rules, and checks every action. See [games/ludo](games/ludo.md#authority-and-anti-cheat).
+- **Olympia** is server-authoritative. Answers stay in `rooms.secret_json` until the reveal and the server grades every answer. See [games/olympia](games/olympia.md#authority-and-anti-cheat).
 - **Ranking integrity.** Ratings and leaderboards count only ranked matches. Pikachu rooms with changed rules, or with no progress reports, are unranked. See [gameplay](gameplay.md#ranked-or-unranked).
 
 ## Known limitations

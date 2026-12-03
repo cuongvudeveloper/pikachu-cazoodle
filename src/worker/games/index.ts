@@ -1,5 +1,6 @@
 import type { GameId } from '../../shared/games/types'
 import { ludoServer } from './ludo'
+import { olympiaServer } from './olympia'
 import { pikachuServer } from './pikachu'
 import type { ServerGame } from './types'
 
@@ -7,6 +8,7 @@ import type { ServerGame } from './types'
 export const SERVER_GAMES: Record<GameId, ServerGame> = {
   pikachu: pikachuServer,
   ludo: ludoServer,
+  olympia: olympiaServer,
 }
 
 export function getServerGame(id: GameId): ServerGame {

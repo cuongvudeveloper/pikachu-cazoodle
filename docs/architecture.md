@@ -26,6 +26,7 @@ tests [testing](testing.md).
 | `src/shared/games/index.ts` | shared | Registry of `GameMeta` (`GAMES`, `getGameMeta`, `isGameId`, `listGames`). |
 | `src/shared/games/pikachu/` | shared | Pikachu engine (board, pathfinding, gravity, game state machine), settings, progress validation, ranking. |
 | `src/shared/games/ludo/` | shared | Ludo rules engine (`engine.ts`, which also holds the ranking), types, settings, characters, metadata. |
+| `src/shared/games/olympia/` | shared | Olympia quiz engine (`engine.ts`, rounds, scoring, ranking), answer grading (`answer.ts`), types, settings, metadata. Reuses the Ludo characters and backdrop setting. |
 | `src/worker/app.ts`, `index.ts`, `env.ts` | worker | Hono app wiring, Worker entry point, bindings (`DB`, `ASSETS`) and context types. |
 | `src/worker/http/`, `src/worker/auth/` | worker | Error codes and `ApiException`, middleware (headers, CSRF, body limit), body parsing; password hashing, sessions, input rules. |
 | `src/worker/routes/` | worker | HTTP handlers, one file per area. Thin: parse the request, call a service, return JSON. |

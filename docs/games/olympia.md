@@ -1,0 +1,112 @@
+# Olympia (Đường lên đỉnh Olympia)
+
+**Last updated:** 2026-12-03
+**Source of truth:** `src/shared/games/olympia/` (engine, answer grading, types, settings, metadata), `src/worker/games/olympia.ts` (server hooks and persistence), `src/worker/db/olympia.ts` (question draws).
+**Authority:** server-authoritative. Clients send intents; the server draws the questions, grades the answers and stores the result.
+
+Platform rules (lifecycle, recording, Elo) are in [gameplay](../gameplay.md). The question bank table and its seeding are in [database](../database.md#seed-the-olympia-questions).
+
+The format is the TV show's current one, as the bank's newest season (26) records it: Khởi động with an individual part (`KD-A<n>.1` to `.6`) and a shared buzzer part (`KD-B.1` to `.12`), Vượt chướng ngại vật rows `VCNV-1` to `-4` plus an optional centre tile `VCNV-5`, and Về đích. The bank has no Tăng tốc questions, no obstacle keywords and no 20/30 values for Về đích, so:
+
+- there is **no Tăng tốc round**;
+- the **obstacle keyword is not played** (VCNV is the rows and the centre tile only);
+- Về đích questions are drawn at random and take the value the contestant picked.
+
+Answers are typed instead of spoken and graded by the server (see [Answer grading](#answer-grading)). Nothing else departs from the show.
+
+## Players and match
+
+- 1 to 4 contestants, in seat order (the order they were seated). Ranked when at least 2 played.
+- The match runs Khởi động (individual, then shared), Vượt chướng ngại vật, Về đích, then ends.
+- Every question is drawn once per match (`used` lists the drawn ids).
+- The room clock still applies (default 30 minutes): when it runs out, standings are taken as they are.
+
+## Rounds
+
+| Round | Who answers | Scoring |
+|---|---|---|
+| Khởi động, individual | Each contestant in turn, 6 questions, alone | +10 right, 0 wrong or silent |
+| Khởi động, shared | 12 questions; the first contestant to buzz | +10 right, -5 wrong or silent |
+| Vượt chướng ngại vật | The chooser (rotating) picks one of rows 1-4; every contestant answers each row at once, hidden from the others. The centre tile comes last, if the bank has one | +10 per right answer. A row with a right answer opens, otherwise it closes |
+| Về đích | Each contestant in turn picks a pack of 3 questions, each 20 or 30 points, and may put the Ngôi sao hy vọng on one | Right: + value (x2 with the star). Wrong or silent: 0, or - value with the star |
+| Về đích steal | After a wrong or silent answer the others may buzz | Right: + value, taken from the contestant. Wrong or silent: - half the value |
+
+- A VCNV row ends early once every active contestant has submitted; an answer can be changed until then.
+- The pack is picked before the first question (the star is placed with it). An unpicked pack defaults to 20/20/20 with no star.
+- Ranking: contestants still in the match first, then by score. Equal scores share a placement (the show's tie-break question is not played).
+
+## Timing
+
+| Phase | Length | Notes |
+|---|---|---|
+| Round card (`intro`) | 4 s | |
+| Answer (`ask`, `answer`) | `answerSeconds` (10-60, default 20) | A 30-point Về đích question gets 5 s more, as on the show |
+| Buzzer open (`buzz`) | `buzzSeconds` (3-20, default 8) | |
+| Pick a row or a pack (`pick`) | 20 s | Then the first hidden row, or the default pack |
+| Reveal | 5 s | Answer and every attempt shown |
+
+`answerSeconds` and `buzzSeconds` are time limits for typing, not rules. Intents arriving up to 1 s after a deadline (`GRACE_MS`) are still accepted, for network latency. Transitions are lazy: the first request after a deadline (any room read or the client's refresh at the deadline) applies every due timeout.
+
+## Settings
+
+| Key | Type | Default | Meaning |
+|---|---|---|---|
+| `answerSeconds` | number 10-60, step 5 | 20 | Time to type an answer |
+| `buzzSeconds` | number 3-20 | 8 | Time the buzzer stays open |
+| `scene` | select | `room` | Stage backdrop: the same options as the Ludo `scene` setting (reused field) |
+
+## Characters and stage
+
+The member choice is the Ludo character list (`LUDO_CHARACTERS`), unique per room. The match draws a 3D stage (`src/web/games/olympia/Stage3D.tsx`) that reuses the Ludo table's look: sky, fog, lights and dust from `ludo/three/Scenery`, the chosen backdrop from `ludo/three/Backdrops`, and each contestant's figure from `ludo/three/Figures` standing on a podium with their name and score. The waiting-room previews (character turntable, backdrop) are the Ludo components. Without WebGL the match shows flat podium cards on the scene's gradient.
+
+## Answer grading
+
+`isCorrectAnswer` in `src/shared/games/olympia/answer.ts`. The bank writes answers as free text; its conventions (checked over all 21,649 rows) drive the rules:
+
+- `" / "` with spaces separates alternatives. `/` without spaces is part of the answer (`1/4`, `85 km/h`).
+- `", "` and `";"` separate the parts of a multi-part answer (`Tim, phổi`). A comma between digits is a number (`4222,2`).
+- `(...)` is usually a worked solution and is ignored; a note of up to 30 characters is accepted as an alternative.
+- VCNV answers are written without spaces (`KỸNĂNG`).
+
+Comparison ignores accents, case, spaces and punctuation; other letters (π, Ω) are kept, and symbol-only answers (`@`) are compared as typed. A single-part answer is right when the guess:
+
+- equals an alternative; or
+- is a number with an optional short unit equal to a numeric alternative (`4 mét` for `4`; `40` is wrong); or
+- contains a 4+ character alternative as whole words with at most 12 extra characters (`nhà văn Nguyễn Tuân`); or
+- is within one edit per six characters of an alternative (`Huynh Thuc Kang`).
+
+A multi-part answer is right when every part appears as whole words in the guess, in any order (`phổi và tim`). Typing the first alternative of every part is accepted for every row of the bank; mismatched answers from other rows are accepted for about 0.02 % of random pairs, all of them equal answers.
+
+## State
+
+`OlympiaState` (`rooms.game_state_json`, public) holds the players and scores, `round` (`KD1`, `KD2`, `VCNV`, `VD`), `phase` (`intro`, `pick`, `ask`, `buzz`, `answer`, `reveal`, `over`), `deadline`, `seq` (bumped on every change), `turn`, `index`, the current `question` (text, subject, VD value and star, VCNV row), `buzzer`, `submitted`, `attempts`, the `answer` (reveal only), the VCNV `rows` (tile counts; the answer once played), the VD `pack` and `starAt`, and `used`.
+
+`OlympiaSecret` (`rooms.secret_json`, server only) holds `qa` (subject, text and answer of the current question and of the unplayed VCNV rows) and `subs` (the hidden VCNV answers of the current row). Both halves are read together and written with one version-guarded `UPDATE` (`loadGameAndSecretRow`, `saveGameAndSecret`).
+
+When the engine needs a question it leaves `question` null (or the VCNV rows empty); `needOf` names the round, the server draws from the bank and calls `provideQuestion` / `provideObstacle`. An empty bank skips VCNV and ends the match in any other round (logged).
+
+## Question draws
+
+`drawQuestion` picks uniformly at random without scanning the round: within the table's id range (re-read every minute), it looks up a batch of random ids by primary key (8 for KD, 24 for VD, 80 for VCNV, matching each round's share of the bank) and keeps the first hit of the round that is not used yet, up to 3 batches, then falls back to the first unused row after a random id. `drawObstacle` draws one VCNV row the same way and takes the VCNV rows of the same season and match within 60 ids of it (the seed keeps a match's rows together), skipping matches with fewer than two numbered rows.
+
+## Intents
+
+`POST /api/rooms/:id/action` bodies:
+
+| Body | Allowed when | Errors |
+|---|---|---|
+| `{type:"answer", text}` (1-200 chars after trimming) | `ask` for the contestant on stage (KD individual, VD) or anyone (VCNV); `answer` for the buzzer | `not_your_turn`, `wrong_phase`, `invalid_action` |
+| `{type:"buzz"}` | `buzz` with a question; in VD not the contestant on stage | `not_your_turn`, `wrong_phase` |
+| `{type:"pick", row}` (1-4) | VCNV `pick`, the chooser, a hidden row | `not_your_turn`, `wrong_phase`, `invalid_action` |
+| `{type:"pack", values:[v,v,v], star}` (v 20 or 30, star 0-2 or null) | VD `pick`, the contestant on stage | `not_your_turn`, `wrong_phase`, `invalid_action` |
+
+## Leaving
+
+Forfeit (or a deleted account) eliminates the contestant. With two or more contestants, the match ends when at most one is left. Otherwise, if the leaver was answering, picking or holding the buzzer, that phase times out at once; in VCNV the row ends if everyone left has answered, and in Về đích a contestant who leaves while picking loses the rest of their turn (no pack is played).
+
+## Authority and anti-cheat
+
+- The server owns the question draw, the answers, the clock and the scores; the client only sends intents.
+- Answers never reach clients before the reveal: they live in `rooms.secret_json`, which is cleared when the match is recorded. Hidden VCNV answers are stored there too, so others see only who has submitted.
+- Late intents beyond the grace window are refused.
+- Known limitation: the bank is public (see [database](../database.md#seed-the-olympia-questions)), so a contestant can search for a question's text during the answer time. This is accepted for a casual site.

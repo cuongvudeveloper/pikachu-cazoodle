@@ -9,7 +9,7 @@ Cloudflare D1 (SQLite). Foreign keys are enforced. All times are INTEGER epoch m
 
 | Table | Rows are | Notes |
 |---|---|---|
-| `games` | one per game id | Seeded with `pikachu` and `ludo`. `rooms`, `matches`, `match_participants` and `user_game_stats` reference it. |
+| `games` | one per game id | Seeded with `pikachu` and `ludo` (`0001`) and `olympia` (`0007`). `rooms`, `matches`, `match_participants` and `user_game_stats` reference it. |
 | `users` | an account | `username_key` is the NFKC + lowercase form used for uniqueness. `avatar_updated_at` (migration `0004`) is NULL without a profile picture, otherwise the upload time, used as the picture URL version. |
 | `user_avatars` | a profile picture | One per user (migration `0004`): `mime` and the image `data` BLOB. Kept apart from `users` so user joins never load image bytes. |
 | `sessions` | a login | Keyed by the SHA-256 of the cookie token. |
@@ -101,12 +101,12 @@ Stored as TEXT. Parsing is defensive: unreadable JSON is treated as absent.
 
 | Column | Shape | Written by |
 |---|---|---|
-| `rooms.settings_json` | Game settings object with the game's keys (Pikachu: 8 numeric keys; Ludo: 7 keys). See the game docs. | Room create, settings patch |
-| `rooms.secret_json` | Pikachu: `{ seed: number, boards: number[][][] }` (10 boards, each `(cols+2) x (rows+2)`). Ludo: `NULL`. | Start. Set to `NULL` when the match is recorded. |
-| `rooms.game_state_json` | Ludo `LudoState` (`version: 2`, seats, turn, phase, dice, extraTurns, deadline, winner, reason, last 20 log events, moveCount). Pikachu: `NULL`. | Start, Ludo actions, Ludo timeouts |
+| `rooms.settings_json` | Game settings object with the game's keys (Pikachu: 8 numeric keys; Ludo: 7 keys; Olympia: 3 keys). See the game docs. | Room create, settings patch |
+| `rooms.secret_json` | Pikachu: `{ seed: number, boards: number[][][] }` (10 boards, each `(cols+2) x (rows+2)`). Olympia: `OlympiaSecret` `{ qa, subs }` (answers before the reveal, hidden VCNV answers; see [games/olympia](games/olympia.md#state)). Ludo: `NULL`. | Start; Olympia actions and timeouts. Set to `NULL` when the match is recorded. |
+| `rooms.game_state_json` | Ludo `LudoState` (`version: 2`, seats, turn, phase, dice, extraTurns, deadline, winner, reason, last 20 log events, moveCount). Olympia `OlympiaState` (`v: 1`, see [games/olympia](games/olympia.md#state)). Pikachu: `NULL`. | Start, Ludo and Olympia actions and timeouts |
 | `room_members.progress_json` | Pikachu progress: score, level, blood, totalPieces, remainPieces, cols, rows, updatedAt, and optional best, timeLimit, timeLeft, mat, firstSel, lastPath, pathTs. At most 20,000 characters. | Pikachu progress writes |
 | `matches.settings_json` | Copy of the room's `settings_json`, or `'{}'` for solo. | Recording |
-| `match_participants.details_json` | Object of numbers for display. Pikachu: `{ level }`. Ludo: `{ home, track }`. Solo: `{ level }`. | Recording, solo results |
+| `match_participants.details_json` | Object of numbers for display. Pikachu: `{ level }`. Ludo: `{ home, track }`. Olympia: `{ score }`. Solo: `{ level }`. | Recording, solo results |
 | `sessions` (no JSON) | `user_agent` text, at most 200 characters, stored for the session list. | Login |
 
 ## Retention and sweeps
@@ -129,7 +129,7 @@ The sweep runs on `GET /api/rooms`, `GET /api/leaderboard/:gameId` and `GET /api
 
 ## Migrations
 
-- Migrations live in `migrations/`, applied in name order. Today there are six: `0001_init.sql`, `0002_direct_messages.sql` (direct messages and read markers), `0003_presence_index.sql` (presence index), `0004_user_avatars.sql` (profile pictures), `0005_member_ready.sql` (waiting-room ready flag) and `0006_olympia_questions.sql` (Olympia question bank, schema only).
+- Migrations live in `migrations/`, applied in name order. Today there are seven: `0001_init.sql`, `0002_direct_messages.sql` (direct messages and read markers), `0003_presence_index.sql` (presence index), `0004_user_avatars.sql` (profile pictures), `0005_member_ready.sql` (waiting-room ready flag) `0006_olympia_questions.sql` (Olympia question bank, schema only) and `0007_olympia_game.sql` (registers the `olympia` game).
 - Apply locally: `npm run db:migrate:local`. Apply to the remote database: `npm run db:migrate:remote`. Both wrap `wrangler d1 migrations apply pikachu-cazoodle`.
 - Wrangler records applied files in `d1_migrations`. Do not edit a migration that has already run; add a new numbered file.
 - A new game needs a migration that inserts its id into `games`, because `rooms.game_id` references that table. See [architecture](architecture.md#adding-a-game).

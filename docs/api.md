@@ -78,11 +78,11 @@ A `cursor` is the `nextCursor` of the previous page. A malformed cursor is ignor
 
 | Method | Path | Auth | Body | Success | Notable errors |
 |---|---|---|---|---|---|
-| POST | `/api/rooms/:id/action` | user | game action (Ludo: `{type:"roll"}` or `{type:"move", horse, die?, dir?}`) | `RoomResponse` | `not_supported` (Pikachu), `not_playing`, `not_player`, `eliminated`, `not_your_turn`, `wrong_phase`, `illegal_move`, `invalid_action`, `game_over`, `conflict`, `rate_limited` |
-| POST | `/api/rooms/:id/enter` | user | - | `EnterResponse` (Pikachu boards, first entry only) | `not_supported` (Ludo), `eliminated`, `not_playing`, `not_player` |
-| POST | `/api/rooms/:id/progress` | user | game progress (Pikachu) | `RoomResponse` | `not_supported` (Ludo), `invalid_action`, `eliminated`, `not_playing`, `not_player` |
+| POST | `/api/rooms/:id/action` | user | game action (Ludo: `{type:"roll"}` or `{type:"move", horse, die?, dir?}`; Olympia: `answer`, `buzz`, `pick`, `pack`) | `RoomResponse` | `not_supported` (Pikachu), `not_playing`, `not_player`, `eliminated`, `not_your_turn`, `wrong_phase`, `illegal_move`, `invalid_action`, `game_over`, `conflict`, `rate_limited` |
+| POST | `/api/rooms/:id/enter` | user | - | `EnterResponse` (Pikachu boards, first entry only) | `not_supported` (Ludo, Olympia), `eliminated`, `not_playing`, `not_player` |
+| POST | `/api/rooms/:id/progress` | user | game progress (Pikachu) | `RoomResponse` | `not_supported` (Ludo, Olympia), `invalid_action`, `eliminated`, `not_playing`, `not_player` |
 
-Client-authoritative entry and progress are described in [games/pikachu](games/pikachu.md). Server-authoritative actions are described in [games/ludo](games/ludo.md).
+Client-authoritative entry and progress are described in [games/pikachu](games/pikachu.md). Server-authoritative actions are described in [games/ludo](games/ludo.md) and [games/olympia](games/olympia.md#intents).
 
 ### Chat
 
@@ -173,7 +173,7 @@ Mapping from `ERROR_STATUS` in `src/worker/http/errors.ts`.
 | `invalid_action` | 400 | Malformed action or progress, or implausible progress |
 | `illegal_move` | 400 | Ludo move not legal for the current roll |
 | `wrong_phase` | 400 | Roll sent when a move is due, or the reverse |
-| `not_your_turn` | 403 | Ludo action from a player who is not on turn |
+| `not_your_turn` | 403 | Ludo or Olympia action from a player who may not act now |
 | `game_over` | 409 | Action on a finished room |
 | `giphy_not_configured` | 503 | `GIPHY_API_KEY` is not set |
 | `giphy_error` | 502 | Giphy request failed |
@@ -185,5 +185,5 @@ Request bodies (`CreateRoomBody`, `SettingsBody`, `SoloResultBody`, ...) and res
 
 - `POST /api/rooms` accepts any numeric `durationMinutes`. Values outside 5, 10, 15, 20, 25, 30 are replaced by the game default. `PATCH /settings` rejects them with `invalid_body` instead.
 - `RoomView.members[].progress` is redacted for active contestants while the room runs (see [games/pikachu](games/pikachu.md#anti-cheat-checks)).
-- `RoomView.gameState` holds Ludo state and is `null` for Pikachu. Secrets are never returned.
+- `RoomView.gameState` holds the Ludo or Olympia state and is `null` for Pikachu. Secrets (including Olympia answers before the reveal) are never returned.
 - `OverviewResponse`: `matchesToday` counts matches (solo included) that ended in the last 24 hours. `perGame[].matches` is the all-time total for that game, despite the field name. `liveRooms` counts waiting and playing rooms.
