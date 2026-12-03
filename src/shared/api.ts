@@ -34,9 +34,10 @@
 //   POST   /api/rooms/:id/leave                user  -> OkResponse
 //   POST   /api/rooms/:id/role   RoleBody      user  -> RoomResponse   (waiting only)
 //   POST   /api/rooms/:id/choice ChoiceBody    user  -> RoomResponse   (waiting only)
+//   POST   /api/rooms/:id/ready  ReadyBody     user  -> RoomResponse   (waiting only, contestants)
 //   PATCH  /api/rooms/:id/settings SettingsBody user -> RoomResponse   (owner, waiting only)
 //   POST   /api/rooms/:id/kick   KickBody      user  -> RoomResponse   (owner, waiting only)
-//   POST   /api/rooms/:id/start                user  -> RoomResponse   (owner)
+//   POST   /api/rooms/:id/start                user  -> RoomResponse   (owner; every other contestant ready)
 //   POST   /api/rooms/:id/action  <game body>  user  -> RoomResponse   (authority 'server')
 //   POST   /api/rooms/:id/enter                user  -> EnterResponse  (authority 'client': first entry only)
 //   POST   /api/rooms/:id/progress <game body> user  -> RoomResponse   (authority 'client')
@@ -95,6 +96,7 @@ export type ApiErrorCode =
   | 'not_member'
   | 'not_player'
   | 'min_players'
+  | 'players_not_ready'
   | 'choice_taken'
   | 'invalid_choice'
   | 'not_playing'
@@ -287,6 +289,8 @@ export interface RoomMember {
   state: MemberState
   /** memberChoice option id, or null. */
   choice: string | null
+  /** Waiting room: the contestant confirmed they are ready (the owner never needs to). */
+  ready: boolean
   joinedAt: number
   /** Heartbeat within the last 30 s. */
   online: boolean
@@ -355,6 +359,10 @@ export interface JoinBody {
 
 export interface RoleBody {
   role: MemberRole
+}
+
+export interface ReadyBody {
+  ready: boolean
 }
 
 export interface ChoiceBody {

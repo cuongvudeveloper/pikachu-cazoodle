@@ -58,8 +58,12 @@ export function MemberList({
                   </Badge>
                 ) : room.status === 'playing' ? (
                   <Badge tone={m.state === 'eliminated' ? 'lacquer' : 'jade'}>{STATE_LABEL[m.state]}</Badge>
-                ) : (
+                ) : isOwner ? (
                   <Badge tone="brass">Người chơi</Badge>
+                ) : m.ready ? (
+                  <Badge tone="jade">Sẵn sàng</Badge>
+                ) : (
+                  <Badge tone="neutral">Chưa sẵn sàng</Badge>
                 )}
                 {choice && (
                   <span

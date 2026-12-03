@@ -28,6 +28,7 @@ export const ERROR_STATUS: Record<ApiErrorCode, ContentfulStatusCode> = {
   not_member: 403,
   not_player: 403,
   min_players: 409,
+  players_not_ready: 409,
   choice_taken: 409,
   invalid_choice: 400,
   not_playing: 409,

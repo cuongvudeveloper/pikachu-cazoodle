@@ -113,6 +113,40 @@ describe('start, locks and leaving', () => {
     expect((await owner.client.patch(`/api/rooms/${room.id}/settings`, { durationMinutes: 5 })).body).toEqual({ error: 'room_not_waiting' })
   })
 
+  it('starts only once every other contestant is ready', async () => {
+    const owner = await newPlayer('own')
+    const room = await createRoom(owner, 'ludo')
+    const guest = await newPlayer('gst')
+    const watcher = await newPlayer('wat')
+    const joined = await joinRoom(guest, room.id)
+    await joinRoom(watcher, room.id, { asSpectator: true })
+    expect(joined.members.every((m) => !m.ready)).toBe(true)
+    const start = () => owner.client.post(`/api/rooms/${room.id}/start`)
+    expect((await start()).body).toEqual({ error: 'players_not_ready' })
+
+    // Spectators cannot ready up; contestants toggle their own flag.
+    expect((await watcher.client.post(`/api/rooms/${room.id}/ready`, { ready: true })).body).toEqual({ error: 'not_player' })
+    const ready = await guest.client.post<{ room: RoomView }>(`/api/rooms/${room.id}/ready`, { ready: true })
+    expect(ready.body.room.members.find((m) => m.user.id === guest.id)!.ready).toBe(true)
+    await guest.client.post(`/api/rooms/${room.id}/ready`, { ready: false })
+    expect((await start()).body).toEqual({ error: 'players_not_ready' })
+
+    // A settings change asks everyone to confirm again; switching to spectator drops the flag too.
+    await guest.client.post(`/api/rooms/${room.id}/ready`, { ready: true })
+    await owner.client.patch(`/api/rooms/${room.id}/settings`, { durationMinutes: 5 })
+    expect((await getRoom(owner, room.id)).members.find((m) => m.user.id === guest.id)!.ready).toBe(false)
+    await guest.client.post(`/api/rooms/${room.id}/ready`, { ready: true })
+    await guest.client.post(`/api/rooms/${room.id}/role`, { role: 'spectator' })
+    await guest.client.post(`/api/rooms/${room.id}/role`, { role: 'player' })
+    expect((await start()).body).toEqual({ error: 'players_not_ready' })
+
+    // The owner still presses start; pressing it is their own confirmation.
+    await guest.client.post(`/api/rooms/${room.id}/ready`, { ready: true })
+    const started = await start()
+    expect((started.body as { room: RoomView }).room.status).toBe('playing')
+    expect((await guest.client.post(`/api/rooms/${room.id}/ready`, { ready: false })).body).toEqual({ error: 'room_not_waiting' })
+  })
+
   it('locks active contestants of a running match; spectators may leave', async () => {
     const owner = await newPlayer('own')
     const room = await createRoom(owner, 'ludo')

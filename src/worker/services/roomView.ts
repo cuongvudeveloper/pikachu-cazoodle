@@ -30,6 +30,7 @@ export function toRoomView(rec: RoomRecord, viewerId: number | null, matchId: nu
       role: m.role,
       state: m.state,
       choice: m.choice,
+      ready: m.is_ready === 1,
       joinedAt: m.joined_at,
       online: now - m.last_seen_at <= ONLINE_MS,
       progress,

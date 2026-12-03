@@ -5,7 +5,7 @@ import { ALLOWED_DURATIONS } from '../../shared/games/types'
 import type { GameSettings } from '../../shared/games/types'
 import {
   cleanupRooms, createRoomWithOwner, findUserOpenRooms, joinRoomMember, removeIdleWaitingMembers, removeMember,
-  setMemberChoice, setMemberRole, startRoomWrite, sweepScan, updateRoomConfig, type RoomRecord,
+  setMemberChoice, setMemberReady, setMemberRole, startRoomWrite, sweepScan, updateRoomConfig, type RoomRecord,
 } from '../db/rooms'
 import { hashPassword, secureRng, verifyPassword } from '../auth/crypto'
 import { MAX_ROOM_NAME_LENGTH, MAX_ROOM_PASSWORD_LENGTH, MIN_ROOM_PASSWORD_LENGTH, cleanText } from '../auth/rules'
@@ -159,6 +159,15 @@ export async function setRole(db: D1Database, userId: number, roomId: number, ro
   return requireLoaded(db, roomId)
 }
 
+export async function setReady(db: D1Database, userId: number, roomId: number, ready: boolean): Promise<RoomRecord> {
+  const rec = await requireLoaded(db, roomId)
+  const m = requireMember(rec, userId)
+  requireWaiting(rec)
+  if (m.role !== 'player') fail('not_player')
+  if (!(await setMemberReady(db, { roomId, userId, ready }))) fail('conflict') // left the seat or started meanwhile
+  return requireLoaded(db, roomId)
+}
+
 export async function setChoice(db: D1Database, userId: number, roomId: number, choice: string | null): Promise<RoomRecord> {
   const rec = await requireLoaded(db, roomId)
   const m = requireMember(rec, userId)
@@ -207,6 +216,8 @@ export async function startRoom(db: D1Database, userId: number, roomId: number):
     const game = getServerGame(rec.room.game_id)
     const players = rec.members.filter((m) => m.role === 'player')
     if (players.length < game.meta.minPlayers) fail('min_players')
+    // The owner's start press is their own confirmation; every other contestant must be ready.
+    if (players.some((p) => p.user_id !== rec.room.owner_id && p.is_ready !== 1)) fail('players_not_ready')
     const now = clock()
     const plan = game.planStart({
       settings: parseRoomSettings(rec.room),

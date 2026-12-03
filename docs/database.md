@@ -14,7 +14,7 @@ Cloudflare D1 (SQLite). Foreign keys are enforced. All times are INTEGER epoch m
 | `user_avatars` | a profile picture | One per user (migration `0004`): `mime` and the image `data` BLOB. Kept apart from `users` so user joins never load image bytes. |
 | `sessions` | a login | Keyed by the SHA-256 of the cookie token. |
 | `rooms` | a room, all states | Holds settings, game state and (Pikachu) the server-only boards. |
-| `room_members` | a seat or spectator slot | Composite key `(room_id, user_id)`. |
+| `room_members` | a seat or spectator slot | Composite key `(room_id, user_id)`. `is_ready` (migration `0005`) is the waiting-room confirmation: every contestant but the owner must set it before the start; a role switch, a duration or rules change, and the start itself clear it. |
 | `chat_messages` | a chat line | Per room. |
 | `direct_messages` | a private message | Sender to recipient (migration `0002`). |
 | `dm_reads` | a read marker | Per `(user_id, peer_id)`: the last peer message id the user has read and a running `unread` counter (incremented on send, recomputed on read and on prune), so the presence poll sums one small row per peer. |

@@ -72,7 +72,9 @@ export async function joinRoom(p: Player, roomId: number, body: Record<string, u
   return res.body.room
 }
 
+/** Marks every contestant ready (test shortcut; the ready route itself is covered in rooms.test.ts), then starts. */
 export async function startRoom(p: Player, roomId: number): Promise<RoomView> {
+  await env.DB.prepare("UPDATE room_members SET is_ready = 1 WHERE room_id = ? AND role = 'player'").bind(roomId).run()
   const res = await p.client.post<{ room: RoomView }>(`/api/rooms/${roomId}/start`)
   if (res.status !== 200) throw new Error(`start failed: ${JSON.stringify(res.body)}`)
   return res.body.room

@@ -1,7 +1,7 @@
 import { Hono } from 'hono'
 import { z } from 'zod'
 import type {
-  ChoiceBody, CreateRoomBody, CurrentRoomResponse, JoinBody, KickBody, OkResponse, QuickPlayBody, RoleBody,
+  ChoiceBody, CreateRoomBody, ReadyBody, CurrentRoomResponse, JoinBody, KickBody, OkResponse, QuickPlayBody, RoleBody,
   RoomListResponse, RoomResponse, SettingsBody,
 } from '../../shared/api'
 import { isGameId } from '../../shared/games'
@@ -16,7 +16,7 @@ import { forfeitMatch, enterMatch, performAction, submitProgress, syncRoom } fro
 import { refreshRoom } from '../services/lifecycle'
 import { quickPlay } from '../services/matchmaking'
 import {
-  createRoom, findLockedRoomId, joinRoom, kickMember, leaveRoom, setChoice, setRole, startRoom, updateSettings,
+  createRoom, findLockedRoomId, joinRoom, kickMember, leaveRoom, setChoice, setReady, setRole, startRoom, updateSettings,
 } from '../services/roomActions'
 import { toRoomView, toSummary } from '../services/roomView'
 import { sweepRooms } from '../services/sweep'
@@ -32,6 +32,7 @@ const createSchema = z.object({
 const quickSchema = z.object({ gameId: gameIdSchema })
 const joinSchema = z.object({ password: z.string().max(200).optional(), asSpectator: z.boolean().optional() })
 const roleSchema = z.object({ role: z.enum(['player', 'spectator']) })
+const readySchema = z.object({ ready: z.boolean() })
 const choiceSchema = z.object({ choice: z.string().max(64).nullable() })
 const settingsSchema = z.object({
   settings: z.record(z.unknown()).optional(),
@@ -132,6 +133,12 @@ roomRoutes.post('/rooms/:id/choice', async (c) => {
   const user = requireUser(c)
   const body = (await parseJson(c, choiceSchema)) as ChoiceBody
   return roomResponse(c, await setChoice(c.env.DB, user.id, requireId(c.req.param('id')), body.choice))
+})
+
+roomRoutes.post('/rooms/:id/ready', async (c) => {
+  const user = requireUser(c)
+  const body = (await parseJson(c, readySchema)) as ReadyBody
+  return roomResponse(c, await setReady(c.env.DB, user.id, requireId(c.req.param('id')), body.ready))
 })
 
 roomRoutes.patch('/rooms/:id/settings', async (c) => {

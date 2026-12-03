@@ -67,10 +67,11 @@ A `cursor` is the `nextCursor` of the previous page. A malformed cursor is ignor
 | POST | `/api/rooms/:id/join` | user | `{ password?, asSpectator? }` | `RoomResponse` | `room_full`, `room_finished`, `room_password`, `locked_in_match` |
 | POST | `/api/rooms/:id/leave` | user | - | `OkResponse` | `locked_in_match` |
 | POST | `/api/rooms/:id/role` | user | `{ role: "player" \| "spectator" }` | `RoomResponse` | `room_not_waiting`, `room_full`, `room_finished`, `not_member` |
+| POST | `/api/rooms/:id/ready` | user | `{ ready: boolean }` | `RoomResponse` | `not_player`, `room_not_waiting`, `conflict` |
 | POST | `/api/rooms/:id/choice` | user | `{ choice: string \| null }` | `RoomResponse` | `not_supported`, `not_player`, `invalid_choice`, `choice_taken`, `room_not_waiting` |
 | PATCH | `/api/rooms/:id/settings` | user (owner) | `SettingsBody` | `RoomResponse` | `not_owner`, `room_not_waiting`, `invalid_body` |
 | POST | `/api/rooms/:id/kick` | user (owner) | `{ userId }` | `RoomResponse` | `not_owner`, `room_not_waiting`, `bad_request` (self), `not_member` |
-| POST | `/api/rooms/:id/start` | user (owner) | - | `RoomResponse` | `not_owner`, `room_not_waiting`, `min_players`, `conflict` |
+| POST | `/api/rooms/:id/start` | user (owner) | - | `RoomResponse` | `not_owner`, `room_not_waiting`, `min_players`, `players_not_ready`, `conflict` |
 | POST | `/api/rooms/:id/forfeit` | user | - (body ignored; also sent as a beacon on page exit) | `OkResponse` | `not_member` |
 
 ### In-match actions
@@ -164,6 +165,7 @@ Mapping from `ERROR_STATUS` in `src/worker/http/errors.ts`.
 | `not_member` | 403 | Caller is not seated in the room |
 | `not_player` | 403 | Spectator used a contestant-only action |
 | `min_players` | 409 | Fewer players than the game needs |
+| `players_not_ready` | 409 | A contestant other than the owner has not confirmed they are ready |
 | `choice_taken` | 409 | Another member holds that character |
 | `invalid_choice` | 400 | Choice id not in the game's options |
 | `not_playing` | 409 | Room is not running, or the progress window is closed |

@@ -28,7 +28,15 @@ describe('getRoomPermissions', () => {
     expect(p.isOwner).toBe(true)
     expect(p.canStart).toBe(false)
     expect(p.startHint).toMatch(/ít nhất 2 người chơi/)
-    expect(getRoomPermissions(room(), ludoLikeMeta, 1).canStart).toBe(true)
+    expect(getRoomPermissions(room({ members: [member(1), member(2, { ready: true })] }), ludoLikeMeta, 1).canStart).toBe(true)
+  })
+
+  it('waits for every other contestant to be ready (the owner and spectators need not)', () => {
+    const r = room({ members: [member(1), member(2), member(3, { role: 'spectator' })] })
+    const p = getRoomPermissions(r, ludoLikeMeta, 1)
+    expect(p.canStart).toBe(false)
+    expect(p.notReadyCount).toBe(1)
+    expect(p.startHint).toMatch(/1 người chơi chưa sẵn sàng/)
   })
 
   it('does not let non-owners start, edit or kick', () => {
@@ -62,10 +70,21 @@ describe('WaitingView', () => {
   })
 
   it('hides owner controls from other members and shows the waiting message', () => {
-    mount(room({ me: { role: 'player', state: 'ready', isOwner: false } }), 2)
+    mount(room({ members: [member(1), member(2, { ready: true })], me: { role: 'player', state: 'ready', isOwner: false } }), 2)
     expect(screen.queryByRole('button', { name: 'Bắt đầu trận' })).toBeNull()
     expect(screen.queryByTestId('owner-settings')).toBeNull()
     expect(screen.getByText(/Đang chờ chủ phòng bắt đầu/)).toBeTruthy()
+  })
+
+  it('lets a contestant toggle ready and enables start once everyone is ready', () => {
+    mount(room({ me: { role: 'player', state: 'ready', isOwner: false } }), 2)
+    expect(screen.getByRole('button', { name: 'Sẵn sàng' })).toBeTruthy()
+    cleanup()
+    mount(room({ members: [member(1), member(2, { ready: true })], me: { role: 'player', state: 'ready', isOwner: false } }), 2)
+    expect(screen.getByRole('button', { name: 'Hủy sẵn sàng' })).toBeTruthy()
+    cleanup()
+    mount(room({ members: [member(1), member(2, { ready: true })] }), 1)
+    expect((screen.getByRole('button', { name: 'Bắt đầu trận' }) as HTMLButtonElement).disabled).toBe(false)
   })
 
   it('disables character options taken by someone else', () => {

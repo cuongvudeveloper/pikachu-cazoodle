@@ -46,6 +46,7 @@ const MESSAGES: Record<ErrorCode, string> = {
   not_member: 'Bạn chưa vào phòng này.',
   not_player: 'Chỉ người chơi mới làm được việc này.',
   min_players: 'Chưa đủ người chơi để bắt đầu.',
+  players_not_ready: 'Còn người chơi chưa sẵn sàng.',
   choice_taken: 'Đã có người chọn mục này. Bạn chọn mục khác.',
   invalid_choice: 'Lựa chọn này không hợp lệ.',
   not_playing: 'Trận chưa bắt đầu hoặc đã kết thúc.',

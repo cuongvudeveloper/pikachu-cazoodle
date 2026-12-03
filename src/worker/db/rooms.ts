@@ -27,6 +27,8 @@ export interface MemberRow {
   role: MemberRole
   state: MemberState
   choice: string | null
+  /** Waiting-room confirmation (1 = ready). */
+  is_ready: number
   progress_json: string | null
   joined_at: number
   last_seen_at: number
@@ -198,13 +200,30 @@ export async function setMemberRole(
   const res = await db
     .prepare(
       `UPDATE room_members
-       SET role = ?3, choice = CASE WHEN ?3 = 'spectator' THEN NULL ELSE choice END
+       SET role = ?3, choice = CASE WHEN ?3 = 'spectator' THEN NULL ELSE choice END,
+           is_ready = CASE WHEN role = ?3 THEN is_ready ELSE 0 END
        WHERE room_id = ?1 AND user_id = ?2
          AND room_id IN (SELECT id FROM rooms WHERE status = 'waiting')
          AND (?3 = 'spectator' OR role = 'player'
               OR (SELECT COUNT(*) FROM room_members WHERE room_id = ?1 AND role = 'player') < ?4)`
     )
     .bind(p.roomId, p.userId, p.role, p.maxPlayers)
+    .run()
+  return changesOf(res) > 0
+}
+
+/** Sets a contestant's ready flag (waiting rooms only). Returns false when nothing matched. */
+export async function setMemberReady(
+  db: D1Database,
+  p: { roomId: number; userId: number; ready: boolean }
+): Promise<boolean> {
+  const res = await db
+    .prepare(
+      `UPDATE room_members SET is_ready = ?3
+       WHERE room_id = ?1 AND user_id = ?2 AND role = 'player'
+         AND room_id IN (SELECT id FROM rooms WHERE status = 'waiting')`
+    )
+    .bind(p.roomId, p.userId, p.ready ? 1 : 0)
     .run()
   return changesOf(res) > 0
 }
@@ -227,19 +246,31 @@ export async function setMemberChoice(
   return changesOf(res) > 0
 }
 
+/**
+ * Owner edit of name / duration / rules. A change of duration or rules clears every ready flag in the
+ * same batch, so contestants confirm the rules they will actually play (a rename alone keeps them).
+ */
 export async function updateRoomConfig(
   db: D1Database,
   p: { roomId: number; ownerId: number; name?: string; durationMinutes?: number; settingsJson?: string }
 ): Promise<boolean> {
-  const res = await db
-    .prepare(
-      `UPDATE rooms SET name = COALESCE(?3, name), duration_minutes = COALESCE(?4, duration_minutes),
-              settings_json = COALESCE(?5, settings_json)
-       WHERE id = ?1 AND owner_id = ?2 AND status = 'waiting'`
-    )
-    .bind(p.roomId, p.ownerId, p.name ?? null, p.durationMinutes ?? null, p.settingsJson ?? null)
-    .run()
-  return changesOf(res) > 0
+  const [res] = await db.batch([
+    db
+      .prepare(
+        `UPDATE rooms SET name = COALESCE(?3, name), duration_minutes = COALESCE(?4, duration_minutes),
+                settings_json = COALESCE(?5, settings_json)
+         WHERE id = ?1 AND owner_id = ?2 AND status = 'waiting'`
+      )
+      .bind(p.roomId, p.ownerId, p.name ?? null, p.durationMinutes ?? null, p.settingsJson ?? null),
+    db
+      .prepare(
+        `UPDATE room_members SET is_ready = 0
+         WHERE room_id = ?1 AND is_ready = 1 AND (?2 IS NOT NULL OR ?3 IS NOT NULL)
+           AND room_id IN (SELECT id FROM rooms WHERE id = ?1 AND owner_id = ?4 AND status = 'waiting')`
+      )
+      .bind(p.roomId, p.durationMinutes ?? null, p.settingsJson ?? null, p.ownerId),
+  ])
+  return changesOf(res!) > 0
 }
 
 export interface StartWrite {
@@ -256,7 +287,7 @@ export interface StartWrite {
   choices: Array<{ userId: number; choice: string }>
 }
 
-/** Atomic start: guarded on status, roster and contestant count. Returns false when refused. */
+/** Atomic start: guarded on status, roster, contestant count and readiness. Returns false when refused. */
 export async function startRoomWrite(db: D1Database, s: StartWrite): Promise<boolean> {
   const guard = `EXISTS (SELECT 1 FROM rooms WHERE id = ?1 AND status = 'playing' AND started_at = ?2)`
   const res = await db.batch([
@@ -268,12 +299,14 @@ export async function startRoomWrite(db: D1Database, s: StartWrite): Promise<boo
            AND (SELECT COUNT(*) FROM room_members WHERE room_id = ?1 AND role = 'player') >= ?6
            AND (SELECT COALESCE(group_concat(user_id, ','), '') FROM
                   (SELECT user_id FROM room_members WHERE room_id = ?1 AND role = 'player'
-                   ORDER BY joined_at ASC, user_id ASC)) = ?7`
+                   ORDER BY joined_at ASC, user_id ASC)) = ?7
+           AND NOT EXISTS (SELECT 1 FROM room_members WHERE room_id = ?1 AND role = 'player'
+                             AND is_ready = 0 AND user_id IS NOT rooms.owner_id)`
       )
       .bind(s.roomId, s.now, s.secretJson, s.gameStateJson, s.stateVersion, s.minPlayers, s.roster.join(',')),
     db
       .prepare(
-        `UPDATE room_members SET state = ?3, progress_json = NULL, last_seen_at = ?2,
+        `UPDATE room_members SET state = ?3, is_ready = 0, progress_json = NULL, last_seen_at = ?2,
                 last_progress_at = NULL, entered_at = NULL
          WHERE room_id = ?1 AND role = 'player' AND ${guard}`
       )

@@ -55,7 +55,9 @@ export function WaitingView({ room, meta, myUserId, onUpdate, onJoin, joining }:
   const me = room.me
   const choiceCfg = meta?.memberChoice
   const ChoicePreview = WEB_GAMES[room.gameId]?.ChoicePreview
-  const myChoice = room.members.find((m) => m.user.id === myUserId)?.choice ?? null
+  const mine = room.members.find((m) => m.user.id === myUserId)
+  const myChoice = mine?.choice ?? null
+  const myReady = mine?.ready ?? false
   const previewOption = choiceCfg?.options.find((o) => o.id === (previewId ?? myChoice)) ?? null
   const settings = draft?.settings ?? room.settings
   const duration = draft?.duration ?? String(room.durationMinutes)
@@ -283,10 +285,27 @@ export function WaitingView({ room, meta, myUserId, onUpdate, onJoin, joining }:
                   </div>
                 </>
               ) : (
-                <p className="text-sm text-paper-200">
-                  <span className="mr-2 inline-block size-2 animate-pulse-dot rounded-full bg-jade-400" />
-                  Đang chờ chủ phòng bắt đầu trận…
-                </p>
+                <div className="flex flex-wrap items-center gap-3">
+                  {me?.role === 'player' && (
+                    <Button
+                      size="lg"
+                      variant={myReady ? 'secondary' : 'primary'}
+                      aria-pressed={myReady}
+                      loading={busy === 'ready'}
+                      onClick={() => void run('ready', () => api.setReady(room.id, { ready: !myReady }))}
+                    >
+                      {myReady ? 'Hủy sẵn sàng' : 'Sẵn sàng'}
+                    </Button>
+                  )}
+                  <p className="text-sm text-paper-200">
+                    <span className="mr-2 inline-block size-2 animate-pulse-dot rounded-full bg-jade-400" />
+                    {me?.role === 'player' && !myReady
+                      ? 'Bấm "Sẵn sàng" để chủ phòng có thể bắt đầu trận.'
+                      : perm.notReadyCount > 0
+                        ? `Đang chờ ${perm.notReadyCount} người chơi sẵn sàng…`
+                        : 'Đang chờ chủ phòng bắt đầu trận…'}
+                  </p>
+                </div>
               )}
             </Card>
           )}

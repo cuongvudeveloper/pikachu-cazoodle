@@ -6,7 +6,7 @@ export function user(id: number, name = `user${id}`): UserPublic {
 }
 
 export function member(id: number, over: Partial<RoomMember> = {}): RoomMember {
-  return { user: user(id), role: 'player', state: 'ready', choice: null, joinedAt: id, online: true, progress: null, ...over }
+  return { user: user(id), role: 'player', state: 'ready', choice: null, ready: false, joinedAt: id, online: true, progress: null, ...over }
 }
 
 export const ludoLikeMeta: GameMeta = {
