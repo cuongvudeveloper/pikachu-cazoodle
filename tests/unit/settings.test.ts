@@ -184,7 +184,7 @@ describe('Ludo settings', () => {
     })
     expect(s).toEqual({ exit: '1-6', jump: true, home: 'exact', dice: '2', reverse: 'capture', captureOnStart: false, allowPass: false, startWithHorse: false, turnSeconds: 15, scene: 'room' })
     expect(parseLudoSettings({ dice: 2, exit: 6 })).toMatchObject({ dice: '1', exit: '6' })
-    for (const scene of ['sea', 'cosmos', 'ubermensch', 'blackpink', 'space', 'snow', 'sakura', 'desert', 'prison', 'hospital', 'haunted']) expect(parseLudoSettings({ scene }).scene).toBe(scene)
+    for (const scene of ['sea', 'cosmos', 'ubermensch', 'blackpink', 'space', 'snow', 'sakura', 'desert', 'prison', 'hospital', 'haunted', 'tet', 'noel', 'trungthu', 'quockhanh', 'hungvuong', 'phunu', 'nhagiao']) expect(parseLudoSettings({ scene }).scene).toBe(scene)
     expect(parseLudoSettings({ scene: 'volcano' }).scene).toBe('room')
   })
 })
