@@ -14,6 +14,8 @@
     "check": "npm run typecheck && npm run lint && npm run test && npm run build",
     "db:migrate:local": "wrangler d1 migrations apply pikachu-cazoodle --local",
     "db:migrate:remote": "wrangler d1 migrations apply pikachu-cazoodle --remote",
+    "db:seed:olympia:local": "node scripts/olympia-seed.ts && wrangler d1 execute pikachu-cazoodle --local --file .wrangler/olympia-seed.sql",
+    "db:seed:olympia:remote": "node scripts/olympia-seed.ts && wrangler d1 execute pikachu-cazoodle --remote --file .wrangler/olympia-seed.sql",
     "cf-typegen": "wrangler types --env-interface Env src/worker/worker-configuration.d.ts"
   },
   "dependencies": {

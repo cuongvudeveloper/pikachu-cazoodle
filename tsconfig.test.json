@@ -7,5 +7,5 @@
     "checkJs": false,
     "types": ["@cloudflare/workers-types", "@cloudflare/vitest-pool-workers/types", "vite/client", "node"]
   },
-  "include": ["tests", "vitest.config.ts", "vite.config.ts"]
+  "include": ["tests", "scripts", "vitest.config.ts", "vite.config.ts"]
 }

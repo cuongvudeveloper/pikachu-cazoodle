@@ -1,6 +1,6 @@
 # Database
 
-**Last updated:** 2026-12-02
+**Last updated:** 2026-12-03
 **Source of truth:** `migrations/*.sql` (schema, CHECKs, indexes, ON DELETE rules; `0001_init.sql` holds the base schema) and `src/worker/db/*.ts` (queries).
 
 Cloudflare D1 (SQLite). Foreign keys are enforced. All times are INTEGER epoch milliseconds.
@@ -22,6 +22,7 @@ Cloudflare D1 (SQLite). Foreign keys are enforced. All times are INTEGER epoch m
 | `match_participants` | a user in a match | Denormalised `game_id`, `ranked`, `ended_at` for index scans. |
 | `user_game_stats` | per user and game | Aggregates and current Elo rating. |
 | `rate_limits` | one hit | Sliding-window counter for login and action limits. |
+| `olympia_questions` | a quiz question | Olympia question bank (migration `0006`), no foreign keys. `qid` is the unique source id, `round` is `KD`, `VCNV` or `VD`. Loaded from `data/olympia/questions.csv`, not by the migration; see [Seed the Olympia questions](#seed-the-olympia-questions). |
 
 The migration tracking table `d1_migrations` is created by Wrangler, not by the schema.
 
@@ -128,10 +129,21 @@ The sweep runs on `GET /api/rooms`, `GET /api/leaderboard/:gameId` and `GET /api
 
 ## Migrations
 
-- Migrations live in `migrations/`, applied in name order. Today there are three: `0001_init.sql`, `0002_direct_messages.sql` (direct messages and read markers) and `0003_presence_index.sql` (presence index).
+- Migrations live in `migrations/`, applied in name order. Today there are six: `0001_init.sql`, `0002_direct_messages.sql` (direct messages and read markers), `0003_presence_index.sql` (presence index), `0004_user_avatars.sql` (profile pictures), `0005_member_ready.sql` (waiting-room ready flag) and `0006_olympia_questions.sql` (Olympia question bank, schema only).
 - Apply locally: `npm run db:migrate:local`. Apply to the remote database: `npm run db:migrate:remote`. Both wrap `wrangler d1 migrations apply pikachu-cazoodle`.
 - Wrangler records applied files in `d1_migrations`. Do not edit a migration that has already run; add a new numbered file.
 - A new game needs a migration that inserts its id into `games`, because `rooms.game_id` references that table. See [architecture](architecture.md#adding-a-game).
+
+### Seed the Olympia questions
+
+`data/olympia/questions.csv` (columns `qid,season,match,round,subject,question,answer`, 21,649 rows, from <https://lqtue.github.io/olympia-questions/questions.csv>) is the source. `scripts/olympia-seed.ts` validates it and writes `.wrangler/olympia-seed.sql`: multi-row `INSERT ... ON CONFLICT (qid) DO UPDATE` statements, each under D1's 100 KB statement limit. Re-running updates rows in place and never duplicates them.
+
+```bash
+npm run db:migrate:local && npm run db:seed:olympia:local     # local
+npm run db:migrate:remote && npm run db:seed:olympia:remote   # production
+```
+
+To refresh the bank, replace the CSV and re-run the seed. Rows removed from the CSV are not deleted.
 
 ### Reset a database
 
@@ -155,6 +167,7 @@ DROP TABLE IF EXISTS user_game_stats;
 DROP TABLE IF EXISTS room_members;
 DROP TABLE IF EXISTS matches;
 DROP TABLE IF EXISTS rate_limits;
+DROP TABLE IF EXISTS olympia_questions;
 DROP TABLE IF EXISTS rooms;
 DROP TABLE IF EXISTS sessions;
 DROP TABLE IF EXISTS users;

@@ -43,6 +43,7 @@ npx wrangler secret put GIPHY_API_KEY
 | `npm test` | Vitest: `unit` (engines + Pikachu regression vs the frozen original in `tests/legacy`), `web` (jsdom UI), `worker` (API + D1 via `@cloudflare/vitest-pool-workers`). |
 | `npm run check` | typecheck + lint + test + build. |
 | `npm run db:migrate:local` / `db:migrate:remote` | Apply D1 migrations. |
+| `npm run db:seed:olympia:local` / `db:seed:olympia:remote` | Load the Olympia question bank (idempotent). |
 
 ## Production (manual — nothing in this repo deploys automatically)
 
@@ -51,6 +52,7 @@ tables, including `d1_migrations`), then:
 
 ```bash
 npm run db:migrate:remote
+npm run db:seed:olympia:remote
 npm run build
 npx wrangler deploy
 ```
