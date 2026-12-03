@@ -17,9 +17,11 @@ interface BankRow {
   subject: string
   question: string
   answer: string
+  accepted_answers: string
+  required_keywords: string
 }
 
-const COLUMNS = 'id, qid, season, match_code, subject, question, answer'
+const COLUMNS = 'id, qid, season, match_code, subject, question, answer, accepted_answers, required_keywords'
 /** Candidates per lookup: KD is ~77 % of the bank, VD ~20 %, VCNV ~4 %. */
 const BATCH: Record<'KD' | 'VD' | 'VCNV', number> = { KD: 8, VD: 24, VCNV: 80 }
 const LOOKUPS = 3
@@ -45,7 +47,7 @@ export function resetOlympiaBankCache(): void {
 }
 
 function toDrawn(r: BankRow): DrawnQuestion {
-  return { id: r.id, subject: r.subject, question: r.question, answer: r.answer }
+  return { id: r.id, subject: r.subject, question: r.question, answer: r.answer, accepted: r.accepted_answers, keywords: r.required_keywords }
 }
 
 async function sampleRound(db: D1Database, round: 'KD' | 'VD' | 'VCNV', exclude: ReadonlySet<number>, rng: Rng): Promise<BankRow | null> {

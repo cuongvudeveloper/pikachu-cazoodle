@@ -61,27 +61,18 @@ The member choice is the Ludo character list (`LUDO_CHARACTERS`), unique per roo
 
 ## Answer grading
 
-`isCorrectAnswer` in `src/shared/games/olympia/answer.ts`. The bank writes answers as free text; its conventions (checked over all 21,649 rows) drive the rules:
+`isCorrectAnswer` in `src/shared/games/olympia/answer.ts`, against two reviewed columns of the bank:
 
-- `" / "` with spaces separates alternatives. `/` without spaces is part of the answer (`1/4`, `85 km/h`).
-- `", "` and `";"` separate the parts of a multi-part answer (`Tim, phổi`). A comma between digits is a number (`4222,2`).
-- `(...)` is usually a worked solution and is ignored; a note of up to 30 characters is accepted as an alternative.
-- VCNV answers are written without spaces (`KỸNĂNG`).
+- `accepted_answers`: `|`-separated forms written in `A-Z` and `0-9` only (`THATGIAKIEMCHUNG|KIEMCHUNGTHATGIA|TGKC`).
+- `required_keywords` (566 rows, otherwise empty): `;`-separated groups, each a `|`-separated list of alternatives (`COLAI|GIANNO;DUT|NHIET` means one of `COLAI`/`GIANNO` and one of `DUT`/`NHIET`).
 
-Comparison ignores accents, case, spaces and punctuation; other letters (π, Ω) are kept, and symbol-only answers (`@`) are compared as typed. A single-part answer is right when the guess:
-
-- equals an alternative; or
-- is a number with an optional short unit equal to a numeric alternative (`4 mét` for `4`; `40` is wrong); or
-- contains a 4+ character alternative as whole words with at most 12 extra characters (`nhà văn Nguyễn Tuân`); or
-- is within one edit per six characters of an alternative (`Huynh Thuc Kang`).
-
-A multi-part answer is right when every part appears as whole words in the guess, in any order (`phổi và tim`). Typing the first alternative of every part is accepted for every row of the bank; mismatched answers from other rows are accepted for about 0.02 % of random pairs, all of them equal answers.
+The guess is reduced to `A-Z` and `0-9`: accents removed, `đ` becomes `D`, uppercase, everything else dropped (`Nguyễn Đình Thi!` → `NGUYENDINHTHI`). It is right when it equals one accepted form (`==`, no typo tolerance), or when it contains a keyword of every group. Keywords are an alternative, not an extra condition: 739 accepted forms (`SEV`, `ASIAD2026`) do not contain their row's keywords. A row with no accepted forms (and games saved before migration `0008`) falls back to the normalized display answer.
 
 ## State
 
 `OlympiaState` (`rooms.game_state_json`, public) holds the players and scores, `round` (`KD1`, `KD2`, `VCNV`, `VD`), `phase` (`intro`, `pick`, `ask`, `buzz`, `answer`, `reveal`, `over`), `deadline`, `seq` (bumped on every change), `turn`, `index`, the current `question` (text, subject, VD value and star, VCNV row), `buzzer`, `submitted`, `attempts`, the `answer` (reveal only), the VCNV `rows` (tile counts; the answer once played), the VD `pack` and `starAt`, and `used`.
 
-`OlympiaSecret` (`rooms.secret_json`, server only) holds `qa` (subject, text and answer of the current question and of the unplayed VCNV rows) and `subs` (the hidden VCNV answers of the current row). Both halves are read together and written with one version-guarded `UPDATE` (`loadGameAndSecretRow`, `saveGameAndSecret`).
+`OlympiaSecret` (`rooms.secret_json`, server only) holds `qa` (subject, text, answer, accepted forms and keywords of the current question and of the unplayed VCNV rows) and `subs` (the hidden VCNV answers of the current row). Both halves are read together and written with one version-guarded `UPDATE` (`loadGameAndSecretRow`, `saveGameAndSecret`).
 
 When the engine needs a question it leaves `question` null (or the VCNV rows empty); `needOf` names the round, the server draws from the bank and calls `provideQuestion` / `provideObstacle`. An empty bank skips VCNV and ends the match in any other round (logged).
 

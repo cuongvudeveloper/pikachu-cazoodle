@@ -16,7 +16,7 @@
 // the engine needs questions from the bank it leaves `question` null (or the VCNV rows empty);
 // `needOf` tells the server what to draw, and `provideQuestion` / `provideObstacle` /
 // `bankExhausted` resume the match.
-import { isCorrectAnswer, letterCount } from './answer'
+import { type AnswerKey, isCorrectAnswer, letterCount } from './answer'
 import type {
   DrawnQuestion,
   OlympiaAction,
@@ -147,8 +147,14 @@ function answerOf(game: OlympiaGame): string {
   return qa?.a ?? ''
 }
 
+function keyOf(game: OlympiaGame): AnswerKey {
+  const q = game.state.question
+  const qa = q && Object.hasOwn(game.secret.qa, String(q.id)) ? game.secret.qa[String(q.id)] : undefined
+  return { answer: qa?.a ?? '', accepted: qa?.acc, keywords: qa?.kw }
+}
+
 function grade(game: OlympiaGame, text: string): boolean {
-  return isCorrectAnswer(text, answerOf(game))
+  return isCorrectAnswer(text, keyOf(game))
 }
 
 function finish(game: OlympiaGame): void {
@@ -198,7 +204,7 @@ export function provideQuestion(game: OlympiaGame, q: DrawnQuestion, settings: T
   const g = clone(game)
   const s = g.state
   s.used.push(q.id)
-  g.secret.qa[String(q.id)] = { q: q.question, a: q.answer, s: q.subject }
+  g.secret.qa[String(q.id)] = { q: q.question, a: q.answer, s: q.subject, acc: q.accepted, kw: q.keywords }
   s.question = { id: q.id, subject: q.subject, text: q.question }
   if (s.round === 'KD2') {
     setPhase(g, 'buzz', now + settings.buzzSeconds * 1000)
@@ -221,7 +227,7 @@ export function provideObstacle(game: OlympiaGame, rows: Array<DrawnQuestion & {
   const sorted = [...rows].sort((a, b) => a.row - b.row)
   for (const r of sorted) {
     s.used.push(r.id)
-    g.secret.qa[String(r.id)] = { q: r.question, a: r.answer, s: r.subject }
+    g.secret.qa[String(r.id)] = { q: r.question, a: r.answer, s: r.subject, acc: r.accepted, kw: r.keywords }
   }
   s.rows = sorted.map((r) => ({ row: r.row, id: r.id, letters: letterCount(r.answer), status: 'hidden' as const }))
   s.turn = Math.max(0, nextActive(s, 0))
@@ -642,7 +648,12 @@ export function readOlympiaSecret(v: unknown): OlympiaSecret {
   if (isObject(v)) {
     if (isObject(v.qa)) {
       for (const [k, e] of Object.entries(v.qa)) {
-        if (isObject(e) && typeof e.q === 'string' && typeof e.a === 'string' && typeof e.s === 'string') qa[k] = { q: e.q, a: e.a, s: e.s }
+        if (isObject(e) && typeof e.q === 'string' && typeof e.a === 'string' && typeof e.s === 'string') {
+          const entry: OlympiaSecret['qa'][string] = { q: e.q, a: e.a, s: e.s }
+          if (typeof e.acc === 'string') entry.acc = e.acc
+          if (typeof e.kw === 'string') entry.kw = e.kw
+          qa[k] = entry
+        }
       }
     }
     if (isObject(v.subs)) {

@@ -107,7 +107,8 @@ export interface OlympiaState {
 /** Server-only data stored in rooms.secret_json. */
 export interface OlympiaSecret {
   /** Questions drawn but not public yet, and the current one: subject, text and answer by id. */
-  qa: Record<string, { q: string; a: string; s: string }>
+  /** acc / kw: raw accepted_answers and required_keywords (absent in games saved before them). */
+  qa: Record<string, { q: string; a: string; s: string; acc?: string; kw?: string }>
   /** VCNV: hidden answers of the current row by username. */
   subs: Record<string, string>
 }
@@ -126,6 +127,10 @@ export interface DrawnQuestion {
   subject: string
   question: string
   answer: string
+  /** Raw accepted_answers: "|"-separated A-Z0-9 forms; empty means the normalized answer. */
+  accepted?: string
+  /** Raw required_keywords: ";"-separated groups of "|"-separated alternatives; may be empty. */
+  keywords?: string
 }
 
 /** What the engine needs from the question bank before it can continue. */

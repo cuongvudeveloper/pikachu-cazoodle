@@ -22,7 +22,7 @@ Cloudflare D1 (SQLite). Foreign keys are enforced. All times are INTEGER epoch m
 | `match_participants` | a user in a match | Denormalised `game_id`, `ranked`, `ended_at` for index scans. |
 | `user_game_stats` | per user and game | Aggregates and current Elo rating. |
 | `rate_limits` | one hit | Sliding-window counter for login and action limits. |
-| `olympia_questions` | a quiz question | Olympia question bank (migration `0006`), no foreign keys. `qid` is the unique source id, `round` is `KD`, `VCNV` or `VD`. Loaded from `data/olympia/questions.csv`, not by the migration; see [Seed the Olympia questions](#seed-the-olympia-questions). |
+| `olympia_questions` | a quiz question | Olympia question bank (migration `0006`), no foreign keys. `qid` is the unique source id, `round` is `KD`, `VCNV` or `VD`. `accepted_answers` and `required_keywords` (migration `0008`) are the grading keys. Loaded from `data/olympia/questions_reviewed.csv`, not by the migration; see [Seed the Olympia questions](#seed-the-olympia-questions). |
 
 The migration tracking table `d1_migrations` is created by Wrangler, not by the schema.
 
@@ -129,14 +129,14 @@ The sweep runs on `GET /api/rooms`, `GET /api/leaderboard/:gameId` and `GET /api
 
 ## Migrations
 
-- Migrations live in `migrations/`, applied in name order. Today there are seven: `0001_init.sql`, `0002_direct_messages.sql` (direct messages and read markers), `0003_presence_index.sql` (presence index), `0004_user_avatars.sql` (profile pictures), `0005_member_ready.sql` (waiting-room ready flag) `0006_olympia_questions.sql` (Olympia question bank, schema only) and `0007_olympia_game.sql` (registers the `olympia` game).
+- Migrations live in `migrations/`, applied in name order. Today there are eight: `0001_init.sql`, `0002_direct_messages.sql` (direct messages and read markers), `0003_presence_index.sql` (presence index), `0004_user_avatars.sql` (profile pictures), `0005_member_ready.sql` (waiting-room ready flag), `0006_olympia_questions.sql` (Olympia question bank, schema only), `0007_olympia_game.sql` (registers the `olympia` game) and `0008_olympia_accepted_answers.sql` (Olympia grading keys).
 - Apply locally: `npm run db:migrate:local`. Apply to the remote database: `npm run db:migrate:remote`. Both wrap `wrangler d1 migrations apply pikachu-cazoodle`.
 - Wrangler records applied files in `d1_migrations`. Do not edit a migration that has already run; add a new numbered file.
 - A new game needs a migration that inserts its id into `games`, because `rooms.game_id` references that table. See [architecture](architecture.md#adding-a-game).
 
 ### Seed the Olympia questions
 
-`data/olympia/questions.csv` (columns `qid,season,match,round,subject,question,answer`, 21,649 rows, from <https://lqtue.github.io/olympia-questions/questions.csv>) is the source. `scripts/olympia-seed.ts` validates it and writes `.wrangler/olympia-seed.sql`: multi-row `INSERT ... ON CONFLICT (qid) DO UPDATE` statements, each under D1's 100 KB statement limit. Re-running updates rows in place and never duplicates them.
+`data/olympia/questions_reviewed.csv` (columns `qid,season,match,round,subject,question,answer,accepted_answers,required_keywords`, 21,649 rows; the first seven columns come from <https://lqtue.github.io/olympia-questions/questions.csv>, with reviewed answers) is the source. The seed rejects `accepted_answers` or `required_keywords` with characters other than `A-Z`, `0-9`, `|` and `;`. See [answer grading](games/olympia.md#answer-grading). `scripts/olympia-seed.ts` validates it and writes `.wrangler/olympia-seed.sql`: multi-row `INSERT ... ON CONFLICT (qid) DO UPDATE` statements, each under D1's 100 KB statement limit. Re-running updates rows in place and never duplicates them.
 
 ```bash
 npm run db:migrate:local && npm run db:seed:olympia:local     # local

@@ -1,62 +1,47 @@
 import { describe, expect, it } from 'vitest'
-import { compact, isCorrectAnswer, letterCount, parseAnswer } from '../../../src/shared/games/olympia/answer'
+import { isCorrectAnswer, letterCount, normalizeAnswer, parseKeywords } from '../../../src/shared/games/olympia/answer'
 
-// Answers below are taken verbatim from data/olympia/questions.csv.
+// Keys below are taken verbatim from data/olympia/questions_reviewed.csv.
 describe('answer grading', () => {
-  it('ignores accents, case, spaces and punctuation', () => {
-    expect(compact('Nguyễn Đình Thi!')).toBe('nguyendinhthi')
-    expect(isCorrectAnswer('nguyen dinh thi', 'Nguyễn Đình Thi')).toBe(true)
-    expect(isCorrectAnswer('kỹ năng', 'KỸNĂNG')).toBe(true)
-    expect(isCorrectAnswer('Bác Hồ', 'BÁCHỒ')).toBe(true)
-    expect(isCorrectAnswer('trade', 'Trade')).toBe(true)
+  it('keeps only A-Z and 0-9 of the guess', () => {
+    expect(normalizeAnswer('Nguyễn Đình Thi!')).toBe('NGUYENDINHTHI')
+    expect(normalizeAnswer('Thật - Giả, Kiểm chứng')).toBe('THATGIAKIEMCHUNG')
+    expect(normalizeAnswer('1/4 π @')).toBe('14')
   })
 
-  it('accepts any " / " alternative but keeps "/" inside numbers and units', () => {
-    const a = 'Tế bào chất / Ngoài nhân / Ti thể'
-    expect(isCorrectAnswer('ti the', a)).toBe(true)
-    expect(isCorrectAnswer('DNA ngoài nhân', a)).toBe(true)
-    expect(isCorrectAnswer('nhân tế bào', a)).toBe(false)
-    expect(isCorrectAnswer('1/4', '1/4')).toBe(true)
-    expect(isCorrectAnswer('1', '1/4')).toBe(false)
-    expect(isCorrectAnswer('4', '1/4')).toBe(false)
-    expect(isCorrectAnswer('20/11', 'Ngày Nhà giáo Việt Nam / 20/11')).toBe(true)
+  it('accepts a guess equal to one accepted form', () => {
+    const key = { answer: 'Thật - Giả, Kiểm chứng', accepted: 'THATGIAKIEMCHUNG|KIEMCHUNGTHATGIA|TGKC' }
+    expect(isCorrectAnswer('thật giả kiểm chứng', key)).toBe(true)
+    expect(isCorrectAnswer('Kiểm chứng - Thật giả', key)).toBe(true)
+    expect(isCorrectAnswer('tgkc', key)).toBe(true)
+    expect(isCorrectAnswer('thật giả', key)).toBe(false)
+    expect(isCorrectAnswer('chương trình thật giả kiểm chứng', key)).toBe(false)
   })
 
-  it('compares numbers exactly, with or without a unit', () => {
-    expect(isCorrectAnswer('1008', '1008')).toBe(true)
-    expect(isCorrectAnswer('1009', '1008')).toBe(false)
-    expect(isCorrectAnswer('4 mét', '4')).toBe(true)
-    expect(isCorrectAnswer('40', '4')).toBe(false)
-    expect(isCorrectAnswer('85', '85 km/h (Gọi X và Y lần lượt là vận tốc xe khách và xe tải.)')).toBe(true)
-    expect(isCorrectAnswer('1500 m', '1 500 m')).toBe(true)
-    expect(isCorrectAnswer('4222,2', '4222,2 (6000 pound = 2724 kg)')).toBe(true)
+  it('compares exactly, with no typo tolerance', () => {
+    const key = { answer: '1008', accepted: '1008|MOTNGHINKHONGTRAMTAM' }
+    expect(isCorrectAnswer('1008', key)).toBe(true)
+    expect(isCorrectAnswer('một nghìn không trăm tám', key)).toBe(true)
+    expect(isCorrectAnswer('1009', key)).toBe(false)
+    expect(isCorrectAnswer('Nguyen Dinh Th', { answer: 'Nguyễn Đình Thi', accepted: 'NGUYENDINHTHI' })).toBe(false)
   })
 
-  it('needs every part of a multi-part answer, in any order', () => {
-    expect(parseAnswer('Tim, phổi').parts).toEqual([['Tim'], ['phổi']])
-    expect(parseAnswer('4222,2').parts).toEqual([['4222,2']])
-    expect(isCorrectAnswer('phổi và tim', 'Tim, phổi')).toBe(true)
-    expect(isCorrectAnswer('tim', 'Tim, phổi')).toBe(false)
-    expect(isCorrectAnswer('10 và 8', '8, 10')).toBe(true)
-    expect(isCorrectAnswer('8', '8, 10')).toBe(false)
-    expect(isCorrectAnswer('Lý Nhân Tông, Lê Văn Thịnh', 'Lý Nhân Tông; Lê Văn Thịnh')).toBe(true)
-    const gases = 'Carbon monoxide / CO, nitrogen dioxide / NO 2 , sulfur dioxide / SO 2'
-    expect(isCorrectAnswer('CO, NO2, SO2', gases)).toBe(true)
-    expect(isCorrectAnswer('CO, NO2', gases)).toBe(false)
+  it('also accepts a guess containing one keyword of every group', () => {
+    const key = { answer: 'Hội đồng Tương trợ Kinh tế / SEV', accepted: 'HOIDONGTUONGTROKINHTE|HDTTKT|SEV', keywords: 'DONG;TUONG;KINH' }
+    expect(isCorrectAnswer('SEV', key)).toBe(true)
+    expect(isCorrectAnswer('Hội đồng tương trợ kinh tế các nước XHCN', key)).toBe(true)
+    expect(isCorrectAnswer('Hội đồng kinh tế', key)).toBe(false)
+    const alts = { answer: '…', accepted: 'DAYCOLAI', keywords: 'COLAI|GIANNO|DANNO|COGIAN|NONG|LANH;DUT|NHIET|CO' }
+    expect(parseKeywords(alts.keywords)).toHaveLength(2)
+    expect(isCorrectAnswer('dây giãn nở vì nhiệt', alts)).toBe(true)
+    expect(isCorrectAnswer('trời lạnh', alts)).toBe(false)
   })
 
-  it('tolerates a few extra words and small typos, not a different answer', () => {
-    expect(isCorrectAnswer('nhà văn Nguyễn Tuân', 'Nguyễn Tuân')).toBe(true)
-    expect(isCorrectAnswer('Huynh Thuc Kang', 'Huỳnh Thúc Kháng')).toBe(true)
-    expect(isCorrectAnswer('Phan Bội Châu', 'Huỳnh Thúc Kháng')).toBe(false)
-    expect(isCorrectAnswer('Nguyễn Tuân Nguyễn Du Hồ Xuân Hương Tố Hữu', 'Nguyễn Tuân')).toBe(false)
-    expect(isCorrectAnswer('', 'Nguyễn Tuân')).toBe(false)
-    expect(isCorrectAnswer('?!', 'Nguyễn Tuân')).toBe(false)
-  })
-
-  it('accepts a phrase containing "hoặc" as written, and short notes in parentheses', () => {
-    expect(isCorrectAnswer('nhỏ hơn hoặc bằng', 'nhỏ hơn hoặc bằng')).toBe(true)
-    expect(isCorrectAnswer('Sài Gòn', 'Thành phố Hồ Chí Minh (Sài Gòn)')).toBe(true)
+  it('falls back to the normalized answer when there are no accepted forms', () => {
+    expect(isCorrectAnswer('kỹ năng', { answer: 'KỸNĂNG' })).toBe(true)
+    expect(isCorrectAnswer('trade', { answer: 'Trade', accepted: '' })).toBe(true)
+    expect(isCorrectAnswer('', { answer: 'Trade' })).toBe(false)
+    expect(isCorrectAnswer('?!', { answer: 'Trade' })).toBe(false)
   })
 
   it('counts VCNV tiles without spaces', () => {
@@ -64,20 +49,5 @@ describe('answer grading', () => {
     expect(letterCount('QUỐC HỘI')).toBe(7)
     expect(letterCount('KỸNĂNG'.normalize('NFD'))).toBe(6)
     expect(letterCount('1/4')).toBe(3)
-  })
-})
-
-describe('answer grading, false positives found over the bank', () => {
-  it('matches contained answers as whole words only', () => {
-    expect(isCorrectAnswer('Biển Đông', 'Biên độ')).toBe(false)
-    expect(isCorrectAnswer('Lương Thế Vinh', 'O, Ô, Ơ')).toBe(false)
-    expect(isCorrectAnswer('o ô ơ', 'O, Ô, Ơ')).toBe(true)
-    expect(isCorrectAnswer('Quốc hội Việt Nam', 'QUỐCHỘI')).toBe(true)
-  })
-
-  it('keeps letters such as π and symbol-only answers', () => {
-    expect(isCorrectAnswer('π', 'π')).toBe(true)
-    expect(isCorrectAnswer('p', 'π')).toBe(false)
-    expect(isCorrectAnswer('@', '@')).toBe(true)
   })
 })
