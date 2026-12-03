@@ -1426,6 +1426,56 @@ function ThuThu() {
   )
 }
 
+/** Tran Anh Tin: a white cat with a red bell collar and the team lanyard. */
+function TranAnhTin() {
+  const w = '#f8fafc'
+  const pink = '#f9a8d4'
+  return (
+    <group>
+      {/* Paws, body and head. */}
+      {[-1, 1].map((s) => (
+        <Sp key={`f${s}`} s={[0.05, 0.03, 0.07]} p={[s * 0.07, 0.03, 0.05]} c={w} rough={0.9} />
+      ))}
+      <Sp s={[0.16, 0.2, 0.15]} p={[0, 0.24, 0]} c={w} rough={0.9} />
+      <Sp s={[0.2, 0.17, 0.18]} p={[0, 0.56, 0.01]} c={w} rough={0.9} />
+      {/* Pointed ears with pink insides. */}
+      {[-1, 1].map((s) => (
+        <group key={`e${s}`} position={[s * 0.11, 0.68, 0]} rotation={[0, 0, s * -0.3]}>
+          <Co s={[0.06, 0.12]} p={[0, 0.05, 0]} c={w} rough={0.9} />
+          <Co s={[0.035, 0.08]} p={[0, 0.04, 0.025]} c={pink} shadow={false} />
+        </group>
+      ))}
+      {/* Green eyes with slit pupils, pink nose, "w" mouth, blush and whiskers. */}
+      {[-1, 1].map((s) => (
+        <group key={`x${s}`}>
+          <Sp s={[0.032, 0.038, 0.014]} p={[s * 0.07, 0.59, 0.168]} c="#34d399" shadow={false} />
+          <Bx s={[0.008, 0.032, 0.01]} p={[s * 0.07, 0.59, 0.18]} c={BLACK} shadow={false} />
+          <Sp s={0.007} p={[s * 0.062, 0.602, 0.184]} c="#ffffff" shadow={false} />
+          <Bx s={[0.026, 0.006, 0.008]} p={[s * 0.013, 0.512, 0.176]} r={[0, 0, s * 0.5]} c="#9f5a6b" shadow={false} />
+          <Sp s={[0.026, 0.014, 0.008]} p={[s * 0.12, 0.53, 0.15]} c={pink} rough={0.9} shadow={false} />
+          {[-0.15, 0, 0.15].map((t) => (
+            <Bx key={t} s={[0.11, 0.004, 0.004]} p={[s * 0.15, 0.53 + t * 0.1, 0.14]} r={[0, 0, s * t]} c="#cbd5e1" shadow={false} />
+          ))}
+        </group>
+      ))}
+      <Sp s={[0.02, 0.013, 0.01]} p={[0, 0.535, 0.18]} c="#f472b6" shadow={false} />
+      {/* Front legs, red collar with a gold bell and the company lanyard. */}
+      {[-1, 1].map((s) => (
+        <Sp key={`a${s}`} s={[0.035, 0.06, 0.035]} p={[s * 0.15, 0.26, 0.05]} c={w} rough={0.9} />
+      ))}
+      <Cy s={[0.11, 0.025]} p={[0, 0.41, 0]} c="#dc2626" />
+      <Sp s={0.024} p={[0, 0.385, 0.115]} c={GOLD} rough={0.3} metal={0.6} />
+      <group position={[0, 0.33, 0.14]}>
+        <Lanyard text="TAT" c="#64748b" />
+      </group>
+      {/* Tail curling up behind. */}
+      <Cy s={[0.026, 0.16]} p={[0.05, 0.16, -0.17]} r={[-0.9, 0, -0.3]} c={w} rough={0.9} />
+      <Cy s={[0.024, 0.18]} p={[0.11, 0.3, -0.22]} r={[0, 0, -0.25]} c={w} rough={0.9} />
+      <Sp s={0.03} p={[0.13, 0.4, -0.22]} c={w} rough={0.9} />
+    </group>
+  )
+}
+
 // --- anime, manga, games and heroes (second roster) ---------------------------------------------
 
 /** Pair of eyebrows (head-local); tilt > 0 slants them angrily inwards. */
@@ -2012,6 +2062,7 @@ export const FIGURES: Readonly<Record<string, ComponentType<FigureProps>>> = {
   thudoan: ThuDoan,
   cuongvu: CuongVu,
   thuthu: ThuThu,
+  trananhtin: TranAnhTin,
   goku: Goku,
   luffy: Luffy,
   conan: Conan,

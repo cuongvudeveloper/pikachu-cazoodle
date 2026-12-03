@@ -49,6 +49,7 @@ export const LUDO_CHARACTERS: ReadonlyArray<MemberChoiceOption> = [
   { id: 'thudoan', label: 'Thu Doan', badge: 'TD', effect: 'skill', color: '#db2777' },
   { id: 'cuongvu', label: 'Cuong Vu', badge: 'CV', effect: 'ball', color: '#0d9488' },
   { id: 'thuthu', label: 'Thu Thu', badge: 'TT', effect: 'skill', color: '#f0abfc' },
+  { id: 'trananhtin', label: 'Tran Anh Tin', badge: 'TAT', effect: 'skill', color: '#e2e8f0' },
   // Anime and manga.
   { id: 'goku', label: 'Goku', badge: 'GK', effect: 'ball', color: '#fb923c' },
   { id: 'luffy', label: 'Luffy', badge: 'LF', effect: 'skill', color: '#ef4444' },
