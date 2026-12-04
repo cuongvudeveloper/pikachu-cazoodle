@@ -76,7 +76,7 @@ export function OnlineMenu() {
                           onClick={() => setOpen(false)}
                           className="block truncate text-xs text-paper-300 hover:text-brass-300"
                         >
-                          {room.status === 'playing' ? 'đang chơi' : 'đang chờ'} {meta?.name ?? room.gameId}
+                          {room.role === 'spectator' ? 'đang xem' : room.status === 'playing' ? 'đang chơi' : 'đang chờ'} {meta?.name ?? room.gameId}
                         </Link>
                       ) : (
                         <p className="text-xs text-paper-400">đang ở sảnh</p>

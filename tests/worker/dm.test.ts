@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { DmConversation, DirectMessage, OnlineUser } from '../../src/shared/api'
-import { Client, advance, createRoom, newPlayer, resetDb, type Player } from './helpers'
+import { Client, advance, createRoom, joinRoom, newPlayer, resetDb, type Player } from './helpers'
 
 beforeEach(async () => {
   vi.useFakeTimers({ toFake: ['Date'] })
@@ -27,13 +27,24 @@ describe('presence', () => {
     const res = await a.client.get<{ users: OnlineUser[] }>('/api/presence')
     const byId = new Map(res.body.users.map((u) => [u.user.id, u]))
     expect(byId.get(a.id)?.room).toBeNull()
-    expect(byId.get(b.id)?.room).toMatchObject({ id: room.id, gameId: 'pikachu', status: 'waiting' })
+    expect(byId.get(b.id)?.room).toMatchObject({ id: room.id, gameId: 'pikachu', status: 'waiting', role: 'player' })
 
     advance(60_000)
     await a.client.get('/api/presence') // only a stays active
     advance(70_000)
     const later = await a.client.get<{ users: OnlineUser[] }>('/api/presence')
     expect(later.body.users.map((u) => u.user.id)).toEqual([a.id])
+  })
+
+  it('marks a user watching a room as a spectator, not a player', async () => {
+    const host = await newPlayer('ph')
+    const watcher = await newPlayer('pw')
+    const room = await createRoom(host, 'pikachu')
+    await joinRoom(watcher, room.id, { asSpectator: true })
+    const res = await host.client.get<{ users: OnlineUser[] }>('/api/presence')
+    const byId = new Map(res.body.users.map((u) => [u.user.id, u]))
+    expect(byId.get(watcher.id)?.room).toMatchObject({ id: room.id, role: 'spectator' })
+    expect(byId.get(host.id)?.room).toMatchObject({ id: room.id, role: 'player' })
   })
 })
 

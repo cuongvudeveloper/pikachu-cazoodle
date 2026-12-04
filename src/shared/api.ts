@@ -437,8 +437,8 @@ export interface ChatPostResponse {
 
 export interface OnlineUser {
   user: UserPublic
-  /** The open (waiting or playing) room the user is in, or null when in the lobby. */
-  room: { id: number; gameId: GameId; name: string; status: 'waiting' | 'playing' } | null
+  /** The open (waiting or playing) room the user is in, or null when in the lobby. `role` tells a watcher from a player. */
+  room: { id: number; gameId: GameId; name: string; status: 'waiting' | 'playing'; role: 'player' | 'spectator' } | null
 }
 
 export interface PresenceResponse {

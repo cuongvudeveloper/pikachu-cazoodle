@@ -22,6 +22,7 @@ interface ActivityRow {
   game_id: string
   status: string
   name: string
+  role: string
 }
 
 /**
@@ -44,7 +45,7 @@ export async function listOnline(
       .bind(since),
     db
       .prepare(
-        `SELECT m.user_id, r.id AS room_id, r.game_id, r.status, r.name
+        `SELECT m.user_id, m.role, r.id AS room_id, r.game_id, r.status, r.name
          FROM room_members m INNER JOIN rooms r ON r.id = m.room_id
          WHERE r.status IN ('waiting', 'playing') AND m.user_id IN (
            SELECT id FROM users WHERE last_seen_at > ?1 ORDER BY last_seen_at DESC LIMIT ${ONLINE_LIMIT})
@@ -60,7 +61,15 @@ export async function listOnline(
     const a = byUser.get(u.id)
     return {
       user: toUserPublic(u),
-      room: a ? { id: a.room_id, gameId: a.game_id as never, name: a.name, status: a.status as 'waiting' | 'playing' } : null,
+      room: a
+        ? {
+            id: a.room_id,
+            gameId: a.game_id as never,
+            name: a.name,
+            status: a.status as 'waiting' | 'playing',
+            role: a.role as 'player' | 'spectator',
+          }
+        : null,
     }
   })
   return { users, unreadDm }
