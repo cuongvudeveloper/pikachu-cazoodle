@@ -54,9 +54,36 @@ const ICONS: Partial<Record<string, string>> = {
   station: '🚆',
 }
 
-/** Emoji drawn on a non-lot square (2D grid and 3D texture). */
+/** Picture of each place: a landmark, dish or sight it is known for. */
+const PLACE_ICONS: Record<string, string> = {
+  'Hà Giang': '🏔️',
+  'Cao Bằng': '🌊',
+  'Điện Biên': '🎖️',
+  'Lai Châu': '🌾',
+  'Lào Cai': '🚡',
+  'Ninh Bình': '🛶',
+  'Thanh Hóa': '🏖️',
+  'Nghệ An': '🪷',
+  'Quảng Bình': '🦇',
+  Huế: '🏯',
+  'Hội An': '🏮',
+  'Quy Nhơn': '🗼',
+  'Nha Trang': '🐠',
+  'Đà Lạt': '🌸',
+  'Phú Quốc': '🏝️',
+  'Vũng Tàu': '⛪',
+  'Côn Đảo': '🐢',
+  'Hạ Long': '⛵',
+  'Hải Phòng': '⚓',
+  'Đà Nẵng': '🌉',
+  'Hà Nội': '🏛️',
+  'TP. Hồ Chí Minh': '🏙️',
+}
+
+/** Picture drawn on every square (2D grid and 3D texture). */
 export function squareIcon(square: number): string {
   const sq = BOARD[square]
+  if (sq.kind === 'lot') return PLACE_ICONS[sq.name] ?? '📍'
   if (sq.kind === 'utility') return square === 12 ? '💡' : '🚰'
   return ICONS[sq.kind] ?? ''
 }

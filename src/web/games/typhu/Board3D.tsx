@@ -81,6 +81,218 @@ function wrapLines(ctx: CanvasRenderingContext2D, text: string, width: number): 
   return lines
 }
 
+
+const TINTS: Partial<Record<string, [string, string]>> = {
+  chance: ['#fff4e3', '#fbd9ad'],
+  chest: ['#eef5ff', '#c9dcfb'],
+  tax: ['#fff1ee', '#f3d3cc'],
+  station: ['#f6f4ef', '#ddd8cc'],
+  utility: ['#f3fbf4', '#d5ecd9'],
+}
+const EMOJI_FONT = 'system-ui, "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", sans-serif'
+
+/** Text with a light halo, so it stays readable over pictures and tints. */
+function haloText(ctx: CanvasRenderingContext2D, text: string, x: number, y: number, maxWidth: number): void {
+  ctx.save()
+  ctx.lineJoin = 'round'
+  ctx.lineWidth = 7
+  ctx.strokeStyle = 'rgba(255,250,240,0.95)'
+  ctx.strokeText(text, x, y, maxWidth)
+  ctx.restore()
+  ctx.fillText(text, x, y, maxWidth)
+}
+
+function roundRect(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, r: number): void {
+  ctx.beginPath()
+  ctx.moveTo(x + r, y)
+  ctx.arcTo(x + w, y, x + w, y + h, r)
+  ctx.arcTo(x + w, y + h, x, y + h, r)
+  ctx.arcTo(x, y + h, x, y, r)
+  ctx.arcTo(x, y, x + w, y, r)
+  ctx.closePath()
+}
+
+/** The four corners: Xuất phát, Nhà tù, Bãi đỗ xe and Vào tù, each with its own artwork. */
+function drawCorner(ctx: CanvasRenderingContext2D, square: number, x: number, y: number): void {
+  const cx = x + PX / 2
+  ctx.textAlign = 'center'
+  ctx.textBaseline = 'middle'
+  if (square === 10) {
+    const bg = ctx.createLinearGradient(x, y, x + PX, y + PX)
+    bg.addColorStop(0, '#ffe2b8')
+    bg.addColorStop(1, '#f7b267')
+    ctx.fillStyle = bg
+    ctx.fillRect(x + 3, y + 3, PX - 6, PX - 6)
+    // the cell sits in the corner nearest the board centre, behind bars
+    const s = PX * 0.64
+    const cx0 = x + PX - 3 - s
+    const cy0 = y + 3
+    ctx.fillStyle = '#f08a24'
+    ctx.fillRect(cx0, cy0, s, s)
+    ctx.fillStyle = 'rgba(40,26,14,0.85)'
+    for (let i = 1; i < 6; i++) ctx.fillRect(cx0 + (s / 6) * i - 4, cy0, 8, s)
+    ctx.strokeStyle = '#3d2a1a'
+    ctx.lineWidth = 6
+    ctx.strokeRect(cx0, cy0, s, s)
+    ctx.fillStyle = '#fff6e0'
+    roundRect(ctx, cx0 + s * 0.12, cy0 + s * 0.36, s * 0.76, s * 0.28, 8)
+    ctx.fill()
+    ctx.fillStyle = '#3d2a1a'
+    ctx.font = 'bold 30px system-ui, sans-serif'
+    ctx.fillText('NHÀ TÙ', cx0 + s / 2, cy0 + s / 2, s * 0.7)
+    ctx.fillStyle = '#5a3410'
+    ctx.font = 'bold 24px system-ui, sans-serif'
+    ctx.fillText('Thăm tù', x + PX * 0.32, y + PX * 0.86)
+    return
+  }
+  const [from, to, title, color, sub, icon] =
+    square === 0
+      ? ['#fff6e0', '#f6d9a6', 'XUẤT PHÁT', '#c0392b', `Nhận ${money(200)}`, '⬅️']
+      : square === 20
+        ? ['#ffffff', '#f3d9d6', 'BÃI ĐỖ XE', '#c0392b', 'Nghỉ chân', '🚗']
+        : ['#ffffff', '#cfe0fb', 'VÀO TÙ', '#1f4fa0', 'Đi thẳng vào tù', '👮']
+  const bg = ctx.createRadialGradient(cx, y + PX * 0.4, PX * 0.05, cx, y + PX / 2, PX * 0.75)
+  bg.addColorStop(0, from)
+  bg.addColorStop(1, to)
+  ctx.fillStyle = bg
+  ctx.fillRect(x + 3, y + 3, PX - 6, PX - 6)
+  ctx.font = `76px ${EMOJI_FONT}`
+  ctx.fillText(icon, cx, y + PX * 0.36)
+  ctx.fillStyle = color
+  ctx.font = 'bold 34px system-ui, sans-serif'
+  haloText(ctx, title, cx, y + PX * 0.68, PX - 16)
+  ctx.fillStyle = '#4a3a2a'
+  ctx.font = 'bold 22px system-ui, sans-serif'
+  ctx.fillText(sub, cx, y + PX * 0.86, PX - 16)
+}
+
+/** One square of the playing surface: background, colour band, picture, name, price, owner. */
+function drawSquare(ctx: CanvasRenderingContext2D, square: number, deed: TyphuDeed | null, colorOf: (owner: string) => string): void {
+  const sq = BOARD[square]
+  const { row, col } = cellOf(square)
+  const x = col * PX
+  const y = row * PX
+  const side = sideOf(square)
+  if (side === 'corner') {
+    drawCorner(ctx, square, x, y)
+  } else {
+    const [c0, c1] = TINTS[sq.kind] ?? ['#fffaf0', '#f1e8cf']
+    const paper = ctx.createLinearGradient(x, y, x + PX, y + PX)
+    paper.addColorStop(0, c0)
+    paper.addColorStop(1, c1)
+    ctx.fillStyle = paper
+    ctx.fillRect(x + 3, y + 3, PX - 6, PX - 6)
+    // inner area left after the colour band (lots only)
+    let ix = x + 3
+    let iy = y + 3
+    let iw = PX - 6
+    let ih = PX - 6
+    if (sq.kind === 'lot') {
+      const band = PX * 0.24
+      let bx = ix
+      let by = iy
+      let bw = iw
+      let bh = ih
+      if (side === 'bottom') [bh, iy, ih] = [band, iy + band, ih - band]
+      if (side === 'top') [by, bh, ih] = [y + PX - 3 - band, band, ih - band]
+      if (side === 'left') [bx, bw, iw] = [x + PX - 3 - band, band, iw - band]
+      if (side === 'right') [bw, ix, iw] = [band, ix + band, iw - band]
+      ctx.fillStyle = GROUP_COLORS[sq.group]
+      ctx.fillRect(bx, by, bw, bh)
+      const gloss = ctx.createLinearGradient(bx, by, bx + (side === 'left' || side === 'right' ? bw : 0), by + (side === 'top' || side === 'bottom' ? bh : 0))
+      gloss.addColorStop(0, 'rgba(255,255,255,0.35)')
+      gloss.addColorStop(0.6, 'rgba(255,255,255,0)')
+      gloss.addColorStop(1, 'rgba(0,0,0,0.12)')
+      ctx.fillStyle = gloss
+      ctx.fillRect(bx, by, bw, bh)
+    }
+    const cx = ix + iw / 2
+    ctx.textAlign = 'center'
+    ctx.textBaseline = 'middle'
+    const icon = squareIcon(square)
+    const price = isBuyable(sq) && !deed?.owner ? money(sq.price) : sq.kind === 'tax' ? money(sq.amount) : null
+    if (icon) {
+      ctx.font = `${Math.round(Math.min(iw, ih) * 0.3)}px ${EMOJI_FONT}`
+      ctx.fillText(icon, cx, iy + ih * 0.25)
+    }
+    ctx.fillStyle = '#1a2620'
+    ctx.font = 'bold 25px system-ui, sans-serif'
+    const lines = wrapLines(ctx, sq.name, iw - 12).slice(0, 2)
+    const nameY = iy + ih * (icon ? 0.57 : 0.45)
+    lines.forEach((line, i) => haloText(ctx, line, cx, nameY + (i - (lines.length - 1) / 2) * 27, iw - 8))
+    if (price) {
+      ctx.font = 'bold 22px system-ui, sans-serif'
+      const w = Math.min(iw - 10, ctx.measureText(price).width + 22)
+      ctx.fillStyle = 'rgba(29,42,34,0.12)'
+      roundRect(ctx, cx - w / 2, iy + ih * 0.86 - 15, w, 30, 15)
+      ctx.fill()
+      ctx.fillStyle = sq.kind === 'tax' ? '#8a2b1d' : '#5a4a20'
+      ctx.fillText(price, cx, iy + ih * 0.86, iw - 14)
+    }
+  }
+  if (deed?.owner) {
+    // owner frame plus a coloured tag in the outer corner
+    const c = colorOf(deed.owner)
+    ctx.strokeStyle = c
+    ctx.lineWidth = 8
+    ctx.strokeRect(x + 7, y + 7, PX - 14, PX - 14)
+    const t = PX * 0.34
+    const corners: Record<string, [number, number, number, number, number, number]> = {
+      bottom: [x + PX - 3, y + PX - 3, x + PX - 3 - t, y + PX - 3, x + PX - 3, y + PX - 3 - t],
+      top: [x + 3, y + 3, x + 3 + t, y + 3, x + 3, y + 3 + t],
+      left: [x + 3, y + PX - 3, x + 3 + t, y + PX - 3, x + 3, y + PX - 3 - t],
+      right: [x + PX - 3, y + 3, x + PX - 3 - t, y + 3, x + PX - 3, y + 3 + t],
+    }
+    const tri = corners[side]
+    if (tri) {
+      ctx.fillStyle = c
+      ctx.beginPath()
+      ctx.moveTo(tri[0], tri[1])
+      ctx.lineTo(tri[2], tri[3])
+      ctx.lineTo(tri[4], tri[5])
+      ctx.fill()
+    }
+  }
+  if (deed?.mortgaged) {
+    ctx.fillStyle = 'rgba(10, 12, 20, 0.55)'
+    ctx.fillRect(x + 3, y + 3, PX - 6, PX - 6)
+    ctx.fillStyle = '#ffffff'
+    ctx.font = 'bold 26px system-ui, sans-serif'
+    ctx.textAlign = 'center'
+    ctx.textBaseline = 'middle'
+    ctx.fillText('CẦM CỐ', x + PX / 2, y + PX / 2)
+  }
+}
+
+/** Dashed spots under the two card piles (positions match DECKS below, in texture space). */
+function drawCardSpots(ctx: CanvasRenderingContext2D): void {
+  const toTex = (v: number) => ((v + HALF) / SIZE) * TEX
+  const spots: [number, number, string, string][] = [
+    [-2.1, -1.7, '#f08a24', '? CƠ HỘI'],
+    [2.1, 1.7, '#3a86ff', '🎁 KHÍ VẬN'],
+  ]
+  for (const [wx, wz, color, label] of spots) {
+    ctx.save()
+    ctx.translate(toTex(wx), toTex(wz))
+    ctx.rotate(-Math.PI / 4)
+    const w = (2.2 / SIZE) * TEX
+    const h = (1.5 / SIZE) * TEX
+    ctx.setLineDash([22, 14])
+    ctx.lineWidth = 8
+    ctx.strokeStyle = color
+    roundRect(ctx, -w / 2, -h / 2, w, h, 24)
+    ctx.stroke()
+    ctx.setLineDash([])
+    ctx.fillStyle = color
+    ctx.globalAlpha = 0.5
+    ctx.textAlign = 'center'
+    ctx.textBaseline = 'middle'
+    ctx.font = `bold 40px ${EMOJI_FONT}`
+    ctx.fillText(label, 0, h / 2 + 36)
+    ctx.restore()
+  }
+}
+
 function drawBoard(deeds: ReadonlyArray<TyphuDeed | null>, colorOf: (owner: string) => string): CanvasTexture {
   const canvas = document.createElement('canvas')
   canvas.width = canvas.height = TEX
@@ -108,69 +320,8 @@ function drawBoard(deeds: ReadonlyArray<TyphuDeed | null>, colorOf: (owner: stri
     ctx.fillStyle = '#c0392b'
     ctx.fillText('CỜ TỶ PHÚ', 0, 0)
     ctx.restore()
-    BOARD.forEach((sq, square) => {
-      const { row, col } = cellOf(square)
-      const x = col * PX
-      const y = row * PX
-      const deed = deeds[square]
-      const side = sideOf(square)
-      const corner = side === 'corner'
-      const paper = ctx.createLinearGradient(x, y, x + PX, y + PX)
-      paper.addColorStop(0, '#fbf6e6')
-      paper.addColorStop(1, '#efe5c8')
-      ctx.fillStyle = paper
-      ctx.fillRect(x + 3, y + 3, PX - 6, PX - 6)
-      const band = PX * 0.24
-      if (sq.kind === 'lot' && !corner) {
-        ctx.fillStyle = GROUP_COLORS[sq.group]
-        if (side === 'bottom') ctx.fillRect(x + 3, y + 3, PX - 6, band)
-        if (side === 'top') ctx.fillRect(x + 3, y + PX - 3 - band, PX - 6, band)
-        if (side === 'left') ctx.fillRect(x + PX - 3 - band, y + 3, band, PX - 6)
-        if (side === 'right') ctx.fillRect(x + 3, y + 3, band, PX - 6)
-      }
-      ctx.textAlign = 'center'
-      ctx.textBaseline = 'middle'
-      const icon = squareIcon(square)
-      if (icon) {
-        ctx.font = `${corner ? 70 : 44}px system-ui, "Apple Color Emoji", "Segoe UI Emoji", sans-serif`
-        ctx.fillText(icon, x + PX / 2, y + PX * (corner ? 0.38 : 0.3))
-      }
-      ctx.fillStyle = '#1d2a22'
-      ctx.font = `bold ${corner ? 28 : 24}px system-ui, sans-serif`
-      const lines = wrapLines(ctx, sq.name, PX - 22).slice(0, 3)
-      const nameY = icon ? PX * (corner ? 0.68 : 0.56) : PX * 0.48
-      lines.forEach((line, i) => ctx.fillText(line, x + PX / 2, y + nameY + (i - (lines.length - 1) / 2) * 27, PX - 14))
-      if (isBuyable(sq) && !deed?.owner) {
-        ctx.font = 'bold 22px system-ui, sans-serif'
-        ctx.fillStyle = '#6b5a2e'
-        ctx.fillText(money(sq.price), x + PX / 2, y + PX * 0.84)
-      }
-      if (sq.kind === 'tax') {
-        ctx.font = 'bold 22px system-ui, sans-serif'
-        ctx.fillStyle = '#8a2b1d'
-        ctx.fillText(money(sq.amount), x + PX / 2, y + PX * 0.84)
-      }
-      if (deed?.owner) {
-        // owner frame plus a coloured corner tag
-        const c = colorOf(deed.owner)
-        ctx.strokeStyle = c
-        ctx.lineWidth = 12
-        ctx.strokeRect(x + 9, y + 9, PX - 18, PX - 18)
-        ctx.fillStyle = c
-        ctx.beginPath()
-        ctx.moveTo(x + PX - 9, y + PX - 9)
-        ctx.lineTo(x + PX - 55, y + PX - 9)
-        ctx.lineTo(x + PX - 9, y + PX - 55)
-        ctx.fill()
-      }
-      if (deed?.mortgaged) {
-        ctx.fillStyle = 'rgba(10, 12, 20, 0.55)'
-        ctx.fillRect(x + 3, y + 3, PX - 6, PX - 6)
-        ctx.fillStyle = '#ffffff'
-        ctx.font = 'bold 26px system-ui, sans-serif'
-        ctx.fillText('CẦM CỐ', x + PX / 2, y + PX / 2)
-      }
-    })
+    BOARD.forEach((sq, square) => drawSquare(ctx, square, deeds[square], colorOf))
+    drawCardSpots(ctx)
   }
   const tex = new CanvasTexture(canvas)
   tex.colorSpace = SRGBColorSpace
