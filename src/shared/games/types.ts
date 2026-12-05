@@ -8,7 +8,7 @@
 // Pure module: no DOM, no Workers globals.
 
 /** Stable game identifiers. Adding a game extends this union. */
-export type GameId = 'pikachu' | 'ludo' | 'olympia'
+export type GameId = 'pikachu' | 'ludo' | 'olympia' | 'typhu'
 
 export type SettingValue = number | boolean | string
 /** Concrete settings are `type` aliases (not interfaces) so they satisfy this index signature. */
@@ -54,7 +54,7 @@ export interface MemberChoice {
 
 /**
  * How the match is authoritative:
- *  - 'server': turn-based; clients send intents to POST /api/rooms/:id/action (Ludo, Olympia).
+ *  - 'server': turn-based; clients send intents to POST /api/rooms/:id/action (Ludo, Olympia, Cờ tỷ phú).
  *  - 'client': the browser plays and reports progress to POST /api/rooms/:id/progress, which the
  *    server bounds and plausibility-checks (Pikachu, preserved from the original design).
  */

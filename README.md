@@ -2,7 +2,7 @@
 
 Multi-game board game platform for coworkers: shared accounts, profiles, rooms, quick play,
 spectating, chat, match history, statistics, Elo ratings and leaderboards. Games: **Pikachu**
-(tile matching, gameplay identical to the original), **Cờ cá ngựa** (Ludo) and **Đường lên đỉnh Olympia** (quiz on the Olympia question bank).
+(tile matching, gameplay identical to the original), **Cờ cá ngựa** (Ludo), **Đường lên đỉnh Olympia** (quiz on the Olympia question bank) and **Cờ tỷ phú** (property trading).
 
 Stack: Cloudflare Workers (Hono) + Cloudflare D1 only, React 19 SPA (Vite, React Router,
 Tailwind CSS 4) served as Workers Static Assets. Real-time updates use HTTP polling.

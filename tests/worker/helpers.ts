@@ -60,7 +60,7 @@ export async function newPlayer(prefix = 'user'): Promise<Player> {
   return { client, id: res.body.user.id, username }
 }
 
-export async function createRoom(p: Player, gameId: 'pikachu' | 'ludo' | 'olympia', extra: Record<string, unknown> = {}): Promise<RoomView> {
+export async function createRoom(p: Player, gameId: 'pikachu' | 'ludo' | 'olympia' | 'typhu', extra: Record<string, unknown> = {}): Promise<RoomView> {
   const res = await p.client.post<{ room: RoomView }>('/api/rooms', { gameId, name: 'Test room', durationMinutes: 10, ...extra })
   if (res.status !== 200) throw new Error(`create failed: ${JSON.stringify(res.body)}`)
   return res.body.room

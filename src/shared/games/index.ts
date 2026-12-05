@@ -4,6 +4,8 @@ import { ludoMeta } from './ludo/meta'
 import { parseLudoSettings } from './ludo/settings'
 import { olympiaMeta } from './olympia/meta'
 import { parseOlympiaSettings } from './olympia/settings'
+import { typhuMeta } from './typhu/meta'
+import { parseTyphuSettings } from './typhu/settings'
 import { pikachuMeta } from './pikachu/meta'
 import { parsePikachuSettings } from './pikachu/settings'
 
@@ -11,12 +13,14 @@ export const GAMES: Record<GameId, GameMeta> = {
   pikachu: pikachuMeta,
   ludo: ludoMeta,
   olympia: olympiaMeta,
+  typhu: typhuMeta,
 }
 
 const PARSERS: Record<GameId, (input: unknown) => GameSettings> = {
   pikachu: parsePikachuSettings,
   ludo: parseLudoSettings,
   olympia: parseOlympiaSettings,
+  typhu: parseTyphuSettings,
 }
 
 export function isGameId(value: unknown): value is GameId {

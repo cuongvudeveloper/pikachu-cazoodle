@@ -1,6 +1,6 @@
 # Security
 
-**Last updated:** 2026-12-02
+**Last updated:** 2026-12-05
 **Source of truth:** `src/worker/auth/`, `src/worker/http/middleware.ts`, `src/worker/services/rateLimit.ts`, `public/_headers`.
 
 This is an internal, casual platform for coworkers. Security and anti-cheat are **moderate by design**: they stop accidents and casual tampering, not a determined attacker. Known limitations are listed at the end.
@@ -71,6 +71,7 @@ Anti-cheat is per game and summarised here. Details and the exact checks are in 
 
 - **Pikachu** is client-authoritative. The server hides the boards until entry, bounds and plausibility-checks every progress report, and eliminates silent or replayed players. See [games/pikachu](games/pikachu.md#anti-cheat-checks).
 - **Ludo** is server-authoritative. The server owns the dice, the turn order and the rules, and checks every action. See [games/ludo](games/ludo.md#authority-and-anti-cheat).
+- **Cờ tỷ phú** is server-authoritative. The server owns the dice and card draws and checks every action, amount and building rule. See [games/typhu](games/typhu.md#authority-and-anti-cheat).
 - **Olympia** is server-authoritative. Answers stay in `rooms.secret_json` until the reveal and the server grades every answer. See [games/olympia](games/olympia.md#authority-and-anti-cheat).
 - **Ranking integrity.** Ratings and leaderboards count only ranked matches. Pikachu rooms with changed rules, or with no progress reports, are unranked. See [gameplay](gameplay.md#ranked-or-unranked).
 

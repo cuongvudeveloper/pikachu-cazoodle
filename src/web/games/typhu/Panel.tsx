@@ -1,0 +1,388 @@
+// HUD of the Cờ tỷ phú match: players, the action box for the current phase and the details of
+// the selected square with its management buttons. Every button sends one intent; the server
+// re-checks everything.
+import { useState, type ReactNode } from 'react'
+import { BOARD, GROUP_COLORS, GROUP_NAMES, JAIL_FINE, STATION_RENT, isBuyable, mortgageValue, unmortgageCost } from '../../../shared/games/typhu/board'
+import { DECK_NAMES } from '../../../shared/games/typhu/cards'
+import { actorOf, canBuild, canMortgage, canSell, canUnmortgage, netWorth, rentFor } from '../../../shared/games/typhu/engine'
+import type { TyphuAction, TyphuSettings, TyphuState } from '../../../shared/games/typhu/types'
+import { cx } from '../../lib/cx'
+import { Button } from '../../ui'
+import { useSecondsLeft } from '../../ui/Countdown'
+import { cardText, money, squareName, textOn, type PlayerInfo } from './model'
+
+export const PANEL = 'rounded-2xl border border-[#2f8f5f]/50 bg-[#062a1c]/90 p-3 shadow-2xl backdrop-blur-sm'
+
+const PIPS = ['⚀', '⚁', '⚂', '⚃', '⚄', '⚅']
+
+export function DiceView({ dice, size = 'text-5xl' }: { dice: [number, number] | null; size?: string }) {
+  if (!dice) return null
+  return (
+    <span className={cx('inline-flex gap-1 leading-none text-[#0f3d2a]', size)} role="img" aria-label={`Xúc xắc ${dice[0]} và ${dice[1]}`}>
+      <span>{PIPS[dice[0] - 1]}</span>
+      <span>{PIPS[dice[1] - 1]}</span>
+    </span>
+  )
+}
+
+/** Centre of the 2D board: dice, the latest card and the pot. */
+export function BoardCenter({ state, settings, nameOf }: { state: TyphuState; settings: TyphuSettings; nameOf: (u: string) => string }) {
+  return (
+    <div className="flex max-w-[80%] flex-col items-center gap-[1.5vmin] text-center text-[#0f3d2a]">
+      <span className="font-display text-[clamp(14px,3.4vmin,40px)] font-black tracking-wide text-[#1f9d55]">CỜ TỶ PHÚ</span>
+      <DiceView dice={state.dice} size="text-[clamp(28px,6vmin,72px)]" />
+      {state.lastCard && (
+        <div className="rounded-lg border-2 border-[#0f3d2a]/40 bg-white/80 px-3 py-2 text-[clamp(9px,1.5vmin,15px)] shadow">
+          <p className="font-bold">
+            {DECK_NAMES[state.lastCard.deck]} · {nameOf(state.lastCard.user)}
+          </p>
+          <p>{cardText(state.lastCard.deck, state.lastCard.card)}</p>
+        </div>
+      )}
+      {settings.freeParking && <p className="text-[clamp(9px,1.4vmin,14px)] font-semibold">Hũ Bãi đỗ xe: {money(state.pot)}</p>}
+      <p className="text-[clamp(8px,1.2vmin,12px)] text-[#2b4a39]">
+        Ngân hàng còn {state.housesLeft} nhà · {state.hotelsLeft} khách sạn
+      </p>
+    </div>
+  )
+}
+
+export function PlayersList({ state, infos, me, onTrade }: { state: TyphuState; infos: PlayerInfo[]; me: string | null; onTrade?: (to: string) => void }) {
+  return (
+    <ul className="space-y-1.5" aria-label="Người chơi">
+      {infos.map((info) => {
+        const p = info.player
+        const turn = state.phase !== 'over' && state.turn === info.idx
+        return (
+          <li key={p.username} className={cx('flex items-center gap-2 rounded-xl px-2 py-1.5', turn ? 'bg-[#1f9d55]/30 ring-1 ring-brass-400' : 'bg-white/5', p.bankrupt && 'opacity-50')}>
+            <span className="grid size-8 shrink-0 place-items-center rounded-full text-xs font-bold" style={{ background: info.color, color: textOn(info.color) }}>
+              {info.badge}
+            </span>
+            <span className="min-w-0 flex-1">
+              <span className="block truncate text-sm font-semibold">
+                {info.name}
+                {p.username === me && <span className="ml-1 text-xs font-normal text-paper-400">(Bạn)</span>}
+              </span>
+              <span className="block text-xs text-paper-300">
+                {p.bankrupt ? 'Phá sản' : `Tài sản ${money(netWorth(state, p.username))}`}
+                {p.inJail && ' · Trong tù'}
+                {p.jailCards.length > 0 && ` · ${p.jailCards.length} thẻ ra tù`}
+              </span>
+            </span>
+            <span className="font-mono text-sm font-bold text-brass-300">{money(p.cash)}</span>
+            {onTrade && me && p.username !== me && !p.bankrupt && (
+              <button type="button" className="rounded-full bg-white/10 px-2 py-1 text-xs font-semibold hover:bg-white/20" onClick={() => onTrade(p.username)} aria-label={`Trao đổi với ${info.name}`}>
+                ⇄
+              </button>
+            )}
+          </li>
+        )
+      })}
+    </ul>
+  )
+}
+
+interface ActionBoxProps {
+  state: TyphuState
+  settings: TyphuSettings
+  infos: PlayerInfo[]
+  me: string | null
+  busy: boolean
+  now: () => number
+  act: (a: TyphuAction) => void
+  onTrade: () => void
+}
+
+export function ActionBox({ state, settings, infos, me, busy, now, act, onTrade }: ActionBoxProps) {
+  const seconds = useSecondsLeft(state.deadline, now)
+  const [bid, setBid] = useState('')
+  const nameOf = (u: string | null) => (u === null ? 'Ngân hàng' : (infos.find((i) => i.player.username === u)?.name ?? u))
+  const actor = actorOf(state)
+  const mine = actor !== null && actor === me
+  const myPlayer = infos.find((i) => i.player.username === me)?.player
+  const cur = state.players[state.turn]
+  const myTurn = !!me && cur?.username === me
+
+  let title = ''
+  let body: ReactNode = null
+  if (state.phase === 'over') {
+    title = state.winner ? `${nameOf(state.winner)} là tỷ phú!` : 'Trận đã kết thúc'
+  } else if (state.phase === 'roll') {
+    title = myTurn ? 'Đến lượt bạn' : `Lượt của ${nameOf(cur.username)}`
+    if (myTurn && myPlayer) {
+      body = myPlayer.inJail ? (
+        <div className="flex flex-wrap gap-2">
+          <Button size="sm" disabled={busy} onClick={() => act({ type: 'roll' })}>
+            Gieo tìm đôi ({3 - myPlayer.jailRolls} lần)
+          </Button>
+          <Button size="sm" variant="secondary" disabled={busy || myPlayer.cash < JAIL_FINE} onClick={() => act({ type: 'payJail' })}>
+            Nộp phạt {money(JAIL_FINE)}
+          </Button>
+          {myPlayer.jailCards.length > 0 && (
+            <Button size="sm" variant="secondary" disabled={busy} onClick={() => act({ type: 'useJailCard' })}>
+              Dùng thẻ ra tù
+            </Button>
+          )}
+          <Button size="sm" variant="ghost" disabled={busy} onClick={onTrade}>
+            Trao đổi
+          </Button>
+        </div>
+      ) : (
+        <div className="flex flex-wrap gap-2">
+          <Button disabled={busy} onClick={() => act({ type: 'roll' })} data-autofocus>
+            🎲 Gieo xúc xắc{state.doubles > 0 ? ' (đổ đôi, gieo tiếp)' : ''}
+          </Button>
+          <Button variant="ghost" disabled={busy} onClick={onTrade}>
+            Trao đổi
+          </Button>
+        </div>
+      )
+    }
+  } else if (state.phase === 'buy' && state.offer !== null) {
+    const sq = state.offer
+    const price = BOARD[sq] && isBuyable(BOARD[sq]) ? BOARD[sq].price : 0
+    title = myTurn ? `Mua ${squareName(sq)}?` : `${nameOf(cur.username)} đang cân nhắc mua ${squareName(sq)}`
+    if (myTurn && myPlayer) {
+      body = (
+        <div className="space-y-2">
+          <div className="flex flex-wrap gap-2">
+            <Button disabled={busy || myPlayer.cash < price} onClick={() => act({ type: 'buy' })}>
+              Mua {money(price)}
+            </Button>
+            <Button variant="secondary" disabled={busy} onClick={() => act({ type: 'decline' })}>
+              {settings.auctions ? 'Không mua (đấu giá)' : 'Không mua'}
+            </Button>
+          </div>
+          {myPlayer.cash < price && <p className="text-xs text-paper-300">Không đủ tiền: chọn ô của bạn trên bàn cờ để cầm cố hoặc bán nhà.</p>}
+        </div>
+      )
+    }
+  } else if (state.phase === 'auction' && state.auction) {
+    const a = state.auction
+    const min = a.high + 1
+    title = `Đấu giá ${squareName(a.square)}`
+    const amount = Number(bid) || Math.min(myPlayer?.cash ?? 0, a.high + 10)
+    body = (
+      <div className="space-y-2 text-sm">
+        <p>
+          Giá cao nhất: <b className="text-brass-300">{a.highBidder ? `${money(a.high)} (${nameOf(a.highBidder)})` : 'chưa có'}</b>
+        </p>
+        <p className="text-xs text-paper-300">Còn trong cuộc: {a.bidders.map((b) => nameOf(b)).join(', ')}</p>
+        {mine && myPlayer ? (
+          <div className="flex flex-wrap items-center gap-2">
+            <input
+              type="number"
+              inputMode="numeric"
+              min={min}
+              max={myPlayer.cash}
+              value={bid}
+              placeholder={String(Math.min(myPlayer.cash, a.high + 10))}
+              onChange={(e) => setBid(e.target.value)}
+              aria-label="Số tiền trả giá"
+              className="h-8 w-24 rounded-control bg-ink-900 px-2 text-paper-50 ring-1 ring-ink-600"
+            />
+            {[10, 50, 100].map((step) => (
+              <Button key={step} size="sm" variant="ghost" disabled={busy || a.high + step > myPlayer.cash} onClick={() => setBid(String(a.high + step))}>
+                +{step}
+              </Button>
+            ))}
+            <Button
+              size="sm"
+              disabled={busy || amount < min || amount > myPlayer.cash}
+              onClick={() => {
+                act({ type: 'bid', amount })
+                setBid('')
+              }}
+            >
+              Trả {money(amount)}
+            </Button>
+            <Button size="sm" variant="secondary" disabled={busy} onClick={() => act({ type: 'pass' })}>
+              Bỏ cuộc
+            </Button>
+          </div>
+        ) : (
+          <p className="text-paper-300">Chờ {nameOf(actor)} trả giá…</p>
+        )}
+      </div>
+    )
+  } else if (state.phase === 'debt' && state.debts[0]) {
+    const d = state.debts[0]
+    title = mine ? `Bạn nợ ${nameOf(d.creditor)} ${money(d.amount)}` : `${nameOf(d.debtor)} đang xoay tiền trả nợ ${money(d.amount)}`
+    if (mine && myPlayer) {
+      body = (
+        <div className="space-y-2">
+          <p className="text-xs text-paper-300">Chọn ô của bạn trên bàn cờ để bán nhà hoặc cầm cố cho đủ tiền.</p>
+          <div className="flex flex-wrap gap-2">
+            <Button disabled={busy || myPlayer.cash < d.amount} onClick={() => act({ type: 'pay' })}>
+              Trả {money(d.amount)}
+            </Button>
+            <Button
+              variant="danger"
+              disabled={busy}
+              onClick={() => {
+                if (window.confirm('Tuyên bố phá sản? Mọi tài sản của bạn sẽ thuộc về chủ nợ.')) act({ type: 'bankrupt' })
+              }}
+            >
+              Phá sản
+            </Button>
+          </div>
+        </div>
+      )
+    }
+  } else if (state.phase === 'trade' && state.trade) {
+    const t = state.trade
+    title = `${nameOf(t.from)} đề nghị trao đổi với ${nameOf(t.to)}`
+    const side = (s: typeof t.give) =>
+      [s.cash > 0 ? money(s.cash) : '', ...s.squares.map(squareName), s.jailCards > 0 ? `${s.jailCards} thẻ ra tù` : ''].filter(Boolean).join(', ') || 'không có gì'
+    body = (
+      <div className="space-y-2 text-sm">
+        <p>
+          {nameOf(t.from)} đưa: <b>{side(t.give)}</b>
+        </p>
+        <p>
+          {nameOf(t.from)} nhận: <b>{side(t.take)}</b>
+        </p>
+        {mine && (
+          <div className="flex gap-2">
+            <Button size="sm" disabled={busy} onClick={() => act({ type: 'accept' })}>
+              Đồng ý
+            </Button>
+            <Button size="sm" variant="secondary" disabled={busy} onClick={() => act({ type: 'reject' })}>
+              Từ chối
+            </Button>
+          </div>
+        )}
+        {me === t.from && (
+          <Button size="sm" variant="secondary" disabled={busy} onClick={() => act({ type: 'cancel' })}>
+            Rút lại đề nghị
+          </Button>
+        )}
+      </div>
+    )
+  } else if (state.phase === 'done') {
+    title = myTurn ? 'Xây nhà, trao đổi hoặc kết thúc lượt' : `${nameOf(cur.username)} đang quản lý tài sản`
+    if (myTurn) {
+      body = (
+        <div className="flex flex-wrap gap-2">
+          <Button disabled={busy} onClick={() => act({ type: 'end' })}>
+            Kết thúc lượt
+          </Button>
+          <Button variant="ghost" disabled={busy} onClick={onTrade}>
+            Trao đổi
+          </Button>
+        </div>
+      )
+    }
+  }
+
+  return (
+    <section className={PANEL} aria-live="polite">
+      <div className="mb-2 flex items-center gap-2">
+        <h2 className="min-w-0 flex-1 font-display text-base font-bold">{title}</h2>
+        {state.phase !== 'over' && seconds !== null && (
+          <span className={cx('rounded-full px-2 py-0.5 font-mono text-xs font-bold', seconds <= 10 ? 'bg-lacquer-600 text-paper-50' : 'bg-white/10')} aria-label={`Còn ${seconds} giây`}>
+            {seconds}s
+          </span>
+        )}
+      </div>
+      {body}
+    </section>
+  )
+}
+
+interface SquareCardProps {
+  state: TyphuState
+  square: number
+  infos: PlayerInfo[]
+  me: string | null
+  busy: boolean
+  act: (a: TyphuAction) => void
+  onClose: () => void
+}
+
+const RENT_LABELS = ['Đất trống', '1 nhà', '2 nhà', '3 nhà', '4 nhà', 'Khách sạn']
+
+export function SquareCard({ state, square, infos, me, busy, act, onClose }: SquareCardProps) {
+  const sq = BOARD[square]
+  const deed = state.deeds[square]
+  const owner = deed?.owner ? infos.find((i) => i.player.username === deed.owner) : undefined
+  const actor = actorOf(state)
+  const canManage = !!me && actor === me && deed?.owner === me
+  const managePhase = state.phase === 'roll' || state.phase === 'buy' || state.phase === 'done'
+  const debtPhase = state.phase === 'debt'
+  return (
+    <section className={PANEL} aria-label={`Thông tin ô ${sq.name}`}>
+      <div className="mb-2 flex items-start gap-2">
+        {sq.kind === 'lot' && <span aria-hidden="true" className="mt-1 size-4 shrink-0 rounded" style={{ background: GROUP_COLORS[sq.group] }} />}
+        <div className="min-w-0 flex-1">
+          <h2 className="font-display text-base font-bold">{sq.name}</h2>
+          {sq.kind === 'lot' && <p className="text-xs text-paper-300">Bộ {GROUP_NAMES[sq.group]}</p>}
+        </div>
+        <button type="button" onClick={onClose} className="rounded-full px-2 text-paper-300 hover:bg-white/10" aria-label="Đóng">
+          ✕
+        </button>
+      </div>
+      <div className="space-y-1 text-sm">
+        {isBuyable(sq) && (
+          <p>
+            Giá {money(sq.price)} · Cầm cố {money(mortgageValue(square))}
+            {owner && (
+              <>
+                {' '}· Chủ: <b style={{ color: owner.color }}>{owner.name}</b>
+              </>
+            )}
+            {deed?.mortgaged && <span className="ml-1 text-lacquer-400">(đang cầm cố)</span>}
+          </p>
+        )}
+        {sq.kind === 'lot' && (
+          <>
+            <table className="w-full text-xs">
+              <tbody>
+                {sq.rent.map((r, i) => (
+                  <tr key={i} className={cx(deed && deed.owner && deed.houses === i && !deed.mortgaged && 'font-bold text-brass-300')}>
+                    <td className="py-0.5">{RENT_LABELS[i]}</td>
+                    <td className="text-right">{money(r)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+            <p className="text-xs text-paper-300">Đủ bộ màu: tiền thuê đất trống gấp đôi. Mỗi nhà {money(sq.house)}, khách sạn thêm {money(sq.house)}.</p>
+          </>
+        )}
+        {sq.kind === 'station' && <p className="text-xs text-paper-300">Tiền thuê theo số ga chủ có: {STATION_RENT.map(money).join(' / ')}.</p>}
+        {sq.kind === 'utility' && <p className="text-xs text-paper-300">Tiền thuê: 4 lần số gieo, 10 lần nếu chủ có cả hai công ty.</p>}
+        {sq.kind === 'tax' && <p>Nộp {money(sq.amount)} cho ngân hàng.</p>}
+        {(sq.kind === 'chance' || sq.kind === 'chest') && <p>Rút một thẻ {sq.name} và làm theo.</p>}
+        {sq.kind === 'go' && <p>Đi qua hoặc dừng ở đây nhận $200.</p>}
+        {sq.kind === 'jail' && <p>Thăm tù, hoặc ngồi tù nếu bị bắt.</p>}
+        {sq.kind === 'gotojail' && <p>Dừng ở đây thì vào tù ngay.</p>}
+        {sq.kind === 'parking' && <p>Nghỉ chân. {state.pot > 0 ? `Hũ tiền: ${money(state.pot)}.` : ''}</p>}
+        {owner && deed && !deed.mortgaged && owner.player.username !== me && (
+          <p className="text-xs">Tiền thuê hiện tại: {sq.kind === 'utility' ? 'theo số gieo' : money(rentFor(state, square, 7))}</p>
+        )}
+      </div>
+      {canManage && (managePhase || debtPhase) && (
+        <div className="mt-2 flex flex-wrap gap-2">
+          {managePhase && sq.kind === 'lot' && (
+            <Button size="sm" disabled={busy || !canBuild(state, me, square)} onClick={() => act({ type: 'build', square })}>
+              {deed?.houses === 4 ? 'Xây khách sạn' : 'Xây nhà'}
+            </Button>
+          )}
+          {sq.kind === 'lot' && (
+            <Button size="sm" variant="secondary" disabled={busy || !canSell(state, me, square)} onClick={() => act({ type: 'sell', square })}>
+              Bán nhà
+            </Button>
+          )}
+          <Button size="sm" variant="secondary" disabled={busy || !canMortgage(state, me, square)} onClick={() => act({ type: 'mortgage', square })}>
+            Cầm cố +{money(mortgageValue(square))}
+          </Button>
+          {managePhase && (
+            <Button size="sm" variant="secondary" disabled={busy || !canUnmortgage(state, me, square)} onClick={() => act({ type: 'unmortgage', square })}>
+              Chuộc {money(unmortgageCost(square))}
+            </Button>
+          )}
+        </div>
+      )}
+    </section>
+  )
+}

@@ -1,9 +1,9 @@
 # Gameplay and platform rules
 
-**Last updated:** 2026-12-02
+**Last updated:** 2026-12-05
 **Source of truth:** `src/worker/services/*.ts` (room lifecycle, play, recording, ratings), `src/worker/db/rooms.ts`, `src/worker/db/matches.ts`, `src/worker/db/chat.ts`.
 
-These rules apply to every game. Game-specific rules are in [games/pikachu](games/pikachu.md), [games/ludo](games/ludo.md) and [games/olympia](games/olympia.md).
+These rules apply to every game. Game-specific rules are in [games/pikachu](games/pikachu.md), [games/ludo](games/ludo.md), [games/olympia](games/olympia.md) and [games/typhu](games/typhu.md).
 
 ## Design principle: no timers
 
@@ -21,9 +21,9 @@ The server runs no background timers. Time-driven transitions (room clock, turn 
   - no active contestant is left through silence. The recorded end is the most recent player heartbeat plus the 90 s stale window, never after the clock. Eliminations made inside a request (a forfeit, a rejected re-entry, a late first entry) end the room at the request time.
 - A finished room is read-only, its chat is wiped on the next member access, and its match is recorded (see below).
 
-**Durations.** 5, 10, 15, 20, 25 or 30 minutes. On create, any other value is replaced by the game's default (Pikachu 10, Ludo 30, Olympia 30). On settings patch, any other value is `invalid_body`.
+**Durations.** 5, 10, 15, 20, 25 or 30 minutes. On create, any other value is replaced by the game's default (Pikachu 10, Ludo 30, Olympia 30, Cờ tỷ phú 30). On settings patch, any other value is `invalid_body`.
 
-**Capacity.** At most 20 members per room, spectators included. Players are seated up to the game's maximum (Pikachu 20, Ludo 4, Olympia 4). Anyone joining beyond that becomes a spectator. Joining a running room always seats a spectator.
+**Capacity.** At most 20 members per room, spectators included. Players are seated up to the game's maximum (Pikachu 20, Ludo 4, Olympia 4, Cờ tỷ phú 6). Anyone joining beyond that becomes a spectator. Joining a running room always seats a spectator.
 
 **Passwords.** Optional, 6-64 characters, trimmed. Required to join in any role. The password only gates joining. Anyone with a room id can still read the room's members, settings and state (see [security](security.md#known-limitations)).
 
@@ -46,7 +46,7 @@ The server runs no background timers. Time-driven transitions (room clock, turn 
 
 ## Characters (member choice)
 
-Only games with a `memberChoice` offer it (Ludo, and Olympia with the same characters). Options are unique per room. A player without a pick gets the first free option when the match starts.
+Only games with a `memberChoice` offer it (Ludo, and Olympia and Cờ tỷ phú with the same characters). Options are unique per room. A player without a pick gets the first free option when the match starts.
 
 ## Heartbeats, online state and disconnects
 
@@ -55,7 +55,7 @@ Only games with a `memberChoice` offer it (Ludo, and Olympia with the same chara
 - **Waiting rooms:** a member with no heartbeat for 5 minutes is removed. Empty waiting rooms are deleted.
 - **Pikachu running match:** a player silent for more than 90 seconds is eliminated. A player who has not entered the match within 120 seconds of the start is eliminated.
 - **Ludo running match:** there is no heartbeat-based elimination. An idle player's turn times out and the server plays for them. See [games/ludo](games/ludo.md#turns-and-timeouts).
-- **Forfeit.** A contestant can call `POST /api/rooms/:id/forfeit`. The browser also sends it as a beacon when the page is closed during a match. Pikachu forfeit eliminates the player and keeps the score. Ludo forfeit drops the player's seat. Olympia forfeit eliminates the contestant (see [games/olympia](games/olympia.md#leaving)).
+- **Forfeit.** A contestant can call `POST /api/rooms/:id/forfeit`. The browser also sends it as a beacon when the page is closed during a match. Pikachu forfeit eliminates the player and keeps the score. Ludo forfeit drops the player's seat. Olympia forfeit eliminates the contestant (see [games/olympia](games/olympia.md#leaving)). Cờ tỷ phú forfeit makes the player bankrupt to the bank (see [games/typhu](games/typhu.md#timeouts-and-leaving)).
 
 Polling cadences for the client are listed in [architecture](architecture.md#polling-cadences).
 
@@ -92,7 +92,7 @@ Quick play never starts a match. The owner, who is the creator, still has to sta
 
 When a room finishes, it becomes exactly one match record with participants, placements, scores and rating changes.
 
-- **Settle window.** A finished room is recorded only once its settle window has passed: 3 seconds after `ended_at` for Pikachu (so the last progress write is accepted), none for Ludo and Olympia.
+- **Settle window.** A finished room is recorded only once its settle window has passed: 3 seconds after `ended_at` for Pikachu (so the last progress write is accepted), none for Ludo, Olympia and Cờ tỷ phú.
 - **Trigger.** Recording happens on the first read of the room after the window, or in the sweep (see [database](database.md#retention-and-sweeps)).
 - **Idempotent.** The match insert is guarded by a unique `room_id`, and every statement in the batch is guarded by `recorded_at IS NULL`. Repeated or concurrent attempts write nothing new.
 - **Failure.** Errors are logged, and the room stays unrecorded. The next read or sweep retries.
@@ -106,6 +106,7 @@ When a room finishes, it becomes exactly one match record with participants, pla
 - Unranked matches appear in history and update only the play counters (played, time played, last played).
 - **Pikachu** is ranked only when every setting is at its default and at least one player reported progress. See [games/pikachu](games/pikachu.md#ranking).
 - **Ludo** is always ranked.
+- **Cờ tỷ phú** is always ranked.
 - **Olympia** is ranked when at least 2 contestants played.
 - **Solo** runs are always unranked history.
 
@@ -141,7 +142,7 @@ Per user and game (`user_game_stats`, shown on profiles):
 | `all` | players with at least one ranked match in the game | the game's `rankingMetric` |
 | `week` | ranked participations ended in the last 7 days | the same metric, computed over the week |
 
-- `rankingMetric` is `totalScore` for Pikachu and `rating` for Ludo and Olympia. It is set in each game's metadata.
+- `rankingMetric` is `totalScore` for Pikachu and `rating` for Ludo, Olympia and Cờ tỷ phú. It is set in each game's metadata.
 - All-time `rating` sorts by current rating. Weekly `rating` sorts by rating gained during the week. The rating column always shows the current rating.
 - Weekly `wins` counts ranked wins in the week.
 
