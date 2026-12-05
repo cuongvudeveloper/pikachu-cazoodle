@@ -76,6 +76,11 @@ export interface GameMeta {
   maxPlayers: number
   /** Preselected match length in minutes (must be in ALLOWED_DURATIONS). */
   defaultDurationMinutes: number
+  /**
+   * True when rooms may run without a clock (durationMinutes = UNLIMITED_DURATION): the game has a
+   * natural end (a winner). Pikachu is a timed score race, so it has none.
+   */
+  unlimitedDuration?: boolean
   authority: Authority
   /** True when the game has an offline single-player mode (Pikachu solo). */
   hasSolo: boolean
@@ -92,4 +97,11 @@ export interface GameMeta {
 
 /** Match lengths a room may use, in minutes. */
 export const ALLOWED_DURATIONS = [5, 10, 15, 20, 25, 30] as const
+/** durationMinutes of a room without a clock: it ends when the game ends (or everyone is gone). */
+export const UNLIMITED_DURATION = 0
+
+/** Durations a room of the game may use, in minutes (UNLIMITED_DURATION last when allowed). */
+export function durationsFor(meta: Pick<GameMeta, 'unlimitedDuration'>): number[] {
+  return meta.unlimitedDuration ? [...ALLOWED_DURATIONS, UNLIMITED_DURATION] : [...ALLOWED_DURATIONS]
+}
 export const DEFAULT_DURATION = 10

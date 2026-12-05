@@ -17,6 +17,7 @@ export const olympiaMeta: GameMeta = {
   minPlayers: 1,
   maxPlayers: 4,
   defaultDurationMinutes: 30,
+  unlimitedDuration: true,
   authority: 'server',
   hasSolo: false,
   rankingMetric: 'rating',

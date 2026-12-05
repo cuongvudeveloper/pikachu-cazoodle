@@ -1,7 +1,7 @@
 // Applies everything that happens to a room without a request: the clock, the game's own lazy
 // rules and the "nobody left" rule, then settles finished rooms into match history.
 import {
-  eliminateMembers, finishIfNoContestants, finishRoomRow, loadRoom, touchMemberStatement, type RoomRecord,
+  ABANDONED_ROOM_MS, eliminateMembers, finishIfNoContestants, finishRoomRow, loadRoom, touchMemberStatement, type RoomRecord,
 } from '../db/rooms'
 import { getServerGame } from '../games'
 import { STALE_PLAYER_MS } from '../games/pikachu'
@@ -68,6 +68,12 @@ async function reconcileRunning(db: D1Database, rec: RoomRecord, now: number): P
   if (isPastClock(room, now)) {
     // The clock decides: the end time (not the read time) is the recorded end.
     return finishRoomRow(db, room.id, roomEndsAt(room) ?? now)
+  }
+  // No clock: once every contestant has been gone for the abandon window, the room ends as if its
+  // clock ran out (same ranking), at the moment the window closed.
+  if (roomEndsAt(room) === null) {
+    const lastSeen = Math.max(room.started_at ?? now, ...rec.members.filter((m) => m.role === 'player').map((m) => m.last_seen_at))
+    if (now - lastSeen >= ABANDONED_ROOM_MS) return finishRoomRow(db, room.id, lastSeen + ABANDONED_ROOM_MS)
   }
   const game = getServerGame(room.game_id)
   // The guarded UPDATE in finishIfNoContestants can only match when nobody is active, so skip the write

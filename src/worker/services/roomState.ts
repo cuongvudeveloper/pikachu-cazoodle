@@ -1,6 +1,6 @@
 // Pure helpers over stored room records: parsing, clocks and the lock rule.
 import type { MemberRole, MemberState, RoomStatus } from '../../shared/api'
-import type { GameSettings } from '../../shared/games/types'
+import { UNLIMITED_DURATION, type GameSettings } from '../../shared/games/types'
 import type { MemberRow, RoomRecord, RoomRow } from '../db/rooms'
 import { parseJsonSafe } from '../db/util'
 import { getServerGame } from '../games'
@@ -8,8 +8,10 @@ import type { MemberSnapshot, RoomSnapshot } from '../games/types'
 
 export const MINUTE_MS = 60_000
 
+/** End of the room's clock; null before the start and for a room without a clock (duration 0). */
 export function roomEndsAt(room: Pick<RoomRow, 'started_at' | 'duration_minutes'>): number | null {
-  return room.started_at === null ? null : room.started_at + room.duration_minutes * MINUTE_MS
+  if (room.started_at === null || room.duration_minutes === UNLIMITED_DURATION) return null
+  return room.started_at + room.duration_minutes * MINUTE_MS
 }
 
 /** True once a playing room has reached its end time. */

@@ -1,8 +1,9 @@
 import { useState } from 'react'
 import type { MemberRole, RoomMember, RoomResponse, RoomView } from '../../../shared/api'
-import { ALLOWED_DURATIONS, type GameMeta, type GameSettings } from '../../../shared/games/types'
+import { durationsFor, type GameMeta, type GameSettings } from '../../../shared/games/types'
 import { api } from '../../lib/api'
 import { cx } from '../../lib/cx'
+import { formatMinutes } from '../../lib/format'
 import { getRoomPermissions } from '../../lib/room'
 import { validateRoomName } from '../../lib/validation'
 import { Badge, Button, Card, CardTitle, ConfirmDialog, hasErrors, Input, Select, SettingsForm, Tabs, Tooltip, useToast, validateSettings } from '../../ui'
@@ -235,7 +236,7 @@ export function WaitingView({ room, meta, myUserId, onUpdate, onJoin, joining }:
                       label="Thời lượng trận"
                       value={duration}
                       onChange={(e) => setDraft({ ...draft, duration: e.target.value })}
-                      options={ALLOWED_DURATIONS.map((d) => ({ value: String(d), label: `${d} phút` }))}
+                      options={durationsFor(meta).map((d) => ({ value: String(d), label: formatMinutes(d) }))}
                     />
                   </div>
                   <SettingsForm fields={meta.fields} values={settings} onChange={(s) => setDraft({ ...draft, settings: s })} previews={WEB_GAMES[room.gameId]?.settingPreviews} />
@@ -253,7 +254,7 @@ export function WaitingView({ room, meta, myUserId, onUpdate, onJoin, joining }:
               ) : (
                 <dl className="grid grid-cols-2 gap-x-4 gap-y-2 text-sm">
                   <dt className="text-paper-400">Thời lượng</dt>
-                  <dd className="text-paper-50">{room.durationMinutes} phút</dd>
+                  <dd className="text-paper-50">{formatMinutes(room.durationMinutes)}</dd>
                   {meta.fields.map((f) => (
                     <div key={f.key} className="contents">
                       <dt className="text-paper-400">{f.label}</dt>

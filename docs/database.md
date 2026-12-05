@@ -13,7 +13,7 @@ Cloudflare D1 (SQLite). Foreign keys are enforced. All times are INTEGER epoch m
 | `users` | an account | `username_key` is the NFKC + lowercase form used for uniqueness. `avatar_updated_at` (migration `0004`) is NULL without a profile picture, otherwise the upload time, used as the picture URL version. `announcements_seen_id` (migration `0009`) is the highest announcement id the user has opened. |
 | `user_avatars` | a profile picture | One per user (migration `0004`): `mime` and the image `data` BLOB. Kept apart from `users` so user joins never load image bytes. |
 | `sessions` | a login | Keyed by the SHA-256 of the cookie token. |
-| `rooms` | a room, all states | Holds settings, game state and (Pikachu) the server-only boards. |
+| `rooms` | a room, all states | Holds settings, game state and (Pikachu) the server-only boards. `no_clock` (migration `0012`) = 1 marks a room without a clock; reads report its duration as 0 and `duration_minutes` keeps a placeholder in range. |
 | `room_members` | a seat or spectator slot | Composite key `(room_id, user_id)`. `is_ready` (migration `0005`) is the waiting-room confirmation: every contestant but the owner must set it before the start; a role switch, a duration or rules change, and the start itself clear it. |
 | `chat_messages` | a chat line | Per room. |
 | `direct_messages` | a private message | Sender to recipient (migration `0002`). |
@@ -118,6 +118,7 @@ Nothing runs on a timer. Cleanup happens during requests (see [architecture](arc
 |---|---|---|
 | Waiting-room members with no heartbeat | Removed after 5 minutes; empty rooms deleted | Room create and quick play (throttled 10 s per isolate); sweep |
 | Running rooms past their clock | Finished, `ended_at` = scheduled end | Any read of the room; sweep (up to 10 per run) |
+| Running rooms without a clock, no contestant heartbeat for 10 minutes | Finished, `ended_at` = last heartbeat + 10 minutes | Any read of the room; sweep (up to 10 per run) |
 | Finished rooms not yet recorded | Recorded; retried for 24 hours by the sweep, and on any read | Any read of the room; sweep (up to 10 per run) |
 | Recorded finished rooms | Deleted 14 days after `ended_at`, 100 per run, with their members and chat. Matches stay (`room_id` set to `NULL`). | Sweep, at most once per hour per isolate |
 | Expired sessions | Purged | Login, register, hourly sweep |
@@ -130,7 +131,7 @@ The sweep runs on `GET /api/rooms`, `GET /api/leaderboard/:gameId` and `GET /api
 
 ## Migrations
 
-- Migrations live in `migrations/`, applied in name order. Today there are eleven: `0001_init.sql`, `0002_direct_messages.sql` (direct messages and read markers), `0003_presence_index.sql` (presence index), `0004_user_avatars.sql` (profile pictures), `0005_member_ready.sql` (waiting-room ready flag), `0006_olympia_questions.sql` (Olympia question bank, schema only), `0007_olympia_game.sql` (registers the `olympia` game) `0008_olympia_accepted_answers.sql` (Olympia grading keys) `0009_announcements.sql` (announcements, the per-user seen marker and the announcements shipped so far) `0010_announce_tran_anh_tin.sql` (announces the Tran Anh Tin character) and `0011_typhu_game.sql` (registers the `typhu` game and announces it). An announcement tied to a release can ship as a migration like `0010`, so it appears with that deploy.
+- Migrations live in `migrations/`, applied in name order. Today there are twelve: `0001_init.sql`, `0002_direct_messages.sql` (direct messages and read markers), `0003_presence_index.sql` (presence index), `0004_user_avatars.sql` (profile pictures), `0005_member_ready.sql` (waiting-room ready flag), `0006_olympia_questions.sql` (Olympia question bank, schema only), `0007_olympia_game.sql` (registers the `olympia` game) `0008_olympia_accepted_answers.sql` (Olympia grading keys) `0009_announcements.sql` (announcements, the per-user seen marker and the announcements shipped so far) `0010_announce_tran_anh_tin.sql` (announces the Tran Anh Tin character) `0011_typhu_game.sql` (registers the `typhu` game and announces it) and `0012_room_no_clock.sql` (the `rooms.no_clock` flag; a column instead of a table rebuild, since dropping `rooms` would cascade to its members, chat and matches). An announcement tied to a release can ship as a migration like `0010`, so it appears with that deploy.
 - Apply locally: `npm run db:migrate:local`. Apply to the remote database: `npm run db:migrate:remote`. Both wrap `wrangler d1 migrations apply pikachu-cazoodle`.
 - Wrangler records applied files in `d1_migrations`. Do not edit a migration that has already run; add a new numbered file.
 - A new game needs a migration that inserts its id into `games`, because `rooms.game_id` references that table. See [architecture](architecture.md#adding-a-game).

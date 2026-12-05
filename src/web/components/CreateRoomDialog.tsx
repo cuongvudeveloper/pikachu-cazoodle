@@ -1,9 +1,10 @@
 import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { ALLOWED_DURATIONS, type GameMeta, type GameSettings } from '../../shared/games/types'
+import { durationsFor, type GameMeta, type GameSettings } from '../../shared/games/types'
 import { defaultsFromFields } from '../../shared/games/settings'
 import { WEB_GAMES } from '../games'
 import { api } from '../lib/api'
+import { formatMinutes } from '../lib/format'
 import { validateRoomName, validateRoomPassword } from '../lib/validation'
 import { Button, hasErrors, Input, Modal, PasswordInput, Select, SettingsForm, useToast, validateSettings } from '../ui'
 
@@ -92,7 +93,7 @@ export function CreateRoomDialog({ meta, open, onClose }: { meta: GameMeta; open
             label="Thời lượng trận"
             value={duration}
             onChange={(e) => setDuration(e.target.value)}
-            options={ALLOWED_DURATIONS.map((d) => ({ value: String(d), label: `${d} phút` }))}
+            options={durationsFor(meta).map((d) => ({ value: String(d), label: formatMinutes(d) }))}
           />
         </div>
         {meta.fields.length > 0 && (

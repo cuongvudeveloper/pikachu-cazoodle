@@ -1,8 +1,7 @@
 // Room lifecycle commands. Every command checks membership/role/owner, then writes with guards in SQL.
 import type { CreateRoomBody, JoinBody, MemberRole, SettingsBody } from '../../shared/api'
 import { getGameMeta } from '../../shared/games'
-import { ALLOWED_DURATIONS } from '../../shared/games/types'
-import type { GameSettings } from '../../shared/games/types'
+import { durationsFor, type GameMeta, type GameSettings } from '../../shared/games/types'
 import {
   cleanupRooms, createRoomWithOwner, findUserOpenRooms, joinRoomMember, removeIdleWaitingMembers, removeMember,
   setMemberChoice, setMemberReady, setMemberRole, startRoomWrite, sweepScan, updateRoomConfig, type RoomRecord,
@@ -41,8 +40,9 @@ export function resetThrottles(): void {
   lastIdleSweep = 0
 }
 
-export function normalizeDuration(value: number | undefined, fallback: number): number {
-  return (ALLOWED_DURATIONS as readonly number[]).includes(value as number) ? (value as number) : fallback
+/** The requested duration when the game allows it (durationsFor), else the fallback. */
+export function normalizeDuration(value: number | undefined, fallback: number, meta: Pick<GameMeta, 'unlimitedDuration'> = {}): number {
+  return durationsFor(meta).includes(value as number) ? (value as number) : fallback
 }
 
 /** Id of a running room where the user is an active contestant (refreshed first), or null. */
@@ -90,7 +90,7 @@ export async function createRoom(
     numberedName: opts.quickplay === true,
     passwordHash: password ? await hashPassword(password) : null,
     ownerId: userId,
-    durationMinutes: normalizeDuration(body.durationMinutes, meta.defaultDurationMinutes),
+    durationMinutes: normalizeDuration(body.durationMinutes, meta.defaultDurationMinutes, meta),
     settingsJson: JSON.stringify(settings),
     isQuickplay: opts.quickplay === true,
     now: clock(),
@@ -187,7 +187,7 @@ export async function updateSettings(db: D1Database, userId: number, roomId: num
   const game = getServerGame(rec.room.game_id)
   const merged: GameSettings = { ...parseRoomSettings(rec.room), ...(body.settings ?? {}) } as GameSettings
   const name = body.name === undefined ? undefined : (cleanText(body.name, 1, MAX_ROOM_NAME_LENGTH) ?? fail('invalid_body'))
-  if (body.durationMinutes !== undefined && !(ALLOWED_DURATIONS as readonly number[]).includes(body.durationMinutes)) fail('invalid_body')
+  if (body.durationMinutes !== undefined && !durationsFor(getGameMeta(rec.room.game_id) ?? {}).includes(body.durationMinutes)) fail('invalid_body')
   await updateRoomConfig(db, {
     roomId,
     ownerId: userId,

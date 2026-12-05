@@ -24,8 +24,9 @@ export function formatDuration(totalSeconds: number): string {
   return m % 60 === 0 ? `${h} giờ` : `${h} giờ ${m % 60} phút`
 }
 
+/** Room length; 0 (UNLIMITED_DURATION) is a room without a clock. */
 export function formatMinutes(minutes: number): string {
-  return `${minutes} phút`
+  return minutes === 0 ? 'Không giới hạn' : `${minutes} phút`
 }
 
 export function timeAgo(ts: number, now: number = Date.now()): string {

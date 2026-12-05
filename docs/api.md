@@ -192,7 +192,7 @@ Mapping from `ERROR_STATUS` in `src/worker/http/errors.ts`.
 
 Request bodies (`CreateRoomBody`, `SettingsBody`, `SoloResultBody`, ...) and response shapes (`RoomView`, `MatchSummary`, `LeaderboardEntry`, ...) are defined in `src/shared/api.ts`. Notes that the types do not show:
 
-- `POST /api/rooms` accepts any numeric `durationMinutes`. Values outside 5, 10, 15, 20, 25, 30 are replaced by the game default. `PATCH /settings` rejects them with `invalid_body` instead.
+- `POST /api/rooms` accepts any numeric `durationMinutes`. Values outside 5, 10, 15, 20, 25, 30 (plus 0 = no clock for games that allow it, see [gameplay](gameplay.md)) are replaced by the game default. `PATCH /settings` rejects them with `invalid_body` instead. A room without a clock reports `durationMinutes: 0` and `endsAt: null`.
 - `RoomView.members[].progress` is redacted for active contestants while the room runs (see [games/pikachu](games/pikachu.md#anti-cheat-checks)).
 - `RoomView.gameState` holds the Ludo, Olympia or Cờ tỷ phú state and is `null` for Pikachu. Secrets (including Olympia answers before the reveal) are never returned.
 - `OverviewResponse`: `matchesToday` counts matches (solo included) that ended in the last 24 hours. `perGame[].matches` is the all-time total for that game, despite the field name. `liveRooms` counts waiting and playing rooms.

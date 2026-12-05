@@ -58,7 +58,10 @@ export async function recordFinishedRoom(db: D1Database, rec: RoomRecord, now: n
         settingsJson: room.settings_json,
         startedAt: room.started_at,
         endedAt,
-        durationSeconds: Math.max(0, Math.min(Math.round((endedAt - room.started_at) / 1000), (room.duration_minutes * MINUTE_MS) / 1000)),
+        durationSeconds: Math.max(
+          0,
+          Math.min(Math.round((endedAt - room.started_at) / 1000), room.duration_minutes === 0 ? Infinity : (room.duration_minutes * MINUTE_MS) / 1000)
+        ),
         participants,
       },
       now

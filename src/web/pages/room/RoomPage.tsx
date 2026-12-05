@@ -3,6 +3,7 @@ import { Link, useNavigate, useParams } from 'react-router-dom'
 import type { RoomResponse, RoomStatus } from '../../../shared/api'
 import { api } from '../../lib/api'
 import { accentStyle } from '../../lib/accent'
+import { formatMinutes } from '../../lib/format'
 import { useAuth } from '../../lib/auth'
 import { ApiRequestError, isErrorCode } from '../../lib/errors'
 import { useGames } from '../../lib/games'
@@ -194,7 +195,7 @@ function RoomBody({ roomId }: { roomId: number }) {
                 </Link>
                 <Badge tone={ROOM_STATUS_TONE[room.status]}>{ROOM_STATUS_LABEL[room.status]}</Badge>
                 <span className="inline-flex items-center gap-1">
-                  <ClockIcon size={14} /> {room.durationMinutes} phút
+                  <ClockIcon size={14} /> {formatMinutes(room.durationMinutes)}
                 </span>
                 {room.hasPassword && (
                   <span className="inline-flex items-center gap-1">

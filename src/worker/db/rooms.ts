@@ -1,7 +1,10 @@
 // Room aggregate: rooms + room_members. SQL only; rules live in services/.
-import type { GameId } from '../../shared/games/types'
+import { DEFAULT_DURATION, type GameId } from '../../shared/games/types'
 import type { MemberRole, MemberState, RoomStatus } from '../../shared/api'
 import { changesOf, placeholders, rowsOf } from './util'
+
+/** A running room without a clock ends once no contestant has been seen for this long. */
+export const ABANDONED_ROOM_MS = 10 * 60_000
 
 export interface RoomRow {
   id: number
@@ -56,7 +59,9 @@ const MEMBER_SELECT = `SELECT m.*, u.username, u.display_name, u.avatar_color, u
   FROM room_members m INNER JOIN users u ON u.id = m.user_id`
 
 // Explicit columns: secret_json (Pikachu boards) is only read by loadRoomSecret.
-const ROOM_COLUMNS = `id, game_id, name, password_hash, owner_id, status, duration_minutes, settings_json,
+// A room without a clock (no_clock = 1) reads as duration_minutes = 0 (UNLIMITED_DURATION).
+const ROOM_COLUMNS = `id, game_id, name, password_hash, owner_id, status,
+  CASE WHEN no_clock = 1 THEN 0 ELSE duration_minutes END AS duration_minutes, settings_json,
   is_quickplay, game_state_json, state_version, created_at, started_at, ended_at, recorded_at`
 
 // The match id and the newest chat id ride along as index-seek subqueries (matches.room_id is UNIQUE,
@@ -119,11 +124,12 @@ export async function createRoomWithOwner(
     db.prepare(`DELETE FROM room_members WHERE ${SWITCH_AWAY_WHERE} RETURNING room_id`).bind(r.ownerId),
     db
       .prepare(
-        `INSERT INTO rooms (game_id, name, password_hash, owner_id, status, duration_minutes, settings_json,
+        `INSERT INTO rooms (game_id, name, password_hash, owner_id, status, duration_minutes, no_clock, settings_json,
                             is_quickplay, state_version, created_at)
-         VALUES (?, ?, ?, ?, 'waiting', ?, ?, ?, 0, ?) RETURNING id`
+         VALUES (?1, ?2, ?3, ?4, 'waiting', CASE WHEN ?5 = 0 THEN ?9 ELSE ?5 END, CASE WHEN ?5 = 0 THEN 1 ELSE 0 END, ?6, ?7, 0, ?8)
+         RETURNING id`
       )
-      .bind(r.gameId, r.name, r.passwordHash, r.ownerId, r.durationMinutes, r.settingsJson, r.isQuickplay ? 1 : 0, r.now),
+      .bind(r.gameId, r.name, r.passwordHash, r.ownerId, r.durationMinutes, r.settingsJson, r.isQuickplay ? 1 : 0, r.now, DEFAULT_DURATION),
     db
       .prepare(`UPDATE rooms SET name = name || ' #' || id WHERE id = last_insert_rowid() AND ? = 1`)
       .bind(r.numberedName ? 1 : 0),
@@ -257,7 +263,9 @@ export async function updateRoomConfig(
   const [res] = await db.batch([
     db
       .prepare(
-        `UPDATE rooms SET name = COALESCE(?3, name), duration_minutes = COALESCE(?4, duration_minutes),
+        `UPDATE rooms SET name = COALESCE(?3, name),
+                duration_minutes = CASE WHEN ?4 IS NULL OR ?4 = 0 THEN duration_minutes ELSE ?4 END,
+                no_clock = CASE WHEN ?4 IS NULL THEN no_clock WHEN ?4 = 0 THEN 1 ELSE 0 END,
                 settings_json = COALESCE(?5, settings_json)
          WHERE id = ?1 AND owner_id = ?2 AND status = 'waiting'`
       )
@@ -467,7 +475,7 @@ export async function removeIdleWaitingMembers(db: D1Database, cutoff: number): 
 
 /**
  * The whole opportunistic sweep scan in one round trip: removes idle waiting members (returns their rooms),
- * and lists running rooms past their clock and recent finished rooms still to record.
+ * and lists running rooms past their clock (or abandoned without one) and recent finished rooms still to record.
  */
 export async function sweepScan(
   db: D1Database,
@@ -485,10 +493,14 @@ export async function sweepScan(
       .bind(idleCutoff),
     db
       .prepare(
-        `SELECT id FROM rooms WHERE status = 'playing' AND started_at + duration_minutes * 60000 <= ?
-         ORDER BY id LIMIT ?`
+        // Past the clock, or without a clock and no contestant seen since the abandon cutoff.
+        `SELECT id FROM rooms WHERE status = 'playing' AND (
+           (no_clock = 0 AND started_at + duration_minutes * 60000 <= ?1)
+           OR (no_clock = 1 AND NOT EXISTS (
+             SELECT 1 FROM room_members m WHERE m.room_id = rooms.id AND m.role = 'player' AND m.last_seen_at >= ?3)))
+         ORDER BY id LIMIT ?2`
       )
-      .bind(now, limit),
+      .bind(now, limit, now - ABANDONED_ROOM_MS),
     db
       .prepare(
         `SELECT id FROM rooms
@@ -553,7 +565,8 @@ export interface RoomListRow
 }
 
 // Explicit columns: list rows never carry settings, game state, progress or secrets.
-const LIST_SELECT = `SELECT r.id, r.game_id, r.name, r.password_hash, r.owner_id, r.status, r.duration_minutes,
+const LIST_SELECT = `SELECT r.id, r.game_id, r.name, r.password_hash, r.owner_id, r.status,
+    CASE WHEN r.no_clock = 1 THEN 0 ELSE r.duration_minutes END AS duration_minutes,
     r.created_at, r.started_at, r.ended_at,
     o.username AS owner_username, o.display_name AS owner_display_name,
     o.avatar_color AS owner_avatar_color, o.avatar_updated_at AS owner_avatar_updated_at, o.created_at AS owner_created_at,
@@ -580,7 +593,7 @@ export async function listRooms(
   // Running rooms past their clock are about to be finished by the sweep; they are not "playing".
   const playing = db
     .prepare(
-      `${LIST_SELECT} WHERE r.status = 'playing' AND r.started_at + r.duration_minutes * 60000 > ?${gameSql}
+      `${LIST_SELECT} WHERE r.status = 'playing' AND (r.no_clock = 1 OR r.started_at + r.duration_minutes * 60000 > ?)${gameSql}
        ORDER BY r.id DESC LIMIT ${ACTIVE_ROOMS_LISTED}`
     )
     .bind(filter.now, ...gameBinds)

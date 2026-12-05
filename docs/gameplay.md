@@ -17,11 +17,12 @@ The server runs no background timers. Time-driven transitions (room clock, turn 
 - Start fixes `started_at`, writes the game's start plan, and seats contestants.
 - A running room finishes when any of these happens, whichever comes first:
   - its clock reaches `started_at + duration` (recorded end = the scheduled time);
+  - a room without a clock (duration 0, "Không giới hạn"): no contestant has sent a heartbeat for 10 minutes. It ends like a clock end (same ranking), recorded at the last heartbeat plus 10 minutes;
   - the game reports the match over (for example Ludo's finish rule);
   - no active contestant is left through silence. The recorded end is the most recent player heartbeat plus the 90 s stale window, never after the clock. Eliminations made inside a request (a forfeit, a rejected re-entry, a late first entry) end the room at the request time.
 - A finished room is read-only, its chat is wiped on the next member access, and its match is recorded (see below).
 
-**Durations.** 5, 10, 15, 20, 25 or 30 minutes. On create, any other value is replaced by the game's default (Pikachu 10, Ludo 30, Olympia 30, Cờ tỷ phú 30). On settings patch, any other value is `invalid_body`.
+**Durations.** 5, 10, 15, 20, 25 or 30 minutes, or 0 = "Không giới hạn" (no clock) for the games with a natural end (`unlimitedDuration` in the game metadata: Ludo, Olympia, Cờ tỷ phú; not Pikachu, a timed score race). A room without a clock has `endsAt = null` and ends when the game ends, when no contestant is left, or when every contestant has been gone 10 minutes. On create, any value the game does not allow is replaced by the game's default (Pikachu 10, Ludo 30, Olympia 30, Cờ tỷ phú 30). On settings patch, it is `invalid_body`.
 
 **Capacity.** At most 20 members per room, spectators included. Players are seated up to the game's maximum (Pikachu 20, Ludo 4, Olympia 4, Cờ tỷ phú 6). Anyone joining beyond that becomes a spectator. Joining a running room always seats a spectator.
 

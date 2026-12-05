@@ -17,6 +17,7 @@ export const typhuMeta: GameMeta = {
   minPlayers: 2,
   maxPlayers: 6,
   defaultDurationMinutes: 30,
+  unlimitedDuration: true,
   authority: 'server',
   hasSolo: false,
   rankingMetric: 'rating',
