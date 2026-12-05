@@ -9,6 +9,8 @@ import { newPlayer, resetDb, seededRng } from './helpers'
 const BANK_SIZE = 6000
 /** Room for three lookups with their history; walking the smaller round (1,200 rows) is far above it. */
 const MAX_DRAW_ROWS = 300
+/** Average for a draw aimed at one subject (about 2 % of the ids in Về đích): still below the smaller round. */
+const MAX_AIMED_ROWS = 800
 
 async function seedBank(): Promise<void> {
   await env.DB.batch([
@@ -18,7 +20,7 @@ async function seedBank(): Promise<void> {
        INSERT INTO olympia_questions (qid, season, match_code, round, subject, question, answer)
        SELECT 'cost-' || i, 9, 'M' || (i / 50),
          CASE WHEN i % 30 < 23 THEN 'KD' WHEN i % 30 < 29 THEN 'VD' ELSE 'VCNV' END,
-         'History', 'Question ' || i, 'Answer ' || i FROM n`
+         'S' || (i % 11), 'Question ' || i, 'Answer ' || i FROM n`
     ).bind(BANK_SIZE),
   ])
   resetOlympiaBankCache()
@@ -79,6 +81,18 @@ describe('what a draw reads', () => {
 
     expect(queries).toHaveLength(3) // every lookup was needed: the worst case
     expect(totalRows(queries)).toBeLessThan(MAX_DRAW_ROWS)
+  })
+
+  it.each(['KD', 'VD'] as const)('%s: stays affordable when aimed at one subject', async (round) => {
+    const rng = seededRng(5)
+    await drawQuestion(env.DB, round, [], rng)
+    const { db, queries } = meteredDb()
+
+    for (let i = 0; i < 40; i++) {
+      expect((await drawQuestion(db, round, [], rng, undefined, { taken: [], wanted: ['S3'] }))!.subject).toBe('S3')
+    }
+
+    expect(totalRows(queries) / 40).toBeLessThan(MAX_AIMED_ROWS)
   })
 
   it('learns the id range without scanning the bank', async () => {

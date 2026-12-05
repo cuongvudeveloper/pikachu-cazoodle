@@ -21,6 +21,7 @@ import {
   provideQuestion,
   rankOlympia,
   readOlympiaSecret,
+  subjectWishOf,
   type OlympiaGame,
 } from '../../shared/games/olympia/engine'
 import { olympiaMeta } from '../../shared/games/olympia/meta'
@@ -96,7 +97,7 @@ async function fulfil(db: D1Database, room: RoomSnapshot, game: OlympiaGame, set
       const rows = await drawObstacle(db, g.state.used, rng, history)
       g = rows ? provideObstacle(g, rows, now) : bankExhausted(g, now)
     } else {
-      const q = await drawQuestion(db, need, g.state.used, rng, history)
+      const q = await drawQuestion(db, need, g.state.used, rng, history, subjectWishOf(g.state))
       if (!q) console.error(`olympia: the question bank has no ${need} question left`)
       g = q ? provideQuestion(g, q, settings, now) : bankExhausted(g, now)
     }

@@ -11,6 +11,9 @@
 //    wrong or missing answer the others may buzz to steal: correct takes the value from the
 //    contestant, wrong costs the stealer half the value. A 30-point question gets 5 more seconds.
 //
+// One addition to the show: in the two parts a contestant plays alone, no subject should come twice
+// in their turn, and everyone should get the same subjects (`subjectWishOf`, honoured by the draw).
+//
 // State lives in two halves: the public OlympiaState (sent to every client) and the OlympiaSecret
 // (answers and hidden VCNV submissions, server only). Every function takes and returns both. When
 // the engine needs questions from the bank it leaves `question` null (or the VCNV rows empty);
@@ -28,6 +31,7 @@ import type {
   OlympiaSecret,
   OlympiaSettings,
   OlympiaState,
+  SubjectWish,
 } from './types'
 
 export const KD1_QUESTIONS = 6
@@ -84,6 +88,7 @@ export function createOlympiaGame(usernames: string[], now: number): OlympiaGame
       pack: [],
       starAt: null,
       used: [],
+      turnSubjects: usernames.map(() => []),
     },
     secret: { qa: {}, subs: {} },
   }
@@ -175,6 +180,7 @@ function startIntro(game: OlympiaGame, round: OlympiaRound, now: number): void {
   s.rows = []
   s.pack = []
   s.starAt = null
+  s.turnSubjects = s.players.map(() => [])
   setPhase(game, 'intro', now + INTRO_MS)
 }
 
@@ -199,6 +205,34 @@ export function needOf(state: OlympiaState): OlympiaNeed | null {
   return null
 }
 
+/** Questions of one contestant's own turn in the current part; 0 when the part is shared. */
+function turnSize(round: OlympiaRound): number {
+  if (round === 'KD1') return KD1_QUESTIONS
+  return round === 'VD' ? VD_PACK_SIZE : 0
+}
+
+/**
+ * What the subject of the next question should be. In a part played in turns, the contestant on
+ * stage should not get a subject twice, and should get the subjects of the round: the first
+ * distinct ones asked in it, as many as a turn has questions. Shared parts are free.
+ */
+export function subjectWishOf(state: OlympiaState): SubjectWish {
+  const size = turnSize(state.round)
+  if (size === 0) return { taken: [], wanted: [] }
+  const turns = state.turnSubjects ?? []
+  const taken = [...(turns[state.turn] ?? [])]
+  // Seats play in order, so flattening by seat keeps the order the subjects came up in.
+  const roundSet = [...new Set(turns.flat())].slice(0, size)
+  return { taken, wanted: roundSet.filter((subject) => !taken.includes(subject)) }
+}
+
+function noteSubject(state: OlympiaState, subject: string): void {
+  if (turnSize(state.round) === 0) return
+  const turns = state.players.map((_, i) => state.turnSubjects?.[i] ?? [])
+  turns[state.turn]?.push(subject)
+  state.turnSubjects = turns
+}
+
 /** Shows a freshly drawn KD/VD question. */
 export function provideQuestion(game: OlympiaGame, q: DrawnQuestion, settings: Timing, now: number): OlympiaGame {
   const g = clone(game)
@@ -206,6 +240,7 @@ export function provideQuestion(game: OlympiaGame, q: DrawnQuestion, settings: T
   s.used.push(q.id)
   g.secret.qa[String(q.id)] = { q: q.question, a: q.answer, s: q.subject, acc: q.accepted, kw: q.keywords }
   s.question = { id: q.id, subject: q.subject, text: q.question }
+  noteSubject(s, q.subject)
   if (s.round === 'KD2') {
     setPhase(g, 'buzz', now + settings.buzzSeconds * 1000)
   } else if (s.round === 'VD') {
@@ -638,7 +673,8 @@ export function isOlympiaState(v: unknown): v is OlympiaState {
     Array.isArray(v.attempts) &&
     Array.isArray(v.submitted) &&
     Array.isArray(v.pack) &&
-    Array.isArray(v.used)
+    Array.isArray(v.used) &&
+    (v.turnSubjects === undefined || (Array.isArray(v.turnSubjects) && v.turnSubjects.every((t) => Array.isArray(t))))
   )
 }
 

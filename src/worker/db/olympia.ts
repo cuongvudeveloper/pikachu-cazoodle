@@ -3,14 +3,17 @@
 //
 // A draw takes the users it is for and avoids what any of them saw in the last SEEN_COOLDOWN_MS.
 // When every candidate was seen, the one seen longest ago is reused, so history never ends a round.
+// A Khởi động or Về đích draw also takes a SubjectWish. By weight: no subject the contestant already
+// had, then an unseen question, then a subject the others had. None of them ever ends a round.
 //
 // Khởi động and Về đích draws are uniform and cheap: a batch of random ids is looked up by primary
-// key and the rows of the wanted round are kept (rejection sampling), so a draw reads a few dozen
-// rows instead of walking the round. Only when that keeps missing (tiny banks, e.g. tests) does it
-// fall back to the first unused row after a random id, which ignores history. Playable obstacles
-// are few and scattered over the bank, so a VCNV draw reads every obstacle row and picks among
-// whole matches.
-import type { DrawnQuestion } from '../../shared/games/olympia/types'
+// key and the rows of the wanted round and subjects are kept (rejection sampling), so a draw reads
+// rows by the dozen or hundred instead of walking the round. A subject too rare to be hit is read
+// through the (round, subject) index. Only when everything misses (tiny banks, e.g. tests) does a
+// draw fall back to the first unused row after a random id, which ignores history. Playable
+// obstacles are few and scattered over the bank, so a VCNV draw reads every obstacle row and picks
+// among whole matches.
+import type { DrawnQuestion, SubjectWish } from '../../shared/games/olympia/types'
 import { placeholders, rowsOf } from './util'
 
 type Rng = () => number
@@ -30,7 +33,10 @@ interface BankRow {
 const COLUMNS = 'id, qid, season, match_code, subject, question, answer, accepted_answers, required_keywords'
 /** Candidates per lookup: KD is ~77 % of the bank, VD ~20 %. */
 const BATCH: Record<'KD' | 'VD', number> = { KD: 8, VD: 24 }
-const LOOKUPS = 3
+/** Size of each lookup of a draw, in batches. */
+const LOOKUPS: readonly number[] = [1, 1, 1]
+/** The same when the draw is limited by subject: they grow, as one subject can be under 1 % of the bank. */
+const SUBJECT_LOOKUPS: readonly number[] = [1, 4, 16, 64]
 /** A sighting stops counting against a draw after this long. */
 export const SEEN_COOLDOWN_MS = 30 * 24 * 60 * 60_000
 
@@ -41,6 +47,7 @@ export interface DrawHistory {
 }
 
 const NO_HISTORY: DrawHistory = { userIds: [], now: 0 }
+const ANY_SUBJECT: SubjectWish = { taken: [], wanted: [] }
 
 /** A bank row with the latest sighting that still counts; null when unseen. */
 interface SeenRow extends BankRow {
@@ -82,40 +89,106 @@ function toDrawn(r: BankRow): DrawnQuestion {
   return { id: r.id, subject: r.subject, question: r.question, answer: r.answer, accepted: r.accepted_answers, keywords: r.required_keywords }
 }
 
-async function sampleRound(db: D1Database, round: 'KD' | 'VD', exclude: ReadonlySet<number>, history: DrawHistory, rng: Rng): Promise<BankRow | null> {
+/** Subjects a query is limited to; null for any. */
+type SubjectFilter = { only: readonly string[] } | { not: readonly string[] } | null
+
+/** The condition for a filter. Its unary + keeps SQLite off the (round, subject) index. */
+function subjectClause(filter: SubjectFilter): { sql: string; binds: string[] } {
+  if (!filter) return { sql: '', binds: [] }
+  const [operator, subjects] = 'only' in filter ? ['IN', filter.only] : ['NOT IN', filter.not]
+  return { sql: ` AND +subject ${operator} (SELECT value FROM json_each(?))`, binds: [JSON.stringify(subjects)] }
+}
+
+/** What a search came up with: an unseen row, and the row seen longest ago among the seen ones. */
+interface Found {
+  fresh: BankRow | null
+  oldest: { row: BankRow; at: number } | null
+}
+
+const NOTHING: Found = { fresh: null, oldest: null }
+
+function older(oldest: Found['oldest'], row: SeenRow): Found['oldest'] {
+  if (row.seen_at === null || (oldest && oldest.at <= row.seen_at)) return oldest
+  return { row, at: row.seen_at }
+}
+
+/** Rejection sampling: looks up batches of random ids until one holds an unseen row that qualifies. */
+async function lookUp(db: D1Database, round: 'KD' | 'VD', filter: SubjectFilter, exclude: ReadonlySet<number>, history: DrawHistory, rng: Rng): Promise<Found> {
   const r = await range(db)
-  if (!r) return null
+  if (!r) return NOTHING
   const span = r.hi - r.lo + 1
   const seen = seenAtColumn(history)
-  let oldest: { row: BankRow; at: number } | null = null
-  for (let i = 0; i < LOOKUPS; i++) {
-    const ids = Array.from({ length: BATCH[round] }, () => r.lo + Math.floor(rng() * span)).filter((id) => !exclude.has(id))
+  const subjects = subjectClause(filter)
+  let oldest: Found['oldest'] = null
+  for (const batches of filter ? SUBJECT_LOOKUPS : LOOKUPS) {
+    const ids = Array.from({ length: BATCH[round] * batches }, () => r.lo + Math.floor(rng() * span)).filter((id) => !exclude.has(id))
     if (ids.length === 0) continue
     // The unary + is deliberate: it keeps SQLite off the round index, which would walk the whole
-    // round, so the candidates are looked up by primary key.
+    // round, so the candidates are looked up by primary key. They travel as JSON because a batch
+    // can exceed D1's limit of 100 bound parameters.
     const res = await db
-      .prepare(`SELECT ${COLUMNS}, ${seen.sql} FROM olympia_questions q WHERE +round = ? AND id IN (${placeholders(ids.length)})`)
-      .bind(...seen.binds, round, ...ids)
+      .prepare(`SELECT ${COLUMNS}, ${seen.sql} FROM olympia_questions q WHERE +round = ? AND id IN (SELECT value FROM json_each(?))${subjects.sql}`)
+      .bind(...seen.binds, round, JSON.stringify(ids), ...subjects.binds)
       .all<SeenRow>()
     const byId = new Map(rowsOf<SeenRow>(res).map((row) => [row.id, row]))
     // Keep the random order of the candidates, not the order SQLite returned them in.
     for (const id of ids) {
       const hit = byId.get(id)
       if (!hit) continue
-      if (hit.seen_at === null) return hit
-      if (!oldest || hit.seen_at < oldest.at) oldest = { row: hit, at: hit.seen_at }
+      if (hit.seen_at === null) return { fresh: hit, oldest }
+      oldest = older(oldest, hit)
     }
   }
-  if (oldest) return oldest.row
-  // Fallback: the first unused row of the round after a random id, wrapping around.
-  const start = r.lo + Math.floor(rng() * span)
+  return { fresh: null, oldest }
+}
+
+/** Reads every row of some subjects through the index: for subjects too rare to be hit by chance. */
+async function readSubjects(db: D1Database, round: 'KD' | 'VD', subjects: readonly string[], exclude: ReadonlySet<number>, history: DrawHistory, rng: Rng): Promise<Found> {
+  const seen = seenAtColumn(history)
+  const res = await db
+    .prepare(`SELECT ${COLUMNS}, ${seen.sql} FROM olympia_questions q WHERE round = ? AND subject IN (SELECT value FROM json_each(?))`)
+    .bind(...seen.binds, round, JSON.stringify(subjects))
+    .all<SeenRow>()
+  const rows = rowsOf<SeenRow>(res).filter((row) => !exclude.has(row.id))
+  const unseen = rows.filter((row) => row.seen_at === null)
+  return { fresh: unseen[Math.floor(rng() * unseen.length)] ?? null, oldest: rows.reduce(older, null) }
+}
+
+/** The first row not in `exclude` after a random id, wrapping around. Ignores history. */
+async function firstAfter(db: D1Database, round: 'KD' | 'VD', filter: SubjectFilter, exclude: ReadonlySet<number>, rng: Rng): Promise<BankRow | null> {
+  const r = await range(db)
+  if (!r) return null
+  const start = r.lo + Math.floor(rng() * (r.hi - r.lo + 1))
+  const subjects = subjectClause(filter)
   const notIn = exclude.size ? ` AND id NOT IN (${placeholders(exclude.size)})` : ''
-  const sql = `SELECT ${COLUMNS} FROM olympia_questions WHERE round = ? AND id >= ?${notIn} ORDER BY id LIMIT 1`
-  const wrap = `SELECT ${COLUMNS} FROM olympia_questions WHERE round = ?${notIn} ORDER BY id LIMIT 1`
+  const sql = `SELECT ${COLUMNS} FROM olympia_questions WHERE round = ?${subjects.sql} AND id >= ?${notIn} ORDER BY id LIMIT 1`
+  const wrap = `SELECT ${COLUMNS} FROM olympia_questions WHERE round = ?${subjects.sql}${notIn} ORDER BY id LIMIT 1`
   return (
-    (await db.prepare(sql).bind(round, start, ...exclude).first<BankRow>()) ??
-    (await db.prepare(wrap).bind(round, ...exclude).first<BankRow>())
+    (await db.prepare(sql).bind(round, ...subjects.binds, start, ...exclude).first<BankRow>()) ??
+    (await db.prepare(wrap).bind(round, ...subjects.binds, ...exclude).first<BankRow>())
   )
+}
+
+async function pickRow(db: D1Database, round: 'KD' | 'VD', exclude: ReadonlySet<number>, history: DrawHistory, wish: SubjectWish, rng: Rng): Promise<BankRow | null> {
+  // A subject the others had and this contestant has not.
+  let shared = NOTHING
+  if (wish.wanted.length) {
+    shared = await lookUp(db, round, { only: wish.wanted }, exclude, history, rng)
+    if (!shared.fresh && !shared.oldest) shared = await readSubjects(db, round, wish.wanted, exclude, history, rng)
+    if (shared.fresh) return shared.fresh
+  }
+  // Else any subject new to this contestant.
+  const untaken: SubjectFilter = wish.taken.length ? { not: wish.taken } : null
+  const other = await lookUp(db, round, untaken, exclude, history, rng)
+  if (other.fresh) return other.fresh
+  // Everything found was seen: reuse the oldest, of the shared subjects if possible.
+  const reused = shared.oldest ?? other.oldest
+  if (reused) return reused.row
+  // The lookups found nothing at all (tiny banks).
+  const scanned = await firstAfter(db, round, untaken, exclude, rng)
+  if (scanned) return scanned
+  // No subject new to the contestant is left: repeat one.
+  return untaken ? pickRow(db, round, exclude, history, ANY_SUBJECT, rng) : null
 }
 
 /** A random Khởi động or Về đích question not in `used`; null when the bank has none left. */
@@ -124,9 +197,10 @@ export async function drawQuestion(
   round: 'KD' | 'VD',
   used: readonly number[],
   rng: Rng,
-  history: DrawHistory = NO_HISTORY
+  history: DrawHistory = NO_HISTORY,
+  subjects: SubjectWish = ANY_SUBJECT
 ): Promise<DrawnQuestion | null> {
-  const row = await sampleRound(db, round, new Set(used), history, rng)
+  const row = await pickRow(db, round, new Set(used), history, subjects, rng)
   return row ? toDrawn(row) : null
 }
 
