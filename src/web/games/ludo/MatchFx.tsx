@@ -221,7 +221,7 @@ export function MatchFx({ state, infos, me, reduced, nameOf, kick = null }: Matc
 
       {kickCard && (
         <div className="absolute inset-x-0 top-[20%] flex justify-center px-3">
-          <div key={kickCard.id} className={`${reduced ? 'ludo-fade-hold' : 'ludo-kickcard'} ludo-tone-red flex max-w-[95vw] flex-col items-center gap-1 rounded-2xl border-2 px-4 py-2.5 shadow-2xl backdrop-blur`}>
+          <div key={kickCard.id} className={`${reduced ? 'ludo-fade-hold' : 'ludo-kickcard'} ludo-tone-red flex max-w-[95vw] flex-col items-center gap-1 rounded-2xl border-2 px-4 py-2.5 shadow-2xl`}>
             <span className="font-display text-xs font-black tracking-[0.25em] text-[#ffb3c1] uppercase">Đá ngựa!</span>
             <span className="flex items-center gap-3">
               <KickSide p={kickCard.attacker} align="left" />
@@ -243,7 +243,7 @@ export function MatchFx({ state, infos, me, reduced, nameOf, kick = null }: Matc
         {callouts.map((c) => (
           <div
             key={c.id}
-            className={`${reduced ? 'ludo-fade-hold' : 'ludo-callout'} ludo-tone-${c.tone} flex max-w-sm items-center gap-2.5 rounded-2xl border px-3.5 py-2 shadow-2xl backdrop-blur`}
+            className={`${reduced ? 'ludo-fade-hold' : 'ludo-callout'} ludo-tone-${c.tone} flex max-w-sm items-center gap-2.5 rounded-2xl border px-3.5 py-2 shadow-2xl`}
           >
             <span className="size-3 shrink-0 rounded-full ring-2 ring-white/80" style={{ backgroundColor: c.color }} />
             <span className="min-w-0">

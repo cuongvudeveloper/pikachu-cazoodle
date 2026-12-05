@@ -160,9 +160,15 @@ roomRoutes.post('/rooms/:id/start', async (c) => {
 
 roomRoutes.post('/rooms/:id/action', async (c) => {
   const user = requireUser(c)
-  await enforce(c.env.DB, `action:${user.id}`, LIMITS.action)
-  const body = await parseJsonValue(c)
-  return roomResponse(c, await performAction(c.env.DB, user.id, requireId(c.req.param('id')), body))
+  // The rate limit runs alongside the body parse and the room read (see performAction); a
+  // rate-limited request still fails with rate_limited first, as before.
+  const gate = enforce(c.env.DB, `action:${user.id}`, LIMITS.action)
+  gate.catch(() => undefined) // awaited below; this only stops an early throw from leaving it unhandled
+  const body = await parseJsonValue(c).catch(async (err: unknown) => {
+    await gate
+    throw err
+  })
+  return roomResponse(c, await performAction(c.env.DB, user.id, requireId(c.req.param('id')), body, gate))
 })
 
 roomRoutes.post('/rooms/:id/enter', async (c) => {

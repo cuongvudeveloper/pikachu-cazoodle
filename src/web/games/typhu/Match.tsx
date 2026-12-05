@@ -160,7 +160,7 @@ export default function TyphuMatch({ room, serverNow, me, refresh, onRoomUpdate,
     <div className="relative h-full w-full overflow-hidden text-paper-50" style={{ background: SCENE_PAGE_BG[theme] }}>
       <LudoStyles />
       <TyphuStyles />
-      <Ambient reduced={reduced} />
+      {view !== '3d' && <Ambient reduced={reduced} />}
       <header className="absolute inset-x-0 top-0 z-20 flex h-11 items-center gap-3 px-3 sm:px-4">
         <span aria-hidden="true" className="text-xl">🏦</span>
         <span className="hidden whitespace-nowrap font-display text-lg font-bold sm:inline">Cờ tỷ phú</span>

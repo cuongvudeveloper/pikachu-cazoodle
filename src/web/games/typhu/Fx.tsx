@@ -164,7 +164,7 @@ export function TyphuFx({ state, infos, me, reduced, nameOf }: FxProps) {
 
       <div className="absolute inset-x-0 top-14 flex flex-col items-center gap-2 px-3">
         {callouts.map((c) => (
-          <div key={c.id} className={`${reduced ? 'ludo-fade-hold' : 'ludo-callout'} ludo-tone-${c.tone} flex max-w-sm items-center gap-2.5 rounded-2xl border px-3.5 py-2 shadow-2xl backdrop-blur`}>
+          <div key={c.id} className={`${reduced ? 'ludo-fade-hold' : 'ludo-callout'} ludo-tone-${c.tone} flex max-w-sm items-center gap-2.5 rounded-2xl border px-3.5 py-2 shadow-2xl`}>
             <span className="size-3 shrink-0 rounded-full ring-2 ring-white/80" style={{ backgroundColor: c.color }} />
             <span className="min-w-0">
               <span className="block font-display text-base font-black leading-tight tracking-wide">{c.title}</span>

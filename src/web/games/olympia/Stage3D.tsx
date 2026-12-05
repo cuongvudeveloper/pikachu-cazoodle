@@ -12,6 +12,7 @@ import type { SceneTheme } from '../ludo/scenes'
 import { Backdrop } from '../ludo/three/Backdrops'
 import { CharacterFigure } from '../ludo/three/Figures'
 import { Bx, Co, Cy, isLowPower, mix } from '../ludo/three/parts'
+import { AdaptiveQuality, canvasDpr, shadowSize } from '../ludo/three/perf'
 import { Atmosphere, Dust, Lights } from '../ludo/three/Scenery'
 import { textOn } from '../ludo/seats'
 
@@ -218,7 +219,7 @@ function Scene({ theme, podiums, active, verdicts, reducedMotion }: Stage3DProps
   return (
     <>
       <Atmosphere theme={theme} />
-      <Lights active={spot} reducedMotion={reducedMotion} shadowSize={small ? 1024 : 2048} seatLight={!small} theme={theme} />
+      <Lights active={spot} reducedMotion={reducedMotion} shadowSize={shadowSize()} seatLight={!small} theme={theme} />
       <Dust count={small ? 24 : 48} reducedMotion={reducedMotion} theme={theme} />
       <Backdrop theme={theme} reducedMotion={reducedMotion} lowPower={small} />
       <StageSet />
@@ -226,6 +227,7 @@ function Scene({ theme, podiums, active, verdicts, reducedMotion }: Stage3DProps
         <Podium key={i} podium={p} x={podiumX(i, n)} active={active === i} verdict={verdicts[i]} reducedMotion={reducedMotion} />
       ))}
       <Camera reducedMotion={reducedMotion} />
+      <AdaptiveQuality />
     </>
   )
 }
@@ -236,7 +238,7 @@ export default memo(function Stage3D(props: Stage3DProps) {
     <div className="h-full w-full" aria-hidden="true">
       <Canvas
         shadows={{ type: PCFShadowMap }}
-        dpr={isLowPower() ? [1, 1.5] : [1, 2]}
+        dpr={canvasDpr()}
         camera={{ fov: 40, near: 0.1, far: 140, position: [0, 6.2, 15] }}
         gl={{ alpha: true, antialias: true, powerPreference: 'default' }}
         onCreated={({ gl }) => {

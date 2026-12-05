@@ -201,7 +201,7 @@ export default function LudoMatch({ room, serverNow, me, refresh, onRoomUpdate, 
       style={{ background: SCENE_PAGE_BG[sceneTheme(settings.scene)] }}
     >
       <LudoStyles />
-      <Ambient reduced={reduced} />
+      {view !== '3d' && <Ambient reduced={reduced} />}
       {view === '3d' ? (
         // The 3D table fills the whole screen; the dice are thrown onto it.
         <div className="absolute inset-0">

@@ -29,6 +29,7 @@ import { GRID, positionCell, positionPoint, spotKey, stableBlock, type Cell, typ
 import { seatScore, textOn, type SeatInfo } from '../seats'
 import { WALK_STEP_MS, horseKey, useTokenWalk } from '../useTokenWalk'
 import { Baked } from './bake'
+import { AdaptiveQuality, canvasDpr, shadowSize as tableShadowSize } from './perf'
 import { Die3D } from './Dice3D'
 import { CharacterFigure } from './Figures'
 import { glossMat, isLowPower, mix } from './parts'
@@ -553,49 +554,6 @@ function CameraRig({ reducedMotion }: { reducedMotion: boolean }) {
   return null
 }
 
-// --- adaptive resolution ---------------------------------------------------------------------
-
-const DPR_STEP = 0.25
-
-/**
- * Keeps the frame rate up on slow GPUs: drops the canvas pixel ratio a step when a second averages
- * under ~45 fps and climbs back after several smooth seconds. Fast devices never leave full sharpness.
- */
-function AdaptiveDpr({ max }: { max: number }) {
-  const setDpr = useThree((s) => s.setDpr)
-  const acc = useRef({ time: 0, frames: 0, dpr: max, good: 0, needGood: 4 })
-  useFrame((_, dt) => {
-    const a = acc.current
-    // A hidden tab or a long main-thread task is not GPU load: drop the sample.
-    if (dt > 0.25) {
-      a.time = 0
-      a.frames = 0
-      return
-    }
-    a.time += dt
-    a.frames++
-    if (a.time < 1) return
-    const fps = a.frames / a.time
-    a.time = 0
-    a.frames = 0
-    if (fps < 45 && a.dpr > 1) {
-      a.dpr = Math.max(1, a.dpr - DPR_STEP)
-      a.good = 0
-      a.needGood = Math.min(30, a.needGood * 2) // back off so it does not oscillate
-      setDpr(a.dpr)
-    } else if (fps > 56 && a.dpr < max) {
-      if (++a.good >= a.needGood) {
-        a.dpr = Math.min(max, a.dpr + DPR_STEP)
-        a.good = 0
-        setDpr(a.dpr)
-      }
-    } else {
-      a.good = 0
-    }
-  })
-  return null
-}
-
 // --- scene -----------------------------------------------------------------------------------
 
 function Scene({ state, settings, infos, viewSeat, legalMoves, busy, reducedMotion, diceCount, spins, held = null, onMove }: Board3DProps) {
@@ -609,8 +567,7 @@ function Scene({ state, settings, infos, viewSeat, legalMoves, busy, reducedMoti
 
   // Chosen once: three allocates the shadow map a single time.
   const [small] = useState(isLowPower)
-  const shadowSize = small ? 1024 : 2048
-  const [maxDpr] = useState(() => Math.min(typeof window === 'undefined' ? 1 : window.devicePixelRatio || 1, small ? 1.5 : 2))
+  const [shadowSize] = useState(tableShadowSize)
   const dustCount = small ? 28 : 56
   const turnSeatNo = state.phase === 'over' ? null : (turnInfo?.seat.seat ?? null)
   const seatColors = useMemo(() => [0, 1, 2, 3].map((n) => infos.find((i) => i.seat.seat === n)?.color ?? UNUSED), [infos])
@@ -680,7 +637,7 @@ function Scene({ state, settings, infos, viewSeat, legalMoves, busy, reducedMoti
       })}
       <TableDice state={state} infos={infos} viewSeat={viewSeat} diceCount={diceCount} spins={spins} reducedMotion={reducedMotion} />
       <CameraRig reducedMotion={reducedMotion} />
-      <AdaptiveDpr max={maxDpr} />
+      <AdaptiveQuality />
     </>
   )
 }
@@ -716,7 +673,7 @@ export default memo(function Board3D(props: Board3DProps) {
       <GlBoundary>
         <Canvas
           shadows={{ type: PCFShadowMap }}
-          dpr={isLowPower() ? [1, 1.5] : [1, 2]}
+          dpr={canvasDpr()}
           camera={{ fov: 38, near: 0.1, far: 120, position: [0, 14, 11] }}
           gl={{ alpha: true, antialias: true, powerPreference: 'default' }}
           style={{ touchAction: 'none' }}

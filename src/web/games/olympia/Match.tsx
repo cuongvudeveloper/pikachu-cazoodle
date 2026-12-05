@@ -38,7 +38,7 @@ class StageBoundary extends Component<{ fallback: ReactNode; children: ReactNode
 const TYPING = /^(INPUT|TEXTAREA|SELECT)$/
 const HEADER_BTN =
   'inline-flex h-8 items-center gap-1.5 rounded-full bg-[#0b2350]/90 px-2.5 text-sm font-semibold text-paper-50 transition hover:bg-[#163a7a] aria-pressed:ring-2 aria-pressed:ring-brass-400'
-const PANEL = 'rounded-2xl border border-[#3a6fc4]/50 bg-[#061a3d]/88 shadow-2xl backdrop-blur-sm'
+const PANEL = 'rounded-2xl border border-[#3a6fc4]/50 bg-[#061a3d]/88 shadow-2xl'
 
 /** Keeps the newest state by `seq`: a slow poll never rolls the match back. */
 function useFreshest(incoming: OlympiaState | null): OlympiaState | null {

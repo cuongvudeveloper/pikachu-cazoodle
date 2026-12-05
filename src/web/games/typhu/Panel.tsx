@@ -12,7 +12,7 @@ import { useSecondsLeft } from '../../ui/Countdown'
 import { Dice } from '../ludo/Dice'
 import { cardText, money, squareName, textOn, type PlayerInfo } from './model'
 
-export const PANEL = 'rounded-2xl border border-[#2f8f5f]/50 bg-[#062a1c]/90 p-3 shadow-2xl backdrop-blur-sm'
+export const PANEL = 'rounded-2xl border border-[#2f8f5f]/50 bg-[#062a1c]/90 p-3 shadow-2xl'
 
 /** Centre of the 2D board: the tumbling dice, the latest card (flips in) and the pot. */
 export function BoardCenter({ state, settings, nameOf, spins, cards }: { state: TyphuState; settings: TyphuSettings; nameOf: (u: string) => string; spins: number; cards: number }) {

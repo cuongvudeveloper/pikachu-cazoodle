@@ -14,7 +14,7 @@ export function EventDrawer({ open, onClose, state, nameOf }: { open: boolean; o
       aria-label="Diễn biến trận"
       aria-hidden={!open}
       inert={!open}
-      className={`ludo-drawer absolute bottom-0 right-0 top-11 z-30 flex w-80 max-w-[85%] flex-col gap-2 rounded-tl-2xl border-l border-t border-[#5c1f28] bg-[#17060a]/95 p-3 text-[#fbeee6] shadow-2xl backdrop-blur ${open ? 'translate-x-0' : 'pointer-events-none translate-x-full'}`}
+      className={`ludo-drawer absolute bottom-0 right-0 top-11 z-30 flex w-80 max-w-[85%] flex-col gap-2 rounded-tl-2xl border-l border-t border-[#5c1f28] bg-[#17060a]/95 p-3 text-[#fbeee6] shadow-2xl ${open ? 'translate-x-0' : 'pointer-events-none translate-x-full'}`}
     >
       <div className="flex items-center justify-between">
         <span className="text-xs font-semibold uppercase tracking-wide text-[#e3b9ad]">Diễn biến</span>

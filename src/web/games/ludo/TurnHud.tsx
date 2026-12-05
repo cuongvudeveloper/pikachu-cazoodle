@@ -153,7 +153,7 @@ export function TurnHud({ state, infos, turnSeconds, reducedMotion, turn, mine, 
   return (
     <section
       aria-label="Lượt chơi"
-      className="ludo-hud z-20 rounded-2xl border border-[#5c1f28] bg-[#17060a]/80 p-3 text-[#fbeee6] shadow-2xl backdrop-blur"
+      className="ludo-hud z-20 rounded-2xl border border-[#5c1f28] bg-[#17060a]/90 p-3 text-[#fbeee6] shadow-2xl"
     >
       {infos.length > 0 && <PlayerStrip infos={infos} turnIdx={state.turn} over={state.phase === 'over'} />}
       <div className="flex items-center gap-2">

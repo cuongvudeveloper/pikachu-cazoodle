@@ -23,9 +23,15 @@ function requireActiveContestant(rec: RoomRecord, actor: MemberSnapshot): void {
   if (actor.state === 'eliminated') fail('eliminated')
 }
 
-export async function performAction(db: D1Database, userId: number, roomId: number, body: unknown): Promise<RoomRecord> {
+/**
+ * Plays one action. `gate` (the rate limit) runs alongside the room read instead of before it, and
+ * the response is built from the state just saved instead of re-reading the room, so a normal
+ * action costs one read and one write. Eliminations or a finished game still re-read the room.
+ */
+export async function performAction(db: D1Database, userId: number, roomId: number, body: unknown, gate?: Promise<void>): Promise<RoomRecord> {
   for (let attempt = 0; attempt < MAX_ACTION_ATTEMPTS; attempt++) {
-    const { rec, actor } = await loadMember(db, roomId, userId)
+    const [, loaded] = await Promise.all([attempt === 0 ? gate : undefined, loadMember(db, roomId, userId)])
+    const { rec, actor } = loaded
     const game = getServerGame(rec.room.game_id)
     if (!game.handleAction) fail('not_supported')
     requireActiveContestant(rec, actor)
@@ -36,6 +42,9 @@ export async function performAction(db: D1Database, userId: number, roomId: numb
     if (!res.ok) {
       if (res.retry) continue
       return fail(res.error)
+    }
+    if (res.eliminate.length === 0 && !res.finished) {
+      return { ...rec, room: { ...rec.room, game_state_json: JSON.stringify(res.gameState), state_version: res.stateVersion } }
     }
     await applyEliminations(db, roomId, res.eliminate, now)
     if (res.finished) await finishRoomRow(db, roomId, now)

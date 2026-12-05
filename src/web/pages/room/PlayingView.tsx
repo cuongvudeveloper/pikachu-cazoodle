@@ -23,7 +23,7 @@ type Panel = 'chat' | 'standings' | null
 const IMMERSIVE_BTN = 'size-8 rounded-full bg-ink-900/80 text-paper-50'
 // Immersive games draw the clock straight over their backdrop (bright ones such as Ludo's snow scene):
 // a dark pill keeps it readable whatever the scene.
-const IMMERSIVE_CLOCK = 'h-8 rounded-full bg-ink-900/80 px-2.5 shadow-md ring-1 ring-black/30 backdrop-blur-sm'
+const IMMERSIVE_CLOCK = 'h-8 rounded-full bg-ink-900/80 px-2.5 shadow-md ring-1 ring-black/30'
 
 /**
  * Full-bleed match: slim top bar, the game's Match component, collapsible standings and chat.

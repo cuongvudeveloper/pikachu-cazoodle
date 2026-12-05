@@ -19,6 +19,7 @@ import { Backdrop } from '../ludo/three/Backdrops'
 import { Die3D } from '../ludo/three/Dice3D'
 import { CharacterFigure } from '../ludo/three/Figures'
 import { Bx, Co, isLowPower } from '../ludo/three/parts'
+import { AdaptiveQuality, canvasDpr, shadowSize } from '../ludo/three/perf'
 import { Atmosphere, BRASS, Dust, Lights, glowTexture, sceneryMaterials } from '../ludo/three/Scenery'
 import { cardText, cellOf, money, sideOf, squareIcon, type PlayerInfo } from './model'
 import type { ShownSpot } from './playback'
@@ -659,7 +660,7 @@ function Scene({ theme, state, infos, spots, selected, onSelect, reducedMotion, 
   return (
     <>
       <Atmosphere theme={theme} />
-      <Lights active={spot} reducedMotion={reducedMotion} shadowSize={small ? 1024 : 2048} seatLight={!small} theme={theme} />
+      <Lights active={spot} reducedMotion={reducedMotion} shadowSize={shadowSize()} seatLight={!small} theme={theme} />
       <Dust count={small ? 24 : 48} reducedMotion={reducedMotion} theme={theme} />
       <Backdrop theme={theme} reducedMotion={reducedMotion} lowPower={small} />
       <Frame theme={theme} />
@@ -672,6 +673,7 @@ function Scene({ theme, state, infos, spots, selected, onSelect, reducedMotion, 
       <TableDice state={state} spots={spots} spins={spins} reducedMotion={reducedMotion} />
       <Tokens state={state} infos={infos} spots={spots} reducedMotion={reducedMotion} />
       <CameraRig reducedMotion={reducedMotion} />
+      <AdaptiveQuality />
     </>
   )
 }
@@ -697,7 +699,7 @@ export default memo(function Board3D(props: Board3DProps & { fallback: ReactNode
       <GlBoundary fallback={fallback}>
         <Canvas
           shadows={{ type: PCFShadowMap }}
-          dpr={isLowPower() ? [1, 1.5] : [1, 2]}
+          dpr={canvasDpr()}
           camera={{ fov: 38, near: 0.1, far: 140, position: [0, 16, 11] }}
           gl={{ alpha: true, antialias: true, powerPreference: 'default' }}
           style={{ touchAction: 'none' }}
