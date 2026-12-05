@@ -1,5 +1,6 @@
 // Lazy housekeeping run on list/leaderboard reads (throttled): finish rooms past their clock,
-// record finished rooms nobody opened again, drop idle waiting members.
+// record finished rooms nobody opened again, drop idle waiting members and expired data.
+import { purgeExpiredOlympiaSeen } from '../db/olympia'
 import { deleteOldFinishedRooms } from '../db/rooms'
 import { purgeExpiredSessions } from '../db/sessions'
 import { now as clock } from '../clock'
@@ -28,5 +29,6 @@ export async function sweepRooms(db: D1Database, force = false): Promise<void> {
     lastRetention = now
     await deleteOldFinishedRooms(db, now - ROOM_RETENTION_MS, 100)
     await purgeExpiredSessions(db, now)
+    await purgeExpiredOlympiaSeen(db, now)
   }
 }

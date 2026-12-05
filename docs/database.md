@@ -24,6 +24,7 @@ Cloudflare D1 (SQLite). Foreign keys are enforced. All times are INTEGER epoch m
 | `announcements` | a site-wide announcement | Migration `0009`, no foreign keys. `title` (1-200 chars) and `body` (plain text, at most 4000) are shown as written. `published_at` defaults to the insert time and is only displayed. Order and the unread badge go by `id`. Inserted by hand; see [Publish an announcement](#publish-an-announcement). |
 | `rate_limits` | one hit | Sliding-window counter for login and action limits. |
 | `olympia_questions` | a quiz question | Olympia question bank (migration `0006`), no foreign keys. `qid` is the unique source id, `round` is `KD`, `VCNV` or `VD`. `accepted_answers` and `required_keywords` (migration `0008`) are the grading keys. Loaded from `data/olympia/questions_reviewed.csv`, not by the migration; see [Seed the Olympia questions](#seed-the-olympia-questions). |
+| `olympia_seen` | a question a user has seen | Migration `0012`. Key `(user_id, question_id)`, `seen_at` refreshed on every sighting. Olympia draws avoid sightings of the last 30 days; see [question draws](games/olympia.md#question-draws). |
 
 The migration tracking table `d1_migrations` is created by Wrangler, not by the schema.
 
@@ -48,6 +49,8 @@ The migration tracking table `d1_migrations` is created by Wrangler, not by the 
 | `match_participants.game_id` | `games.id` | none (restricted) |
 | `user_game_stats.user_id` | `users.id` | CASCADE |
 | `user_game_stats.game_id` | `games.id` | none (restricted) |
+| `olympia_seen.user_id` | `users.id` | CASCADE |
+| `olympia_seen.question_id` | `olympia_questions.id` | CASCADE |
 
 Account deletion (`deleteUserRow` in `src/worker/db/users.ts`) also deletes, in the same batch, every match whose only participant is the deleted user. Matches with other participants stay, and the deleted user disappears from their participant list.
 
@@ -92,6 +95,7 @@ The application applies stricter limits (room name 40, room password 6-64, displ
 | `idx_stats_ranked` | user_game_stats(game_id) WHERE ranked_played > 0 | All-time leaderboard. |
 | `idx_rate_limits_key_ts` | rate_limits(key, ts) | Window count per key. |
 | `idx_rate_limits_ts` | rate_limits(ts) | Purge of old hits. |
+| `idx_olympia_seen_at` | olympia_seen(seen_at) | Purge expired sightings (migration `0012`). |
 | `idx_users_last_seen` | users(last_seen_at) | Presence poll: most recently seen users without a table scan (migration `0003`). |
 
 `matches.room_id` is `UNIQUE`. This makes recording a room idempotent (see [gameplay](gameplay.md#match-recording)). Several solo matches may have `NULL`.
@@ -121,6 +125,7 @@ Nothing runs on a timer. Cleanup happens during requests (see [architecture](arc
 | Finished rooms not yet recorded | Recorded; retried for 24 hours by the sweep, and on any read | Any read of the room; sweep (up to 10 per run) |
 | Recorded finished rooms | Deleted 14 days after `ended_at`, 100 per run, with their members and chat. Matches stay (`room_id` set to `NULL`). | Sweep, at most once per hour per isolate |
 | Expired sessions | Purged | Login, register, hourly sweep |
+| `olympia_seen` rows | Sightings 30 days old or older purged | Sweep, at most once per hour per isolate |
 | `rate_limits` rows | Rows older than 1 hour purged | 1% of limit checks |
 | Chat | Newest 200 kept per room | Each insert |
 | Direct messages | Newest 200 kept per conversation (both directions together) | Each insert |
@@ -130,7 +135,7 @@ The sweep runs on `GET /api/rooms`, `GET /api/leaderboard/:gameId` and `GET /api
 
 ## Migrations
 
-- Migrations live in `migrations/`, applied in name order. Today there are eleven: `0001_init.sql`, `0002_direct_messages.sql` (direct messages and read markers), `0003_presence_index.sql` (presence index), `0004_user_avatars.sql` (profile pictures), `0005_member_ready.sql` (waiting-room ready flag), `0006_olympia_questions.sql` (Olympia question bank, schema only), `0007_olympia_game.sql` (registers the `olympia` game) `0008_olympia_accepted_answers.sql` (Olympia grading keys) `0009_announcements.sql` (announcements, the per-user seen marker and the announcements shipped so far) `0010_announce_tran_anh_tin.sql` (announces the Tran Anh Tin character) and `0011_typhu_game.sql` (registers the `typhu` game and announces it). An announcement tied to a release can ship as a migration like `0010`, so it appears with that deploy.
+- Migrations live in `migrations/`, applied in name order. Today there are twelve: `0001_init.sql`, `0002_direct_messages.sql` (direct messages and read markers), `0003_presence_index.sql` (presence index), `0004_user_avatars.sql` (profile pictures), `0005_member_ready.sql` (waiting-room ready flag), `0006_olympia_questions.sql` (Olympia question bank, schema only), `0007_olympia_game.sql` (registers the `olympia` game) `0008_olympia_accepted_answers.sql` (Olympia grading keys) `0009_announcements.sql` (announcements, the per-user seen marker and the announcements shipped so far) `0010_announce_tran_anh_tin.sql` (announces the Tran Anh Tin character) `0011_typhu_game.sql` (registers the `typhu` game and announces it) and `0012_olympia_seen.sql` (Olympia seen-question history). An announcement tied to a release can ship as a migration like `0010`, so it appears with that deploy.
 - Apply locally: `npm run db:migrate:local`. Apply to the remote database: `npm run db:migrate:remote`. Both wrap `wrangler d1 migrations apply pikachu-cazoodle`.
 - Wrangler records applied files in `d1_migrations`. Do not edit a migration that has already run; add a new numbered file.
 - A new game needs a migration that inserts its id into `games`, because `rooms.game_id` references that table. See [architecture](architecture.md#adding-a-game).
@@ -179,6 +184,7 @@ DROP TABLE IF EXISTS user_game_stats;
 DROP TABLE IF EXISTS room_members;
 DROP TABLE IF EXISTS matches;
 DROP TABLE IF EXISTS rate_limits;
+DROP TABLE IF EXISTS olympia_seen;
 DROP TABLE IF EXISTS olympia_questions;
 DROP TABLE IF EXISTS rooms;
 DROP TABLE IF EXISTS sessions;

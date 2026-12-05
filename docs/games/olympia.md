@@ -1,7 +1,7 @@
 # Olympia (Đường lên đỉnh Olympia)
 
-**Last updated:** 2026-12-03
-**Source of truth:** `src/shared/games/olympia/` (engine, answer grading, types, settings, metadata), `src/worker/games/olympia.ts` (server hooks and persistence), `src/worker/db/olympia.ts` (question draws).
+**Last updated:** 2026-12-05
+**Source of truth:** `src/shared/games/olympia/` (engine, answer grading, types, settings, metadata), `src/worker/games/olympia.ts` (server hooks and persistence), `src/worker/db/olympia.ts` (question draws and seen-question history).
 **Authority:** server-authoritative. Clients send intents; the server draws the questions, grades the answers and stores the result.
 
 Platform rules (lifecycle, recording, Elo) are in [gameplay](../gameplay.md). The question bank table and its seeding are in [database](../database.md#seed-the-olympia-questions).
@@ -18,7 +18,7 @@ Answers are typed instead of spoken and graded by the server (see [Answer gradin
 
 - 1 to 4 contestants, in seat order (the order they were seated). Ranked when at least 2 played.
 - The match runs Khởi động (individual, then shared), Vượt chướng ngại vật, Về đích, then ends.
-- Every question is drawn once per match (`used` lists the drawn ids).
+- Every question is drawn once per match (`used` lists the drawn ids). Across matches, draws avoid what the contestants saw recently (see [Question draws](#question-draws)).
 - The room clock still applies (default 30 minutes): when it runs out, standings are taken as they are.
 
 ## Rounds
@@ -78,7 +78,17 @@ When the engine needs a question it leaves `question` null (or the VCNV rows emp
 
 ## Question draws
 
-`drawQuestion` picks uniformly at random without scanning the round: within the table's id range (re-read every minute), it looks up a batch of random ids by primary key (8 for KD, 24 for VD, 80 for VCNV, matching each round's share of the bank) and keeps the first hit of the round that is not used yet, up to 3 batches, then falls back to the first unused row after a random id. `drawObstacle` draws one VCNV row the same way and takes the VCNV rows of the same season and match within 60 ids of it (the seed keeps a match's rows together), skipping matches with fewer than two numbered rows.
+A draw avoids what any contestant still in the match saw in the last 30 days (`SEEN_COOLDOWN_MS`). When every candidate was seen, the one seen longest ago is reused, so history never skips a round or ends a match.
+
+`drawQuestion` (KD, VD) picks uniformly at random: within the table's id range (re-read every minute), it looks up a batch of random ids (8 for KD, 24 for VD) and takes the first row of the round that is neither used in this match nor seen, up to 3 batches. If every row those batches found was seen, it reuses the oldest of them. If they found no row of the round at all, it falls back to the first row after a random id that is not used in this match, ignoring history.
+
+D1 limits rows read, so a batch is looked up by primary key: the filter is written `+round = ?` to keep SQLite off the round index, which would walk the whole round. The id range is read with one `MIN` and one `MAX` subquery, because asking for both in one select scans the table. A draw normally reads a few dozen rows; `tests/worker/olympia-draw-cost.test.ts` guards this.
+
+`drawObstacle` reads every VCNV row and groups them by season and match. A match with fewer than two numbered rows is never played. It picks at random among the matches with no row seen, else the one seen longest ago (by the latest sighting of any of its rows).
+
+### Seen questions
+
+Each newly drawn question (all rows of an obstacle at once) is recorded in `olympia_seen` for the contestants still in the match, and for anyone else in the room (spectator or eliminated contestant) who polled in the last 90 s (`STALE_PLAYER_MS`). Those watchers' history is avoided in their own later matches, but never filters the current room's draws. The rows are written in the same batch as the state, so a draw that loses the version race records nothing. Sightings are per question id: a text the bank holds twice counts as two questions.
 
 ## Intents
 

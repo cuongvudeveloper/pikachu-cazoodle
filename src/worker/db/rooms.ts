@@ -434,22 +434,26 @@ export function loadGameAndSecretRow(
     .first<{ game_state_json: string | null; secret_json: string | null; state_version: number }>()
 }
 
-/** saveGameState that also replaces the room's secret (same version guard). */
+/**
+ * saveGameState that also replaces the room's secret (same version guard). The `before` statements
+ * run ahead of the update in the same transaction and must carry that guard themselves.
+ */
 export async function saveGameAndSecret(
   db: D1Database,
   roomId: number,
   stateJson: string,
   secretJson: string,
-  expectedVersion: number
+  expectedVersion: number,
+  before: D1PreparedStatement[] = []
 ): Promise<boolean> {
-  const res = await db
+  const update = db
     .prepare(
       `UPDATE rooms SET game_state_json = ?, secret_json = ?, state_version = state_version + 1
        WHERE id = ? AND state_version = ? AND status = 'playing'`
     )
     .bind(stateJson, secretJson, roomId, expectedVersion)
-    .run()
-  return changesOf(res) > 0
+  const res = await db.batch([...before, update])
+  return changesOf(res[before.length]!) > 0
 }
 
 /** Removes members of waiting rooms that stopped sending heartbeats; returns the affected rooms. */
