@@ -43,6 +43,24 @@ export function money(n: number): string {
   return `$${Math.round(n).toLocaleString('vi-VN')}`
 }
 
+const ICONS: Partial<Record<string, string>> = {
+  go: '🏁',
+  chance: '❓',
+  chest: '🎁',
+  tax: '💸',
+  jail: '🚔',
+  parking: '🅿️',
+  gotojail: '👮',
+  station: '🚆',
+}
+
+/** Emoji drawn on a non-lot square (2D grid and 3D texture). */
+export function squareIcon(square: number): string {
+  const sq = BOARD[square]
+  if (sq.kind === 'utility') return square === 12 ? '💡' : '🚰'
+  return ICONS[sq.kind] ?? ''
+}
+
 export const squareName = (square: number): string => BOARD[square]?.name ?? `Ô ${square}`
 
 /** Grid cell (0..10) of a square on the 11x11 board: Xuất phát bottom right, play goes clockwise. */

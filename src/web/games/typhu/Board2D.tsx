@@ -1,26 +1,13 @@
-// 2D Cờ tỷ phú board: an 11x11 CSS grid. Every square is a button that opens its details; the
-// centre shows whatever the match passes (dice, last card, pot).
+// 2D Cờ tỷ phú board: an 11x11 CSS grid in a wooden, brass-lined frame like the Ludo board. Every
+// square is a button that opens its details; the centre shows whatever the match passes (dice,
+// last card, pot). Tokens are drawn at their displayed square (`spots`, see ./playback) and hop in
+// on every step; houses pop up when built (keyframes in ./TyphuStyles).
 import { memo, type ReactNode } from 'react'
 import { BOARD, GROUP_COLORS, isBuyable } from '../../../shared/games/typhu/board'
 import type { TyphuState } from '../../../shared/games/typhu/types'
-import { cellOf, money, sideOf, textOn, type PlayerInfo } from './model'
-
-const ICONS: Partial<Record<string, string>> = {
-  go: '🏁',
-  chance: '❓',
-  chest: '🎁',
-  tax: '💸',
-  jail: '🚔',
-  parking: '🅿️',
-  gotojail: '👮',
-  station: '🚆',
-}
-
-function squareIcon(square: number): string {
-  const sq = BOARD[square]
-  if (sq.kind === 'utility') return square === 12 ? '💡' : '🚰'
-  return ICONS[sq.kind] ?? ''
-}
+import { cx } from '../../lib/cx'
+import { cellOf, money, sideOf, squareIcon, textOn, type PlayerInfo } from './model'
+import type { ShownSpot } from './playback'
 
 const BAND: Record<string, string> = {
   bottom: 'inset-x-0 top-0 h-[22%]',
@@ -32,21 +19,25 @@ const BAND: Record<string, string> = {
 interface Board2DProps {
   state: TyphuState
   infos: PlayerInfo[]
+  /** Displayed square per player while tokens walk. */
+  spots: Record<string, ShownSpot>
   selected: number | null
   onSelect: (square: number) => void
   center: ReactNode
 }
 
-export const Board2D = memo(function Board2D({ state, infos, selected, onSelect, center }: Board2DProps) {
-  const turnName = state.players[state.turn]?.username
+export const Board2D = memo(function Board2D({ state, infos, spots, selected, onSelect, center }: Board2DProps) {
+  const turnName = state.phase === 'over' ? null : state.players[state.turn]?.username
+  const squareOf = (i: PlayerInfo) => spots[i.player.username]?.square ?? i.player.position
   return (
-    <div className="grid aspect-square h-full max-h-full w-auto max-w-full grid-cols-11 grid-rows-11 gap-px rounded-xl border-4 border-[#0f3d2a] bg-[#0f3d2a] shadow-2xl">
+    <div className="typhu-frame aspect-square h-full max-h-full w-auto max-w-full">
+    <div className="grid h-full w-full grid-cols-11 grid-rows-11 gap-px bg-[#0f3d2a]">
       {BOARD.map((sq, square) => {
         const { row, col } = cellOf(square)
         const deed = state.deeds[square]
         const owner = deed?.owner ? infos.find((i) => i.player.username === deed.owner) : undefined
         const side = sideOf(square)
-        const here = infos.filter((i) => !i.player.bankrupt && i.player.position === square)
+        const here = infos.filter((i) => !i.player.bankrupt && squareOf(i) === square)
         const group = sq.kind === 'lot' ? GROUP_COLORS[sq.group] : null
         return (
           <button
@@ -68,9 +59,9 @@ export const Board2D = memo(function Board2D({ state, infos, selected, onSelect,
             {deed && deed.houses > 0 && (
               <span aria-hidden="true" className="absolute left-0.5 top-0.5 flex gap-px">
                 {deed.houses === 5 ? (
-                  <span className="size-[clamp(5px,1vmin,10px)] rounded-sm bg-[#c0392b] ring-1 ring-white" />
+                  <span key="hotel" className="typhu-pop size-[clamp(5px,1vmin,10px)] rounded-sm bg-[#c0392b] ring-1 ring-white" />
                 ) : (
-                  Array.from({ length: deed.houses }, (_, i) => <span key={i} className="size-[clamp(4px,0.8vmin,8px)] rounded-sm bg-[#1f9d55] ring-1 ring-white" />)
+                  Array.from({ length: deed.houses }, (_, i) => <span key={i} className="typhu-pop size-[clamp(4px,0.8vmin,8px)] rounded-sm bg-[#1f9d55] ring-1 ring-white" />)
                 )}
               </span>
             )}
@@ -81,21 +72,28 @@ export const Board2D = memo(function Board2D({ state, infos, selected, onSelect,
             )}
             {here.length > 0 && (
               <span className="pointer-events-none absolute inset-x-0 bottom-0.5 flex flex-wrap justify-center gap-px">
-                {here.map((h) => (
-                  <span
-                    key={h.idx}
-                    className="grid size-[clamp(10px,2.1vmin,22px)] place-items-center rounded-full text-[clamp(5px,0.85vmin,9px)] font-bold shadow ring-1 ring-white"
-                    style={{ background: h.color, color: textOn(h.color), outline: h.player.username === turnName ? '2px solid #f5c842' : undefined }}
-                  >
-                    {h.badge}
-                  </span>
-                ))}
+                {here.map((h) => {
+                  const spot = spots[h.player.username]
+                  const active = h.player.username === turnName
+                  return (
+                    // Keyed by square: every step mounts the token afresh, which plays its hop.
+                    <span key={`${h.idx}:${square}`} className={cx(spot?.jump ? 'typhu-drop' : spot?.ms ? 'typhu-hop' : undefined)} style={{ animationDuration: spot?.ms ? `${spot.ms}ms` : undefined }}>
+                      <span
+                        className={cx('grid size-[clamp(10px,2.1vmin,22px)] place-items-center rounded-full text-[clamp(5px,0.85vmin,9px)] font-bold shadow ring-1 ring-white', active && 'typhu-active')}
+                        style={{ background: h.color, color: textOn(h.color), outline: active ? '2px solid #f5c842' : undefined }}
+                      >
+                        {h.badge}
+                      </span>
+                    </span>
+                  )
+                })}
               </span>
             )}
           </button>
         )
       })}
-      <div className="col-span-9 col-start-2 row-span-9 row-start-2 grid place-items-center bg-[#d8ead9] p-[3%]">{center}</div>
+      <div className="col-span-9 col-start-2 row-span-9 row-start-2 grid place-items-center bg-[radial-gradient(circle,#e4f1e2,#bcd8bf)] p-[3%]">{center}</div>
+    </div>
     </div>
   )
 })

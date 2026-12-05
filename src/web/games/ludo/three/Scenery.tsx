@@ -374,7 +374,7 @@ let materialCache: {
   table: MeshStandardMaterial
   paper: MeshStandardMaterial
 } | null = null
-function sceneryMaterials() {
+export function sceneryMaterials() {
   if (!materialCache) {
     materialCache = {
       frameH: new MeshStandardMaterial({ map: frameWood(false), roughness: 0.42, metalness: 0.05 }),

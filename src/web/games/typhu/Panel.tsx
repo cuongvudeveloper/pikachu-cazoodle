@@ -1,7 +1,7 @@
 // HUD of the Cờ tỷ phú match: players, the action box for the current phase and the details of
 // the selected square with its management buttons. Every button sends one intent; the server
 // re-checks everything.
-import { useState, type ReactNode } from 'react'
+import { useEffect, useState, type ReactNode } from 'react'
 import { BOARD, GROUP_COLORS, GROUP_NAMES, JAIL_FINE, STATION_RENT, isBuyable, mortgageValue, unmortgageCost } from '../../../shared/games/typhu/board'
 import { DECK_NAMES } from '../../../shared/games/typhu/cards'
 import { actorOf, canBuild, canMortgage, canSell, canUnmortgage, netWorth, rentFor } from '../../../shared/games/typhu/engine'
@@ -9,31 +9,23 @@ import type { TyphuAction, TyphuSettings, TyphuState } from '../../../shared/gam
 import { cx } from '../../lib/cx'
 import { Button } from '../../ui'
 import { useSecondsLeft } from '../../ui/Countdown'
+import { Dice } from '../ludo/Dice'
 import { cardText, money, squareName, textOn, type PlayerInfo } from './model'
 
 export const PANEL = 'rounded-2xl border border-[#2f8f5f]/50 bg-[#062a1c]/90 p-3 shadow-2xl backdrop-blur-sm'
 
-const PIPS = ['⚀', '⚁', '⚂', '⚃', '⚄', '⚅']
-
-export function DiceView({ dice, size = 'text-5xl' }: { dice: [number, number] | null; size?: string }) {
-  if (!dice) return null
-  return (
-    <span className={cx('inline-flex gap-1 leading-none text-[#0f3d2a]', size)} role="img" aria-label={`Xúc xắc ${dice[0]} và ${dice[1]}`}>
-      <span>{PIPS[dice[0] - 1]}</span>
-      <span>{PIPS[dice[1] - 1]}</span>
-    </span>
-  )
-}
-
-/** Centre of the 2D board: dice, the latest card and the pot. */
-export function BoardCenter({ state, settings, nameOf }: { state: TyphuState; settings: TyphuSettings; nameOf: (u: string) => string }) {
+/** Centre of the 2D board: the tumbling dice, the latest card (flips in) and the pot. */
+export function BoardCenter({ state, settings, nameOf, spins, cards }: { state: TyphuState; settings: TyphuSettings; nameOf: (u: string) => string; spins: number; cards: number }) {
   return (
     <div className="flex max-w-[80%] flex-col items-center gap-[1.5vmin] text-center text-[#0f3d2a]">
-      <span className="font-display text-[clamp(14px,3.4vmin,40px)] font-black tracking-wide text-[#1f9d55]">CỜ TỶ PHÚ</span>
-      <DiceView dice={state.dice} size="text-[clamp(28px,6vmin,72px)]" />
+      <span className="font-display text-[clamp(14px,3.4vmin,40px)] font-black tracking-wide text-[#c0392b] [text-shadow:2px_2px_0_rgba(15,61,42,0.25)]">CỜ TỶ PHÚ</span>
+      <div className="flex gap-3" role="group" aria-label={state.dice ? `Xúc xắc ${state.dice[0]} và ${state.dice[1]}` : 'Xúc xắc chưa gieo'}>
+        <Dice value={state.dice?.[0] ?? null} spins={spins} />
+        <Dice value={state.dice?.[1] ?? null} spins={spins} second />
+      </div>
       {state.lastCard && (
-        <div className="rounded-lg border-2 border-[#0f3d2a]/40 bg-white/80 px-3 py-2 text-[clamp(9px,1.5vmin,15px)] shadow">
-          <p className="font-bold">
+        <div key={cards} className="typhu-card-in rounded-lg border-2 border-[#0f3d2a]/40 bg-white/85 px-3 py-2 text-[clamp(9px,1.5vmin,15px)] shadow-lg">
+          <p className="font-bold" style={{ color: state.lastCard.deck === 'chance' ? '#b85d0f' : '#1f5fbf' }}>
             {DECK_NAMES[state.lastCard.deck]} · {nameOf(state.lastCard.user)}
           </p>
           <p>{cardText(state.lastCard.deck, state.lastCard.card)}</p>
@@ -44,6 +36,37 @@ export function BoardCenter({ state, settings, nameOf }: { state: TyphuState; se
         Ngân hàng còn {state.housesLeft} nhà · {state.hotelsLeft} khách sạn
       </p>
     </div>
+  )
+}
+
+/** A player's cash; each change floats up as "+$200" / "-$50" beside it. */
+function Cash({ cash }: { cash: number }) {
+  const [prev, setPrev] = useState(cash)
+  const [floats, setFloats] = useState<{ id: number; delta: number }[]>([])
+  // Adjusted during render from the previous value, so each change floats exactly once.
+  if (prev !== cash) {
+    setPrev(cash)
+    setFloats((cur) => [...cur.slice(-2), { id: (cur[cur.length - 1]?.id ?? 0) + 1, delta: cash - prev }])
+  }
+  // Each float leaves when its animation is over.
+  const oldest = floats[0]?.id
+  useEffect(() => {
+    if (oldest === undefined) return
+    const t = setTimeout(() => setFloats((cur) => cur.filter((f) => f.id !== oldest)), 1700)
+    return () => clearTimeout(t)
+  }, [oldest])
+  return (
+    <span className="relative">
+      <span key={cash} className="typhu-cash-flash rounded px-0.5 font-mono text-sm font-bold text-brass-300">
+        {money(cash)}
+      </span>
+      {floats.map((f) => (
+        <span key={f.id} aria-hidden="true" className="typhu-cash-float" style={{ color: f.delta > 0 ? '#7ee2a8' : '#ff8a9b' }}>
+          {f.delta > 0 ? '+' : '−'}
+          {money(Math.abs(f.delta))}
+        </span>
+      ))}
+    </span>
   )
 }
 
@@ -69,7 +92,7 @@ export function PlayersList({ state, infos, me, onTrade }: { state: TyphuState; 
                 {p.jailCards.length > 0 && ` · ${p.jailCards.length} thẻ ra tù`}
               </span>
             </span>
-            <span className="font-mono text-sm font-bold text-brass-300">{money(p.cash)}</span>
+            <Cash cash={p.cash} />
             {onTrade && me && p.username !== me && !p.bankrupt && (
               <button type="button" className="rounded-full bg-white/10 px-2 py-1 text-xs font-semibold hover:bg-white/20" onClick={() => onTrade(p.username)} aria-label={`Trao đổi với ${info.name}`}>
                 ⇄

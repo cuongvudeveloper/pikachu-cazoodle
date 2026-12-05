@@ -11,7 +11,7 @@ export interface Callout {
   user: string
 }
 
-function same(a: LudoEvent, b: LudoEvent): boolean {
+function same<E>(a: E, b: E): boolean {
   return JSON.stringify(a) === JSON.stringify(b)
 }
 
@@ -19,7 +19,7 @@ function same(a: LudoEvent, b: LudoEvent): boolean {
  * Events of `next` that were not in `prev`. The log is append-only and capped from the front, so
  * the longest suffix of `prev` that is a prefix of `next` marks where the new events start.
  */
-export function newEvents(prev: readonly LudoEvent[], next: readonly LudoEvent[]): LudoEvent[] {
+export function newEvents<E>(prev: readonly E[], next: readonly E[]): E[] {
   for (let k = Math.min(prev.length, next.length); k > 0; k--) {
     let ok = true
     for (let i = 0; i < k; i++) {
