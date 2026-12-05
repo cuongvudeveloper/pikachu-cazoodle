@@ -2,9 +2,9 @@
 // the board geometry shared by the 2D grid and the 3D texture, money format and event sentences.
 import type { RoomView } from '../../../shared/api'
 import { LUDO_CHARACTERS } from '../../../shared/games/ludo/characters'
-import { BOARD } from '../../../shared/games/typhu/board'
+import { BOARD, GROUP_SQUARES, STATIONS, UTILITIES } from '../../../shared/games/typhu/board'
 import { CARDS, DECK_NAMES } from '../../../shared/games/typhu/cards'
-import { isTyphuState } from '../../../shared/games/typhu/engine'
+import { isTyphuState, rentFor } from '../../../shared/games/typhu/engine'
 import type { TyphuEvent, TyphuPlayer, TyphuState } from '../../../shared/games/typhu/types'
 
 export interface PlayerInfo {
@@ -184,4 +184,45 @@ export function textOn(hex: string): string {
   const v = parseInt(m[1], 16)
   const lum = (0.299 * ((v >> 16) & 255) + 0.587 * ((v >> 8) & 255) + 0.114 * (v & 255)) / 255
   return lum > 0.6 ? '#0d1020' : '#ffffff'
+}
+
+/** Every square of the same set as `square`: the lot's colour group, all stations or both utilities. */
+export function setOf(square: number): readonly number[] {
+  const sq = BOARD[square]
+  if (sq?.kind === 'lot') return GROUP_SQUARES[sq.group]
+  if (sq?.kind === 'station') return STATIONS
+  if (sq?.kind === 'utility') return UTILITIES
+  return []
+}
+
+/** Chance in % (0..100) of each dice total 2..12 with two fair dice. */
+export const totalChance = (total: number): number => (total < 2 || total > 12 ? 0 : ((6 - Math.abs(total - 7)) / 36) * 100)
+
+export interface RollRisk {
+  /** % chance that the next roll ends on a property of another player that charges rent. */
+  chance: number
+  /** The most expensive such square in reach, with its rent and % chance. */
+  worst: { square: number; rent: number; chance: number } | null
+}
+
+/**
+ * Risk of the next plain roll for a player outside jail: rent squares of other players 2..12 steps
+ * ahead. A hint only: it ignores doubles, cards and moves after landing.
+ */
+export function rollRisk(state: TyphuState, username: string): RollRisk {
+  const p = state.players.find((x) => x.username === username)
+  if (!p || p.inJail || p.bankrupt) return { chance: 0, worst: null }
+  let chance = 0
+  let worst: RollRisk['worst'] = null
+  for (let total = 2; total <= 12; total++) {
+    const square = (p.position + total) % BOARD.length
+    const deed = state.deeds[square]
+    if (!deed?.owner || deed.owner === username) continue
+    const rent = rentFor(state, square, total)
+    if (rent <= 0) continue
+    const c = totalChance(total)
+    chance += c
+    if (!worst || rent > worst.rent) worst = { square, rent, chance: c }
+  }
+  return { chance, worst }
 }

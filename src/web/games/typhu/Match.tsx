@@ -213,7 +213,7 @@ export default function TyphuMatch({ room, serverNow, me, refresh, onRoomUpdate,
             </section>
           )}
           <section className={PANEL}>
-            <PlayersList state={state} infos={infos} me={myName} onTrade={canTrade ? (to) => openTrade(to) : undefined} />
+            <PlayersList state={state} infos={infos} me={myName} onTrade={canTrade ? (to) => openTrade(to) : undefined} onSelect={setSelected} />
           </section>
           {lastEvent && (
             <p className="px-1 text-xs text-paper-300" aria-live="polite">
