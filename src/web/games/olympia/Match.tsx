@@ -17,6 +17,7 @@ import { playSfx, useMuted } from '../ludo/sound'
 import { webglAvailable } from '../ludo/three'
 import type { MatchProps } from '../types'
 import { buildContestants, readOlympiaState, ROUND_PARTS, ROUND_TITLES, signed, subjectLabel, type Contestant } from './contestants'
+import { MATCH_HEADER_TOOLS } from '../matchHeader'
 
 const LazyStage3D = lazy(() => import('./Stage3D'))
 const REFRESH_RETRY_MS = 1000
@@ -496,16 +497,17 @@ export default function OlympiaMatch({ room, serverNow, me, refresh, onRoomUpdat
         <span aria-hidden="true" className="text-xl">🏔️</span>
         <span className="hidden whitespace-nowrap font-display text-lg font-bold sm:inline">Đường lên đỉnh Olympia</span>
         <span className="rounded-full bg-brass-400 px-2.5 py-0.5 text-xs font-bold text-ink-950">{state.phase === 'over' ? 'Kết thúc' : ROUND_TITLES[state.round]}</span>
-        <span className="ml-auto" />
-        {toolbar}
-        <Tooltip text={muted ? 'Bật âm thanh' : 'Tắt âm thanh'}>
-          <button type="button" className={HEADER_BTN} aria-label={muted ? 'Bật âm thanh' : 'Tắt âm thanh'} aria-pressed={muted} onClick={toggleMuted}>
-            <SpeakerIcon muted={muted} />
+        <div className={MATCH_HEADER_TOOLS}>
+          {toolbar}
+          <Tooltip text={muted ? 'Bật âm thanh' : 'Tắt âm thanh'}>
+            <button type="button" className={HEADER_BTN} aria-label={muted ? 'Bật âm thanh' : 'Tắt âm thanh'} aria-pressed={muted} onClick={toggleMuted}>
+              <SpeakerIcon muted={muted} />
+            </button>
+          </Tooltip>
+          <button type="button" className={HEADER_BTN} aria-label="Luật chơi" onClick={() => setRulesOpen(true)}>
+            <BookIcon /> <span className="hidden sm:inline">Luật chơi</span>
           </button>
-        </Tooltip>
-        <button type="button" className={HEADER_BTN} aria-label="Luật chơi" onClick={() => setRulesOpen(true)}>
-          <BookIcon /> <span className="hidden sm:inline">Luật chơi</span>
-        </button>
+        </div>
       </header>
 
       <div className="pointer-events-none absolute inset-x-0 top-12 z-10 px-3 [&>*]:pointer-events-auto">

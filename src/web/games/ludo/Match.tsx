@@ -26,6 +26,7 @@ import { buildSeatInfos, readLudoState } from './seats'
 import { playSfx, useMuted, type Sfx } from './sound'
 import { TurnHud } from './TurnHud'
 import { LazyBoard3D, ViewToggle, prefetchBoard3D, useLudoView } from './three'
+import { MATCH_HEADER_TOOLS } from '../matchHeader'
 
 const TYPING = /^(INPUT|TEXTAREA|SELECT|BUTTON|A)$/
 
@@ -220,20 +221,21 @@ export default function LudoMatch({ room, serverNow, me, refresh, onRoomUpdate, 
       <header className="pointer-events-none absolute inset-x-0 top-0 z-10 flex h-11 items-center gap-3 px-3 sm:px-4 [&>*]:pointer-events-auto">
         <HorseIcon color="#f5c842" className="size-6" />
         <span className="hidden whitespace-nowrap font-display text-lg font-bold sm:inline">Cờ cá ngựa</span>
-        <span className="ml-auto" />
-        {toolbar}
-        <ViewToggle />
-        <Tooltip text={muted ? 'Bật âm thanh' : 'Tắt âm thanh'}>
-          <button type="button" className={HEADER_BTN} aria-label={muted ? 'Bật âm thanh' : 'Tắt âm thanh'} aria-pressed={muted} onClick={toggleMuted}>
-            <SpeakerIcon muted={muted} />
+        <div className={MATCH_HEADER_TOOLS}>
+          <ViewToggle />
+          {toolbar}
+          <Tooltip text={muted ? 'Bật âm thanh' : 'Tắt âm thanh'}>
+            <button type="button" className={HEADER_BTN} aria-label={muted ? 'Bật âm thanh' : 'Tắt âm thanh'} aria-pressed={muted} onClick={toggleMuted}>
+              <SpeakerIcon muted={muted} />
+            </button>
+          </Tooltip>
+          <button type="button" className={HEADER_BTN} aria-pressed={logOpen} aria-label="Diễn biến" onClick={() => setLogOpen((x) => !x)}>
+            <LogIcon /> <span className="hidden sm:inline">Diễn biến</span>
           </button>
-        </Tooltip>
-        <button type="button" className={HEADER_BTN} aria-pressed={logOpen} aria-label="Diễn biến" onClick={() => setLogOpen((x) => !x)}>
-          <LogIcon /> <span className="hidden sm:inline">Diễn biến</span>
-        </button>
-        <button type="button" className={HEADER_BTN} aria-label="Hướng dẫn chơi" onClick={() => setRulesOpen(true)}>
-          <BookIcon /> <span className="hidden sm:inline">Hướng dẫn</span>
-        </button>
+          <button type="button" className={HEADER_BTN} aria-label="Hướng dẫn chơi" onClick={() => setRulesOpen(true)}>
+            <BookIcon /> <span className="hidden sm:inline">Hướng dẫn</span>
+          </button>
+        </div>
       </header>
 
       <TurnHud

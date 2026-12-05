@@ -28,6 +28,7 @@ import { TyphuFx, TyphuStyles } from './Fx'
 import { DICE_2D_MS, DICE_3D_MS, transitionMs } from './motion'
 import { ActionBox, BoardCenter, PANEL, PlayersList, SquareCard } from './Panel'
 import { usePlayback, useTokenWalk } from './playback'
+import { MATCH_HEADER_TOOLS } from '../matchHeader'
 
 const LazyBoard3D = lazy(() => import('./Board3D'))
 
@@ -167,20 +168,21 @@ export default function TyphuMatch({ room, serverNow, me, refresh, onRoomUpdate,
       <header className="absolute inset-x-0 top-0 z-20 flex h-11 items-center gap-3 px-3 sm:px-4">
         <span aria-hidden="true" className="text-xl">🏦</span>
         <span className="hidden whitespace-nowrap font-display text-lg font-bold sm:inline">Cờ tỷ phú</span>
-        <span className="ml-auto" />
-        {toolbar}
-        <ViewToggle />
-        <Tooltip text={muted ? 'Bật âm thanh' : 'Tắt âm thanh'}>
-          <button type="button" className={HEADER_BTN} aria-label={muted ? 'Bật âm thanh' : 'Tắt âm thanh'} aria-pressed={muted} onClick={toggleMuted}>
-            <SpeakerIcon muted={muted} />
+        <div className={MATCH_HEADER_TOOLS}>
+          <ViewToggle />
+          {toolbar}
+          <Tooltip text={muted ? 'Bật âm thanh' : 'Tắt âm thanh'}>
+            <button type="button" className={HEADER_BTN} aria-label={muted ? 'Bật âm thanh' : 'Tắt âm thanh'} aria-pressed={muted} onClick={toggleMuted}>
+              <SpeakerIcon muted={muted} />
+            </button>
+          </Tooltip>
+          <button type="button" className={HEADER_BTN} aria-pressed={logOpen} aria-label="Diễn biến" onClick={() => setLogOpen(true)}>
+            <LogIcon /> <span className="hidden sm:inline">Diễn biến</span>
           </button>
-        </Tooltip>
-        <button type="button" className={HEADER_BTN} aria-pressed={logOpen} aria-label="Diễn biến" onClick={() => setLogOpen(true)}>
-          <LogIcon /> <span className="hidden sm:inline">Diễn biến</span>
-        </button>
-        <button type="button" className={HEADER_BTN} aria-label="Hướng dẫn chơi" onClick={() => setRulesOpen(true)}>
-          <BookIcon /> <span className="hidden sm:inline">Hướng dẫn</span>
-        </button>
+          <button type="button" className={HEADER_BTN} aria-label="Hướng dẫn chơi" onClick={() => setRulesOpen(true)}>
+            <BookIcon /> <span className="hidden sm:inline">Hướng dẫn</span>
+          </button>
+        </div>
       </header>
 
       <div className={cx('absolute inset-x-0 bottom-0 top-11 flex', wide ? 'flex-row' : 'flex-col')}>
