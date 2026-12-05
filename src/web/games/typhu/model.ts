@@ -16,22 +16,58 @@ export interface PlayerInfo {
   characterId: string | null
 }
 
-const FALLBACK_COLORS = ['#d24a3e', '#3a86ff', '#2fa882', '#e1b75a', '#9b5de5', '#f15bb5']
+/** Strong, well-separated colours for players without a character or whose colour clashes. */
+const FALLBACK_COLORS = ['#d32f2f', '#1e63d6', '#1f9d55', '#e67e00', '#7b3fe4', '#d6338a', '#0d8f8f', '#8d5524']
+
+function rgbOf(hex: string): [number, number, number] {
+  const v = parseInt(hex.slice(1), 16)
+  return [(v >> 16) & 255, (v >> 8) & 255, v & 255]
+}
+
+/** Rough perceived distance between two colours ("redmean"); below ~150 they are easy to mix up. */
+export function colorDistance(a: string, b: string): number {
+  const [r1, g1, b1] = rgbOf(a)
+  const [r2, g2, b2] = rgbOf(b)
+  const rm = (r1 + r2) / 2
+  const [dr, dg, db] = [r1 - r2, g1 - g2, b1 - b2]
+  return Math.sqrt((2 + rm / 256) * dr * dr + 4 * dg * dg + (2 + (255 - rm) / 256) * db * db)
+}
+
+const MIN_DISTANCE = 150
+
+/**
+ * One colour per player, each easy to tell apart: the character's own colour unless it is too close
+ * to an earlier player's, in which case the first fallback colour far from all of them.
+ */
+export function distinctColors(wanted: ReadonlyArray<string | null>): string[] {
+  const out: string[] = []
+  const clear = (c: string) => out.every((o) => colorDistance(o, c) >= MIN_DISTANCE)
+  wanted.forEach((c, idx) => {
+    if (c && /^#[0-9a-f]{6}$/i.test(c) && clear(c)) out.push(c)
+    else out.push(FALLBACK_COLORS.find(clear) ?? FALLBACK_COLORS[idx % FALLBACK_COLORS.length])
+  })
+  return out
+}
 
 export function readTyphuState(room: RoomView): TyphuState | null {
   return isTyphuState(room.gameState) ? room.gameState : null
 }
 
 export function buildInfos(state: TyphuState, room: RoomView): PlayerInfo[] {
+  const characters = state.players.map((player) => {
+    const member = room.members.find((m) => m.user.username === player.username)
+    return LUDO_CHARACTERS.find((c) => c.id === member?.choice)
+  })
+  const colors = distinctColors(characters.map((c) => c?.color ?? null))
   return state.players.map((player, idx) => {
     const member = room.members.find((m) => m.user.username === player.username)
-    const character = LUDO_CHARACTERS.find((c) => c.id === member?.choice)
+    const character = characters[idx]
     const name = member?.user.displayName ?? player.username
     return {
       idx,
       player,
       name,
-      color: character?.color ?? FALLBACK_COLORS[idx % FALLBACK_COLORS.length],
+      color: colors[idx],
       badge: character?.badge ?? name.slice(0, 2).toUpperCase(),
       characterId: character?.id ?? null,
     }

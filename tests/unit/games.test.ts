@@ -127,4 +127,16 @@ describe('Ludo characters', () => {
     expect(new Set(colors).size).toBe(colors.length)
     expect(new Set(LUDO_CHARACTERS.map((c) => c.badge)).size).toBe(ids.length)
   })
+
+  it('uses only strong colours: no pastels, whites or greys', () => {
+    const lin = (c: number) => (c / 255 <= 0.04045 ? c / 255 / 12.92 : ((c / 255 + 0.055) / 1.055) ** 2.4)
+    for (const c of LUDO_CHARACTERS) {
+      const v = parseInt((c.color ?? '').slice(1), 16)
+      const [r, g, b] = [(v >> 16) & 255, (v >> 8) & 255, v & 255]
+      const luminance = 0.2126 * lin(r) + 0.7152 * lin(g) + 0.0722 * lin(b)
+      const saturation = (Math.max(r, g, b) - Math.min(r, g, b)) / Math.max(r, g, b, 1)
+      expect(luminance, c.id).toBeLessThanOrEqual(0.4)
+      expect(saturation, c.id).toBeGreaterThanOrEqual(0.3)
+    }
+  })
 })

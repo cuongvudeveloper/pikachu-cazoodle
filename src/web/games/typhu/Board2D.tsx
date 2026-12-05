@@ -2,8 +2,9 @@
 // square is a button that opens its details; the centre shows whatever the match passes (dice,
 // last card, pot) over a felt with the title ribbon and the two card spots. The four corners have
 // their own artwork, owned squares get the owner's frame and a rent pill, and houses are little house
-// shapes. Tokens are drawn at their displayed square (`spots`, see ./playback) and hop in on every
-// step; houses pop up when built (keyframes in ./Fx).
+// shapes. Tokens are drawn in a layer of their own at their displayed square (`spots`, see ./playback),
+// just off the square's inner edge so the name stays visible, and hop in on every step; houses pop
+// up when built (keyframes in ./Fx).
 import { memo, type CSSProperties, type ReactNode } from 'react'
 import { BOARD, GROUP_COLORS, isBuyable } from '../../../shared/games/typhu/board'
 import type { TyphuState } from '../../../shared/games/typhu/types'
@@ -40,13 +41,21 @@ const BUILD_ROW: Record<Edge, string> = {
   left: 'inset-y-0 right-0 w-[24%] flex-col',
   right: 'inset-y-0 left-0 w-[24%] flex-col',
 }
-/** Tokens stand on the outer edge of their square, away from the band and the name. */
-const TOKEN_ROW: Record<Edge | 'corner', string> = {
-  bottom: 'inset-x-0 bottom-[3%] justify-center -space-x-[0.8cqmin]',
-  top: 'inset-x-0 top-[3%] justify-center -space-x-[0.8cqmin]',
-  left: 'inset-y-0 left-[3%] flex-col justify-center -space-y-[0.8cqmin]',
-  right: 'inset-y-0 right-[3%] flex-col justify-center -space-y-[0.8cqmin]',
-  corner: 'inset-0 items-center justify-center -space-x-[0.8cqmin]',
+/**
+ * Tokens stand just inside the board, against the inner edge of their square, so they never hide its
+ * name or price; corner squares hold them off their inner corner.
+ */
+const TOKEN_SPOT: Record<Edge, string> = {
+  bottom: 'inset-x-0 top-0 -translate-y-[85%] justify-center -space-x-[0.8cqmin]',
+  top: 'inset-x-0 bottom-0 translate-y-[85%] justify-center -space-x-[0.8cqmin]',
+  left: 'inset-y-0 right-0 translate-x-[85%] flex-col justify-center -space-y-[0.8cqmin]',
+  right: 'inset-y-0 left-0 -translate-x-[85%] flex-col justify-center -space-y-[0.8cqmin]',
+}
+const CORNER_SPOT: Record<number, string> = {
+  0: 'left-0 top-0 -translate-x-[70%] -translate-y-[70%]',
+  10: 'right-0 top-0 translate-x-[70%] -translate-y-[70%]',
+  20: 'right-0 bottom-0 translate-x-[70%] translate-y-[70%]',
+  30: 'left-0 bottom-0 -translate-x-[70%] translate-y-[70%]',
 }
 
 const PAPER = 'linear-gradient(135deg, #fffaf0 0%, #f4ecd6 100%)'
@@ -61,8 +70,15 @@ const TINT: Partial<Record<string, string>> = {
 // Text sizes are in container units of the board grid (cqmin), so they grow with the board itself
 // rather than with the window: a square is about 9cqmin wide.
 /** Square names: bold with a light halo so they stay readable over the picture and tints. */
-const SMALL = 'text-[1.4cqmin] [text-shadow:0_0_2px_#fffaf0,0_0_3px_#fffaf0]'
+const NAME = 'line-clamp-3 min-h-0 break-words font-bold [text-shadow:0_0_2px_#fffaf0,0_0_3px_#fffaf0]'
 const TINY = 'text-[1.15cqmin]'
+
+/** Longer names get a smaller size so every word fits in the square. */
+function nameSize(name: string): string {
+  if (name.length <= 10) return 'text-[1.4cqmin]'
+  if (name.length <= 16) return 'text-[1.25cqmin]'
+  return 'text-[1.1cqmin]'
+}
 
 /** Artwork of the four corner squares. */
 function Corner({ square }: { square: number }) {
@@ -188,14 +204,14 @@ export const Board2D = memo(function Board2D({ state, infos, spots, selected, on
                   )}
                   <span className={cx('pointer-events-none absolute flex flex-col items-center justify-center gap-[3%] text-center leading-[1.05]', group ? BAND_INNER[edge] : 'inset-[6%]')}>
                     {icon && (
-                      <span aria-hidden="true" className="text-[1.8cqmin] leading-none">
+                      <span aria-hidden="true" className="shrink-0 text-[1.5cqmin] leading-none">
                         {icon}
                       </span>
                     )}
-                    <span className={cx('line-clamp-2 font-bold', SMALL)}>{sq.name}</span>
-                    {price && <span className={cx('rounded-full bg-[#1d2a22]/10 px-[8%] font-bold', TINY, sq.kind === 'tax' ? 'text-[#8a2b1d]' : 'text-[#5a4a20]')}>{price}</span>}
+                    <span className={cx(NAME, nameSize(sq.name))}>{sq.name}</span>
+                    {price && <span className={cx('shrink-0 rounded-full bg-[#1d2a22]/10 px-[8%] font-bold', TINY, sq.kind === 'tax' ? 'text-[#8a2b1d]' : 'text-[#5a4a20]')}>{price}</span>}
                     {rent && owner && (
-                      <span className={cx('rounded-full px-[8%] font-black shadow-sm', TINY)} style={{ background: owner.color, color: textOn(owner.color) }}>
+                      <span className={cx('shrink-0 rounded-full px-[8%] font-black shadow-sm', TINY)} style={{ background: owner.color, color: textOn(owner.color) }}>
                         {rent}
                       </span>
                     )}
@@ -215,25 +231,6 @@ export const Board2D = memo(function Board2D({ state, infos, spots, selected, on
                   Cầm cố
                 </span>
               )}
-              {here.length > 0 && (
-                <span className={cx('pointer-events-none absolute flex', TOKEN_ROW[edge ?? 'corner'])}>
-                  {here.map((h) => {
-                    const spot = spots[h.player.username]
-                    const active = h.player.username === turnName
-                    return (
-                      // Keyed by square: every step mounts the token afresh, which plays its hop.
-                      <span key={`${h.idx}:${square}`} className={cx(spot?.jump ? 'typhu-drop' : spot?.ms ? 'typhu-hop' : undefined)} style={{ animationDuration: spot?.ms ? `${spot.ms}ms` : undefined }}>
-                        <span
-                          className={cx('grid size-[3.3cqmin] place-items-center rounded-full text-[1.3cqmin] font-black shadow-[0_2px_4px_rgba(0,0,0,0.45)] ring-2 ring-white', active && 'typhu-active')}
-                          style={{ background: h.color, color: textOn(h.color), outline: active ? '2px solid #f5c842' : undefined }}
-                        >
-                          {h.badge}
-                        </span>
-                      </span>
-                    )
-                  })}
-                </span>
-              )}
             </button>
           )
         })}
@@ -241,6 +238,39 @@ export const Board2D = memo(function Board2D({ state, infos, spots, selected, on
           <CentreArt />
           <div className="relative">{center}</div>
         </div>
+        {/* Token layer, above the squares and the felt so tokens can stand just off their square. */}
+        {BOARD.map((_, square) => {
+          const here = infos.filter((i) => !i.player.bankrupt && squareOf(i) === square)
+          if (here.length === 0) return null
+          const { row, col } = cellOf(square)
+          const side = sideOf(square)
+          return (
+            <div key={`tokens-${square}`} aria-hidden="true" className="pointer-events-none relative z-20" style={{ gridRow: row + 1, gridColumn: col + 1 }}>
+              <span
+                className={cx(
+                  'absolute',
+                  side === 'corner' ? cx('grid gap-[0.2cqmin]', here.length > 1 ? 'grid-cols-2' : 'grid-cols-1', CORNER_SPOT[square]) : cx('flex', TOKEN_SPOT[side]),
+                )}
+              >
+                {here.map((h) => {
+                  const spot = spots[h.player.username]
+                  const active = h.player.username === turnName
+                  return (
+                    // Keyed by square: every step mounts the token afresh, which plays its hop.
+                    <span key={`${h.idx}:${square}`} className={cx(spot?.jump ? 'typhu-drop' : spot?.ms ? 'typhu-hop' : undefined)} style={{ animationDuration: spot?.ms ? `${spot.ms}ms` : undefined }}>
+                      <span
+                        className={cx('grid size-[3.3cqmin] place-items-center rounded-full text-[1.3cqmin] font-black shadow-[0_2px_4px_rgba(0,0,0,0.45)] ring-2 ring-white', active && 'typhu-active')}
+                        style={{ background: h.color, color: textOn(h.color), outline: active ? '2px solid #f5c842' : undefined }}
+                      >
+                        {h.badge}
+                      </span>
+                    </span>
+                  )
+                })}
+              </span>
+            </div>
+          )
+        })}
       </div>
     </div>
   )

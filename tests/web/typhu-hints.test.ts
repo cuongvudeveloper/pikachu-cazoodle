@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { createTyphuState } from '../../src/shared/games/typhu/engine'
 import { parseTyphuSettings } from '../../src/shared/games/typhu/settings'
-import { money, rentTag, rollRisk, setOf, totalChance } from '../../src/web/games/typhu/model'
+import { colorDistance, distinctColors, money, rentTag, rollRisk, setOf, totalChance } from '../../src/web/games/typhu/model'
 
 const fresh = () => createTyphuState(parseTyphuSettings({}), ['a', 'b'], 0, () => 0)
 
@@ -44,5 +44,18 @@ describe('Cờ tỷ phú hints', () => {
     const risk = rollRisk(state, 'a')
     expect(risk.chance).toBeCloseTo(totalChance(6))
     expect(risk.worst).toEqual({ square: 6, rent: 270, chance: totalChance(6) })
+  })
+})
+
+describe('distinctColors', () => {
+  it('keeps character colours that are far apart', () => {
+    expect(distinctColors(['#d7263d', '#3a86ff', '#15803d'])).toEqual(['#d7263d', '#3a86ff', '#15803d'])
+  })
+
+  it('swaps a colour that is close to an earlier player for a clear fallback', () => {
+    // Ronaldo red and Wonder Woman red are easy to mix up.
+    const out = distinctColors(['#d7263d', '#dc2626', null])
+    expect(out[0]).toBe('#d7263d')
+    for (let i = 0; i < out.length; i++) for (let j = i + 1; j < out.length; j++) expect(colorDistance(out[i], out[j])).toBeGreaterThanOrEqual(150)
   })
 })

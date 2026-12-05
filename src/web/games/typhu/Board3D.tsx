@@ -81,6 +81,17 @@ function wrapLines(ctx: CanvasRenderingContext2D, text: string, width: number): 
   return lines
 }
 
+/** Largest font (31px down to 16px) at which `text` wraps into lines that fit `width` x `height`. */
+function fitName(ctx: CanvasRenderingContext2D, text: string, width: number, height: number): { lines: string[]; size: number } {
+  let fit = { lines: [text], size: 16 }
+  for (let size = 31; size >= 16; size--) {
+    ctx.font = `bold ${size}px system-ui, sans-serif`
+    const lines = wrapLines(ctx, text, width)
+    fit = { lines, size }
+    if (lines.length * size * 1.05 <= height && lines.every((l) => ctx.measureText(l).width <= width)) break
+  }
+  return fit
+}
 
 const TINTS: Partial<Record<string, [string, string]>> = {
   chance: ['#fff4e3', '#fbd9ad'],
@@ -211,18 +222,23 @@ function drawSquare(ctx: CanvasRenderingContext2D, square: number, deed: TyphuDe
     ctx.textBaseline = 'middle'
     const icon = squareIcon(square)
     const price = isBuyable(sq) && !deed?.owner ? money(sq.price) : sq.kind === 'tax' ? money(sq.amount) : null
+    // owner rent replaces the price while the square is owned
+    const pill = rent ?? price
     if (icon) {
-      ctx.font = `${Math.round(Math.min(iw, ih) * 0.26)}px ${EMOJI_FONT}`
-      ctx.fillText(icon, cx, iy + ih * 0.2)
+      ctx.font = `${Math.round(Math.min(iw, ih) * 0.22)}px ${EMOJI_FONT}`
+      ctx.fillText(icon, cx, iy + ih * 0.16)
     }
+    // the name gets the whole space between the picture and the price, shrinking until it fits
+    const nameTop = icon ? iy + ih * 0.29 : iy + 6
+    const nameBottom = pill ? iy + ih * 0.85 - 20 : iy + ih - 6
+    const { lines, size } = fitName(ctx, sq.name, iw - 12, nameBottom - nameTop)
     ctx.fillStyle = '#1a2620'
-    ctx.font = 'bold 31px system-ui, sans-serif'
-    const lines = wrapLines(ctx, sq.name, iw - 10).slice(0, 2)
-    const nameY = iy + ih * (icon ? 0.52 : 0.42)
-    lines.forEach((line, i) => haloText(ctx, line, cx, nameY + (i - (lines.length - 1) / 2) * 32, iw - 6))
+    ctx.font = `bold ${size}px system-ui, sans-serif`
+    const nameY = (nameTop + nameBottom) / 2
+    const step = size * 1.05
+    lines.forEach((line, i) => haloText(ctx, line, cx, nameY + (i - (lines.length - 1) / 2) * step, iw - 6))
     // what the square costs: the price while unowned (or the tax), the current rent in the owner's colour
     const owner = deed?.owner ? colorOf(deed.owner) : null
-    const pill = rent ?? price
     if (pill) {
       ctx.font = `${rent ? 900 : 'bold'} 28px system-ui, sans-serif`
       const w = Math.min(iw - 6, ctx.measureText(pill).width + 24)
