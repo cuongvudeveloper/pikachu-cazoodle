@@ -16,6 +16,7 @@ import {
   provideQuestion,
   rankOlympia,
   REVEAL_MS,
+  subjectWishOf,
   type OlympiaGame,
 } from '../../../src/shared/games/olympia/engine'
 import type { DrawnQuestion, OlympiaAction, OlympiaState } from '../../../src/shared/games/olympia/types'
@@ -267,6 +268,92 @@ describe('Về đích', () => {
     g = act(g, 'solo', { type: 'pack', values: [20, 20, 20], star: null }, now)
     g = act(g, 'solo', { type: 'answer', text: WRONG }, now)
     expect(g.state.phase).toBe('reveal')
+  })
+})
+
+/** Runs the clock until the engine waits for a Khởi động or Về đích question (obstacles are served). */
+function toDraw(g: OlympiaGame): { g: OlympiaGame; now: number } {
+  let now = g.state.deadline
+  for (let i = 0; i < 400; i++) {
+    const need = needOf(g.state)
+    if (need === 'KD' || need === 'VD') return { g, now }
+    if (need === 'VCNV') {
+      g = provideObstacle(g, [1, 2, 3, 4].map((row) => ({ ...question(), row })), now)
+      continue
+    }
+    now = g.state.deadline + GRACE_MS
+    g = advanceOnTimeout(g, T, now)
+  }
+  throw new Error(`no draw after ${g.state.round}/${g.state.phase}`)
+}
+
+/** Serves the next Khởi động or Về đích questions with these subjects. */
+function serve(g: OlympiaGame, ...subjects: string[]): OlympiaGame {
+  for (const subject of subjects) {
+    const next = toDraw(g)
+    g = provideQuestion(next.g, { ...question(), subject }, T, next.now)
+  }
+  return g
+}
+
+const wishAfter = (g: OlympiaGame) => subjectWishOf(toDraw(g).g.state)
+const SIX = ['Math', 'History', 'Biology', 'Physics', 'English', 'Literature']
+
+describe('subjects in the individual rounds', () => {
+  const three = () => createOlympiaGame(['an', 'binh', 'chi'], 0)
+
+  it('asks the first contestant to steer clear of the subjects they already had', () => {
+    expect(wishAfter(three())).toEqual({ taken: [], wanted: [] })
+    expect(wishAfter(serve(three(), 'Math', 'History'))).toEqual({ taken: ['Math', 'History'], wanted: [] })
+  })
+
+  it('asks later contestants for the same set of subjects', () => {
+    let g = serve(three(), ...SIX)
+    expect(wishAfter(g)).toEqual({ taken: [], wanted: SIX })
+    g = serve(g, 'Physics', 'Math')
+    expect(wishAfter(g)).toEqual({ taken: ['Physics', 'Math'], wanted: ['History', 'Biology', 'English', 'Literature'] })
+  })
+
+  it('keeps the set of the round when a contestant is given a subject outside it', () => {
+    const g = serve(three(), ...SIX, 'Chemistry', 'Math', 'History', 'Biology', 'Physics', 'English')
+    expect(wishAfter(g)).toEqual({ taken: [], wanted: SIX })
+  })
+
+  it('lets the next contestant complete a set the first one left unfinished', () => {
+    let g = serve(three(), 'Math', 'History')
+    const now = g.state.deadline - 1
+    g = dropOlympiaPlayer(g, 'an', now)
+    expect(wishAfter(g)).toEqual({ taken: [], wanted: ['Math', 'History'] })
+    g = serve(g, 'History', 'Math')
+    expect(wishAfter(g)).toEqual({ taken: ['History', 'Math'], wanted: [] })
+    g = serve(g, 'Biology', 'Physics', 'English', 'Literature')
+    expect(wishAfter(g)).toEqual({ taken: [], wanted: ['Math', 'History', 'Biology', 'Physics', 'English', 'Literature'] })
+  })
+
+  it('leaves the shared rounds free', () => {
+    const g = until(three(), (s) => s.round === 'KD2' && s.phase === 'buzz')
+    expect(subjectWishOf(g.state)).toEqual({ taken: [], wanted: [] })
+    const next = serve(g, 'Math')
+    expect(subjectWishOf(next.state)).toEqual({ taken: [], wanted: [] })
+  })
+
+  it('starts a new set of three in Về đích', () => {
+    let g = until(three(), (s) => s.round === 'VD' && s.phase === 'intro')
+    expect(wishAfter(g)).toEqual({ taken: [], wanted: [] })
+    g = serve(g, 'Math', 'History', 'Biology')
+    expect(wishAfter(g)).toEqual({ taken: [], wanted: ['Math', 'History', 'Biology'] })
+    expect(wishAfter(serve(g, 'Biology'))).toEqual({ taken: ['Biology'], wanted: ['Math', 'History'] })
+  })
+
+  it('carries on a match saved without subjects, and refuses malformed ones', () => {
+    const g = serve(three(), 'Math')
+    const saved: OlympiaState = JSON.parse(JSON.stringify(g.state)) as OlympiaState
+    delete saved.turnSubjects
+    expect(isOlympiaState(saved)).toBe(true)
+    expect(subjectWishOf(saved)).toEqual({ taken: [], wanted: [] })
+    expect(subjectWishOf(serve({ state: saved, secret: g.secret }, 'History').state)).toEqual({ taken: ['History'], wanted: [] })
+    expect(isOlympiaState({ ...saved, turnSubjects: 'Math' })).toBe(false)
+    expect(isOlympiaState({ ...saved, turnSubjects: [null] })).toBe(false)
   })
 })
 

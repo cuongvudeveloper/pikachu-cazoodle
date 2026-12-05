@@ -47,6 +47,7 @@ npx wrangler secret put TURN_KEY_API_TOKEN
 | `npm run check` | typecheck + lint + test + build. |
 | `npm run db:migrate:local` / `db:migrate:remote` | Apply D1 migrations. |
 | `npm run db:seed:olympia:local` / `db:seed:olympia:remote` | Load the Olympia question bank (idempotent). |
+| `npm run db:hash:olympia:local` / `db:hash:olympia:remote` | Hash the questions already in the database, for de-duplication. |
 
 ## Production (manual — nothing in this repo deploys automatically)
 

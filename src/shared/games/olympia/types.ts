@@ -102,6 +102,8 @@ export interface OlympiaState {
   starAt: number | null
   /** Question ids already drawn in this match. */
   used: number[]
+  /** KD1/VD: subjects each contestant (by seat index) was asked in this round. Absent in older saves. */
+  turnSubjects?: string[][]
 }
 
 /** Server-only data stored in rooms.secret_json. */
@@ -131,6 +133,14 @@ export interface DrawnQuestion {
   accepted?: string
   /** Raw required_keywords: ";"-separated groups of "|"-separated alternatives; may be empty. */
   keywords?: string
+}
+
+/** The subjects a Khởi động or Về đích draw should steer around (see subjectWishOf). */
+export interface SubjectWish {
+  /** Already asked to the contestant on stage in this round: to be avoided. */
+  taken: string[]
+  /** Asked to others in this round and not yet to this contestant: to be preferred. */
+  wanted: string[]
 }
 
 /** What the engine needs from the question bank before it can continue. */

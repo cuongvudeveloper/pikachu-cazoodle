@@ -9,7 +9,7 @@ describe('schema', () => {
   it('migrations applied on an empty database with the expected tables and no seeded users', async () => {
     const tables = await env.DB.prepare("SELECT name FROM sqlite_master WHERE type='table'").all<{ name: string }>()
     const names = tables.results.map((t) => t.name)
-    for (const t of ['games', 'users', 'sessions', 'rooms', 'room_members', 'chat_messages', 'matches', 'match_participants', 'user_game_stats', 'rate_limits', 'olympia_questions']) {
+    for (const t of ['games', 'users', 'sessions', 'rooms', 'room_members', 'chat_messages', 'matches', 'match_participants', 'user_game_stats', 'rate_limits', 'olympia_questions', 'olympia_seen']) {
       expect(names).toContain(t)
     }
     const games = await env.DB.prepare('SELECT id FROM games ORDER BY id').all<{ id: string }>()
