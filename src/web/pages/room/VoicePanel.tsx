@@ -21,6 +21,7 @@ export function MicToggle({ voice, className, size = 'md' }: { voice: VoiceContr
 export function VoicePanel({ voice, members, myUserId, className }: { voice: VoiceControls; members: RoomMember[]; myUserId: number | null; className?: string }) {
   const byId = new Map(members.map((m) => [m.user.id, m.user]))
   const people = voice.participants.filter((p) => byId.has(p.userId))
+  const anyBlocked = people.some((p) => p.userId !== myUserId && !voice.connected.has(p.userId) && voice.issues.get(p.userId) === 'blocked')
 
   return (
     <section aria-label="Trò chuyện thoại" className={cx('rounded-card border border-ink-700 bg-ink-850', className)}>
@@ -49,6 +50,16 @@ export function VoicePanel({ voice, members, myUserId, className }: { voice: Voi
           Không mở được micro (chưa cho phép hoặc không có thiết bị). Bạn vẫn nghe được mọi người.
         </p>
       )}
+      {voice.joined && voice.stunOk === false && (
+        <p role="status" className="border-t border-ink-700 px-4 py-2 text-xs text-amber-400">
+          Mạng của bạn chặn kết nối thoại trực tiếp (không lấy được địa chỉ STUN). Thử đổi sang mạng khác, ví dụ 4G.
+        </p>
+      )}
+      {voice.joined && voice.stunOk !== false && anyBlocked && (
+        <p role="status" className="border-t border-ink-700 px-4 py-2 text-xs text-amber-400">
+          Đã trao đổi tín hiệu nhưng mạng giữa hai bên chặn kết nối trực tiếp (NAT/tường lửa).
+        </p>
+      )}
       {voice.joined && (
         <ul className="max-h-40 space-y-1 overflow-y-auto border-t border-ink-700 px-2 py-2">
           {people.length === 0 && <li className="px-2 py-1 text-xs text-paper-400">Đang kết nối…</li>}
@@ -57,12 +68,17 @@ export function VoicePanel({ voice, members, myUserId, className }: { voice: Voi
             const me = p.userId === myUserId
             const mutedByMe = voice.mutedPeers.has(p.userId)
             const linking = !me && !voice.connected.has(p.userId)
+            const issue = linking ? voice.issues.get(p.userId) : undefined
             return (
               <li key={p.userId} className="flex items-center gap-2 rounded-control px-2 py-1">
                 <Avatar user={user} size="sm" />
                 <span className="min-w-0 flex-1 truncate text-sm text-paper-100">
                   {me ? 'Bạn' : user.displayName}
-                  {linking && <span className="ml-1.5 text-xs text-paper-400">đang kết nối…</span>}
+                  {linking && (
+                    <span className={cx('ml-1.5 text-xs', issue ? 'text-amber-400' : 'text-paper-400')}>
+                      {issue === 'blocked' ? 'mạng chặn, đang thử lại…' : issue === 'no_answer' ? 'không nhận được phản hồi, đang thử lại…' : 'đang kết nối…'}
+                    </span>
+                  )}
                 </span>
                 {p.micOn ? (
                   <MicIcon size={16} className="text-paper-300" aria-label="Đang bật mic" role="img" aria-hidden={false} />

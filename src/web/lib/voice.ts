@@ -16,9 +16,16 @@ const MAX_BACKOFF_MS = 8000
 /** Longest wait for ICE gathering before sending what was gathered. */
 const ICE_WAIT_MS = 2500
 /** A peer that has not been connected for this long is renegotiated (by its offerer). */
-const RECONNECT_MS = 15_000
+const RECONNECT_MS = 20_000
 
 export type VoiceEndReason = 'not_member' | 'room_finished' | 'not_found'
+
+/**
+ * Why a link to a peer is not up, kept across rebuilds until it connects:
+ * - no_answer: the offer/answer exchange never completed (signalling problem);
+ * - blocked: both descriptions were exchanged but no network path was found (NAT/firewall, needs TURN).
+ */
+export type VoicePeerIssue = 'no_answer' | 'blocked'
 
 export interface VoiceSnapshot {
   participants: VoiceParticipant[]
@@ -27,6 +34,10 @@ export interface VoiceSnapshot {
   micBlocked: boolean
   /** Peers whose audio connection is up. */
   connected: ReadonlySet<number>
+  /** Diagnosis for peers whose last attempt failed. */
+  issues: ReadonlyMap<number, VoicePeerIssue>
+  /** false once ICE gathering found no public (STUN) address for this device: its network blocks STUN. */
+  stunOk: boolean | null
 }
 
 interface Peer {
@@ -69,6 +80,8 @@ export class VoiceSession {
   private micOn = false
   private micBlocked = false
   private readonly peers = new Map<number, Peer>()
+  private readonly issues = new Map<number, VoicePeerIssue>()
+  private stunOk: boolean | null = null
   private outbox: VoiceOutgoingSignal[] = []
   private after = 0
   private participants: VoiceParticipant[] = []
@@ -115,7 +128,7 @@ export class VoiceSession {
     for (const p of this.peers.values()) if (p.downSince === null) connected.add(p.userId)
     // The server echoes the mic state one sync later: show the local choice at once.
     const participants = this.participants.map((p) => (p.userId === this.myId ? { ...p, micOn: this.micOn } : p))
-    return { participants, micOn: this.micOn, micBlocked: this.micBlocked, connected }
+    return { participants, micOn: this.micOn, micBlocked: this.micBlocked, connected, issues: new Map(this.issues), stunOk: this.stunOk }
   }
 
   async setMic(on: boolean): Promise<void> {
@@ -219,6 +232,7 @@ export class VoiceSession {
       const p = others.get(peer.userId)
       if (!p || p.joinedAt !== peer.session) this.closePeer(peer.userId)
     }
+    for (const id of [...this.issues.keys()]) if (!others.has(id)) this.issues.delete(id)
 
     for (const s of res.signals) {
       this.after = Math.max(this.after, s.id)
@@ -243,10 +257,10 @@ export class VoiceSession {
       const peer = this.peers.get(p.userId)
       const stuck = peer !== undefined && (peer.pc.connectionState === 'failed' || (peer.downSince !== null && now - peer.downSince > RECONNECT_MS))
       if (this.myId < p.userId) {
-        if (stuck) this.closePeer(p.userId)
+        if (stuck) this.giveUp(peer)
         if (!peer || stuck) void this.offer(p)
       } else if (peer && peer.pc.connectionState === 'failed') {
-        this.closePeer(p.userId) // its offerer sends a fresh offer
+        this.giveUp(peer) // its offerer sends a fresh offer
       }
     }
   }
@@ -264,10 +278,24 @@ export class VoiceSession {
       audio.srcObject = e.streams[0] ?? new MediaStream([e.track])
       void audio.play().catch(() => undefined)
     }
+    pc.onicecandidate = (e) => {
+      const type = e.candidate?.type
+      if (type === 'srflx' || type === 'relay') this.stunOk = true
+    }
+    pc.onicegatheringstatechange = () => {
+      if (pc.iceGatheringState === 'complete' && this.stunOk === null) {
+        this.stunOk = false
+        console.warn('[voice] no public (STUN) address gathered: this network blocks STUN, direct links will likely fail')
+        this.onChange()
+      }
+    }
     pc.onconnectionstatechange = () => {
       if (this.peers.get(p.userId) !== peer) return
-      if (pc.connectionState === 'connected') peer.downSince = null
-      else if (peer.downSince === null) peer.downSince = Date.now()
+      if (pc.connectionState === 'connected') {
+        peer.downSince = null
+        this.issues.delete(p.userId)
+      } else if (peer.downSince === null) peer.downSince = Date.now()
+      if (pc.connectionState === 'failed') this.diagnose(peer)
       this.onChange()
       if (pc.connectionState === 'failed') this.kick()
     }
@@ -318,12 +346,39 @@ export class VoiceSession {
     this.kick()
   }
 
+  /** Records why the link to this peer is not up (shown until it connects). */
+  private diagnose(peer: Peer): void {
+    const exchanged = peer.pc.signalingState === 'stable' && peer.pc.remoteDescription !== null
+    const issue: VoicePeerIssue = exchanged ? 'blocked' : 'no_answer'
+    if (this.issues.get(peer.userId) !== issue) {
+      const remoteSdp = peer.pc.remoteDescription?.sdp ?? ''
+      console.warn('[voice] link to user', peer.userId, 'not up:', issue, {
+        role: peer.role,
+        signalingState: peer.pc.signalingState,
+        iceConnectionState: peer.pc.iceConnectionState,
+        localStun: this.stunOk,
+        remoteCandidates: [...new Set([...remoteSdp.matchAll(/ typ (\w+)/g)].map((m) => m[1]))],
+      })
+    }
+    this.issues.set(peer.userId, issue)
+  }
+
+  /** Closes a link that is stuck or failed, keeping its diagnosis. */
+  private giveUp(peer: Peer | undefined): void {
+    if (!peer) return
+    this.diagnose(peer)
+    this.closePeer(peer.userId)
+    this.onChange()
+  }
+
   private closePeer(userId: number): void {
     const peer = this.peers.get(userId)
     if (!peer) return
     this.peers.delete(userId)
     peer.pc.ontrack = null
     peer.pc.onconnectionstatechange = null
+    peer.pc.onicecandidate = null
+    peer.pc.onicegatheringstatechange = null
     peer.pc.close()
     peer.audio.srcObject = null
     peer.audio.remove()
@@ -343,7 +398,7 @@ export interface VoiceControls extends VoiceSnapshot {
   togglePeer: (userId: number) => void
 }
 
-const EMPTY: VoiceSnapshot = { participants: [], micOn: false, micBlocked: false, connected: new Set() }
+const EMPTY: VoiceSnapshot = { participants: [], micOn: false, micBlocked: false, connected: new Set(), issues: new Map(), stunOk: null }
 
 /**
  * Voice for one room page. `enabled` is false for visitors and once the room is finished: an open
