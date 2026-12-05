@@ -21,7 +21,7 @@ import { CharacterFigure } from '../ludo/three/Figures'
 import { Bx, Co, isLowPower } from '../ludo/three/parts'
 import { AdaptiveQuality, canvasDpr, shadowSize } from '../ludo/three/perf'
 import { Atmosphere, BRASS, Dust, Lights, glowTexture, sceneryMaterials } from '../ludo/three/Scenery'
-import { cardText, cellOf, money, sideOf, squareIcon, type PlayerInfo } from './model'
+import { cardText, cellOf, money, rentTag, sideOf, squareIcon, textOn, type PlayerInfo } from './model'
 import type { ShownSpot } from './playback'
 
 export interface Board3DProps {
@@ -166,8 +166,8 @@ function drawCorner(ctx: CanvasRenderingContext2D, square: number, x: number, y:
   ctx.fillText(sub, cx, y + PX * 0.86, PX - 16)
 }
 
-/** One square of the playing surface: background, colour band, picture, name, price, owner. */
-function drawSquare(ctx: CanvasRenderingContext2D, square: number, deed: TyphuDeed | null, colorOf: (owner: string) => string): void {
+/** One square of the playing surface: background, colour band, picture, name, price or the owner's rent. */
+function drawSquare(ctx: CanvasRenderingContext2D, square: number, deed: TyphuDeed | null, rent: string | null, colorOf: (owner: string) => string): void {
   const sq = BOARD[square]
   const { row, col } = cellOf(square)
   const x = col * PX
@@ -212,46 +212,32 @@ function drawSquare(ctx: CanvasRenderingContext2D, square: number, deed: TyphuDe
     const icon = squareIcon(square)
     const price = isBuyable(sq) && !deed?.owner ? money(sq.price) : sq.kind === 'tax' ? money(sq.amount) : null
     if (icon) {
-      ctx.font = `${Math.round(Math.min(iw, ih) * 0.3)}px ${EMOJI_FONT}`
-      ctx.fillText(icon, cx, iy + ih * 0.25)
+      ctx.font = `${Math.round(Math.min(iw, ih) * 0.26)}px ${EMOJI_FONT}`
+      ctx.fillText(icon, cx, iy + ih * 0.2)
     }
     ctx.fillStyle = '#1a2620'
-    ctx.font = 'bold 25px system-ui, sans-serif'
-    const lines = wrapLines(ctx, sq.name, iw - 12).slice(0, 2)
-    const nameY = iy + ih * (icon ? 0.57 : 0.45)
-    lines.forEach((line, i) => haloText(ctx, line, cx, nameY + (i - (lines.length - 1) / 2) * 27, iw - 8))
-    if (price) {
-      ctx.font = 'bold 22px system-ui, sans-serif'
-      const w = Math.min(iw - 10, ctx.measureText(price).width + 22)
-      ctx.fillStyle = 'rgba(29,42,34,0.12)'
-      roundRect(ctx, cx - w / 2, iy + ih * 0.86 - 15, w, 30, 15)
+    ctx.font = 'bold 31px system-ui, sans-serif'
+    const lines = wrapLines(ctx, sq.name, iw - 10).slice(0, 2)
+    const nameY = iy + ih * (icon ? 0.52 : 0.42)
+    lines.forEach((line, i) => haloText(ctx, line, cx, nameY + (i - (lines.length - 1) / 2) * 32, iw - 6))
+    // what the square costs: the price while unowned (or the tax), the current rent in the owner's colour
+    const owner = deed?.owner ? colorOf(deed.owner) : null
+    const pill = rent ?? price
+    if (pill) {
+      ctx.font = `${rent ? 900 : 'bold'} 28px system-ui, sans-serif`
+      const w = Math.min(iw - 6, ctx.measureText(pill).width + 24)
+      ctx.fillStyle = rent && owner ? owner : 'rgba(29,42,34,0.12)'
+      roundRect(ctx, cx - w / 2, iy + ih * 0.85 - 18, w, 36, 18)
       ctx.fill()
-      ctx.fillStyle = sq.kind === 'tax' ? '#8a2b1d' : '#5a4a20'
-      ctx.fillText(price, cx, iy + ih * 0.86, iw - 14)
+      ctx.fillStyle = rent && owner ? textOn(owner) : sq.kind === 'tax' ? '#8a2b1d' : '#5a4a20'
+      ctx.fillText(pill, cx, iy + ih * 0.85 + 1, iw - 12)
     }
   }
   if (deed?.owner) {
-    // owner frame plus a coloured tag in the outer corner
-    const c = colorOf(deed.owner)
-    ctx.strokeStyle = c
-    ctx.lineWidth = 8
+    // owner frame
+    ctx.strokeStyle = colorOf(deed.owner)
+    ctx.lineWidth = 9
     ctx.strokeRect(x + 7, y + 7, PX - 14, PX - 14)
-    const t = PX * 0.34
-    const corners: Record<string, [number, number, number, number, number, number]> = {
-      bottom: [x + PX - 3, y + PX - 3, x + PX - 3 - t, y + PX - 3, x + PX - 3, y + PX - 3 - t],
-      top: [x + 3, y + 3, x + 3 + t, y + 3, x + 3, y + 3 + t],
-      left: [x + 3, y + PX - 3, x + 3 + t, y + PX - 3, x + 3, y + PX - 3 - t],
-      right: [x + PX - 3, y + 3, x + PX - 3 - t, y + 3, x + PX - 3, y + 3 + t],
-    }
-    const tri = corners[side]
-    if (tri) {
-      ctx.fillStyle = c
-      ctx.beginPath()
-      ctx.moveTo(tri[0], tri[1])
-      ctx.lineTo(tri[2], tri[3])
-      ctx.lineTo(tri[4], tri[5])
-      ctx.fill()
-    }
   }
   if (deed?.mortgaged) {
     ctx.fillStyle = 'rgba(10, 12, 20, 0.55)'
@@ -293,7 +279,7 @@ function drawCardSpots(ctx: CanvasRenderingContext2D): void {
   }
 }
 
-function drawBoard(deeds: ReadonlyArray<TyphuDeed | null>, colorOf: (owner: string) => string): CanvasTexture {
+function drawBoard(state: TyphuState, colorOf: (owner: string) => string): CanvasTexture {
   const canvas = document.createElement('canvas')
   canvas.width = canvas.height = TEX
   const ctx = canvas.getContext('2d')
@@ -320,7 +306,7 @@ function drawBoard(deeds: ReadonlyArray<TyphuDeed | null>, colorOf: (owner: stri
     ctx.fillStyle = '#c0392b'
     ctx.fillText('CỜ TỶ PHÚ', 0, 0)
     ctx.restore()
-    BOARD.forEach((sq, square) => drawSquare(ctx, square, deeds[square], colorOf))
+    BOARD.forEach((_, square) => drawSquare(ctx, square, state.deeds[square] ?? null, rentTag(state, square), colorOf))
     drawCardSpots(ctx)
   }
   const tex = new CanvasTexture(canvas)
@@ -370,7 +356,7 @@ function Frame({ theme }: { theme: SceneTheme }) {
 function Surface({ state, infos, onSelect }: { state: TyphuState; infos: PlayerInfo[]; onSelect: (square: number) => void }) {
   const key = JSON.stringify(state.deeds) + infos.map((i) => i.color).join()
   const texture = useMemo(
-    () => drawBoard(state.deeds, (owner) => infos.find((i) => i.player.username === owner)?.color ?? '#888888'),
+    () => drawBoard(state, (owner) => infos.find((i) => i.player.username === owner)?.color ?? '#888888'),
     // eslint-disable-next-line react-hooks/exhaustive-deps -- redrawn only when the deeds or colours change
     [key],
   )
@@ -791,7 +777,8 @@ function CameraRig({ reducedMotion }: { reducedMotion: boolean }) {
     const aspect = size.width / Math.max(1, size.height)
     const tan = Math.tan((38 * Math.PI) / 360)
     const dist = Math.max(11, Math.max(7.8 / (tan * aspect), 8.6 / tan) * 1.08)
-    const dir = new Vector3(0, 0.82, 0.57).normalize()
+    // steep enough that the far row of squares stays readable, with a little tilt for depth
+    const dir = new Vector3(0, 0.9, 0.44).normalize()
     camera.position.copy(dir.multiplyScalar(dist)).add(new Vector3(0, 0, 0.5))
     controls.current?.update()
   }, [camera, size.width, size.height])

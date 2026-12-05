@@ -17,22 +17,22 @@ export const PANEL = 'rounded-2xl border border-[#2f8f5f]/50 bg-[#062a1c]/90 p-3
 /** Centre of the 2D board: the tumbling dice, the latest card (flips in) and the pot. */
 export function BoardCenter({ state, settings, nameOf, spins, cards }: { state: TyphuState; settings: TyphuSettings; nameOf: (u: string) => string; spins: number; cards: number }) {
   return (
-    <div className="flex max-w-[80%] flex-col items-center gap-[1.5vmin] text-center text-[#0f3d2a]">
-      <span className="font-display text-[clamp(14px,3.4vmin,40px)] font-black tracking-wide text-[#c0392b] [text-shadow:2px_2px_0_rgba(15,61,42,0.25)]">CỜ TỶ PHÚ</span>
+    <div className="flex max-w-[80%] flex-col items-center gap-[1.8cqmin] text-center text-[#0f3d2a]">
+      <span className="font-display text-[4cqmin] font-black tracking-wide text-[#c0392b] [text-shadow:2px_2px_0_rgba(15,61,42,0.25)]">CỜ TỶ PHÚ</span>
       <div className="flex gap-3" role="group" aria-label={state.dice ? `Xúc xắc ${state.dice[0]} và ${state.dice[1]}` : 'Xúc xắc chưa gieo'}>
         <Dice value={state.dice?.[0] ?? null} spins={spins} />
         <Dice value={state.dice?.[1] ?? null} spins={spins} second />
       </div>
       {state.lastCard && (
-        <div key={cards} className="typhu-card-in rounded-lg border-2 border-[#0f3d2a]/40 bg-white/85 px-3 py-2 text-[clamp(9px,1.5vmin,15px)] shadow-lg">
+        <div key={cards} className="typhu-card-in rounded-lg border-2 border-[#0f3d2a]/40 bg-white/85 px-[2cqmin] py-[1.2cqmin] text-[2.1cqmin] shadow-lg">
           <p className="font-bold" style={{ color: state.lastCard.deck === 'chance' ? '#b85d0f' : '#1f5fbf' }}>
             {DECK_NAMES[state.lastCard.deck]} · {nameOf(state.lastCard.user)}
           </p>
           <p>{cardText(state.lastCard.deck, state.lastCard.card)}</p>
         </div>
       )}
-      {settings.freeParking && <p className="text-[clamp(9px,1.4vmin,14px)] font-semibold">Hũ Bãi đỗ xe: {money(state.pot)}</p>}
-      <p className="text-[clamp(8px,1.2vmin,12px)] text-[#2b4a39]">
+      {settings.freeParking && <p className="text-[1.9cqmin] font-semibold">Hũ Bãi đỗ xe: {money(state.pot)}</p>}
+      <p className="text-[1.6cqmin] text-[#2b4a39]">
         Ngân hàng còn {state.housesLeft} nhà · {state.hotelsLeft} khách sạn
       </p>
     </div>

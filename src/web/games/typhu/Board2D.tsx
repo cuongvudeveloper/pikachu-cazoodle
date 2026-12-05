@@ -1,14 +1,14 @@
 // 2D Cờ tỷ phú board: an 11x11 CSS grid in a wooden, brass-lined frame like the Ludo board. Every
 // square is a button that opens its details; the centre shows whatever the match passes (dice,
 // last card, pot) over a felt with the title ribbon and the two card spots. The four corners have
-// their own artwork, owned squares carry the owner's corner tag, and houses are little house
+// their own artwork, owned squares get the owner's frame and a rent pill, and houses are little house
 // shapes. Tokens are drawn at their displayed square (`spots`, see ./playback) and hop in on every
 // step; houses pop up when built (keyframes in ./Fx).
 import { memo, type CSSProperties, type ReactNode } from 'react'
 import { BOARD, GROUP_COLORS, isBuyable } from '../../../shared/games/typhu/board'
 import type { TyphuState } from '../../../shared/games/typhu/types'
 import { cx } from '../../lib/cx'
-import { cellOf, money, sideOf, squareIcon, textOn, type PlayerInfo } from './model'
+import { cellOf, money, rentTag, sideOf, squareIcon, textOn, type PlayerInfo } from './model'
 import type { ShownSpot } from './playback'
 
 type Edge = 'bottom' | 'top' | 'left' | 'right'
@@ -40,12 +40,13 @@ const BUILD_ROW: Record<Edge, string> = {
   left: 'inset-y-0 right-0 w-[24%] flex-col',
   right: 'inset-y-0 left-0 w-[24%] flex-col',
 }
-/** The owner tag: a triangle in the outer corner of the square, away from the band. */
-const TAG: Record<Edge, string> = {
-  bottom: 'bottom-0 right-0 [clip-path:polygon(100%_0,100%_100%,0_100%)]',
-  top: 'top-0 left-0 [clip-path:polygon(0_0,100%_0,0_100%)]',
-  left: 'bottom-0 left-0 [clip-path:polygon(0_0,100%_100%,0_100%)]',
-  right: 'top-0 right-0 [clip-path:polygon(0_0,100%_0,100%_100%)]',
+/** Tokens stand on the outer edge of their square, away from the band and the name. */
+const TOKEN_ROW: Record<Edge | 'corner', string> = {
+  bottom: 'inset-x-0 bottom-[3%] justify-center -space-x-[0.8cqmin]',
+  top: 'inset-x-0 top-[3%] justify-center -space-x-[0.8cqmin]',
+  left: 'inset-y-0 left-[3%] flex-col justify-center -space-y-[0.8cqmin]',
+  right: 'inset-y-0 right-[3%] flex-col justify-center -space-y-[0.8cqmin]',
+  corner: 'inset-0 items-center justify-center -space-x-[0.8cqmin]',
 }
 
 const PAPER = 'linear-gradient(135deg, #fffaf0 0%, #f4ecd6 100%)'
@@ -57,9 +58,11 @@ const TINT: Partial<Record<string, string>> = {
   utility: 'linear-gradient(135deg, #f3fbf4 0%, #d5ecd9 100%)',
 }
 
+// Text sizes are in container units of the board grid (cqmin), so they grow with the board itself
+// rather than with the window: a square is about 9cqmin wide.
 /** Square names: bold with a light halo so they stay readable over the picture and tints. */
-const SMALL = 'text-[clamp(6px,1vmin,12px)] [text-shadow:0_0_2px_#fffaf0,0_0_3px_#fffaf0]'
-const TINY = 'text-[clamp(5px,0.8vmin,10px)]'
+const SMALL = 'text-[1.4cqmin] [text-shadow:0_0_2px_#fffaf0,0_0_3px_#fffaf0]'
+const TINY = 'text-[1.15cqmin]'
 
 /** Artwork of the four corner squares. */
 function Corner({ square }: { square: number }) {
@@ -67,8 +70,8 @@ function Corner({ square }: { square: number }) {
     return (
       <span className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center gap-[4%] bg-[radial-gradient(circle_at_30%_30%,#fff6e0,#f6d9a6)] text-center">
         <span className={cx('font-semibold text-[#7a4a12]', TINY)}>Nhận {money(200)}</span>
-        <span className="font-display text-[clamp(8px,1.6vmin,18px)] font-black leading-none tracking-tight text-[#c0392b] [text-shadow:1px_1px_0_#fff]">XUẤT PHÁT</span>
-        <span aria-hidden="true" className="text-[clamp(14px,3.2vmin,36px)] font-black leading-none text-[#c0392b]">
+        <span className="font-display text-[1.9cqmin] font-black leading-none tracking-tight text-[#c0392b] [text-shadow:1px_1px_0_#fff]">XUẤT PHÁT</span>
+        <span aria-hidden="true" className="text-[3.6cqmin] font-black leading-none text-[#c0392b]">
           ←
         </span>
       </span>
@@ -82,7 +85,7 @@ function Corner({ square }: { square: number }) {
           className="absolute right-0 top-0 grid h-[66%] w-[66%] place-items-center border-b-2 border-l-2 border-[#3d2a1a] bg-[#f08a24]"
           style={{ backgroundImage: 'repeating-linear-gradient(90deg, transparent 0 14%, rgba(40,26,14,0.85) 14% 19%)' }}
         >
-          <span className="rounded bg-[#fff6e0]/90 px-[6%] font-display text-[clamp(7px,1.3vmin,15px)] font-black text-[#3d2a1a]">NHÀ TÙ</span>
+          <span className="rounded bg-[#fff6e0]/90 px-[6%] font-display text-[1.6cqmin] font-black text-[#3d2a1a]">NHÀ TÙ</span>
         </span>
         <span className={cx('absolute bottom-[4%] left-[6%] font-semibold text-[#5a3410]', TINY)}>Thăm tù</span>
       </span>
@@ -91,20 +94,20 @@ function Corner({ square }: { square: number }) {
   if (square === 20) {
     return (
       <span className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center gap-[3%] bg-[radial-gradient(circle_at_50%_40%,#ffffff,#f3d9d6)] text-center">
-        <span aria-hidden="true" className="text-[clamp(14px,3vmin,34px)] leading-none">
+        <span aria-hidden="true" className="text-[3.4cqmin] leading-none">
           🚗
         </span>
-        <span className="font-display text-[clamp(7px,1.35vmin,16px)] font-black leading-none text-[#c0392b]">BÃI ĐỖ XE</span>
+        <span className="font-display text-[1.6cqmin] font-black leading-none text-[#c0392b]">BÃI ĐỖ XE</span>
         <span className={cx('font-semibold text-[#7a2a22]', TINY)}>Nghỉ chân</span>
       </span>
     )
   }
   return (
     <span className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center gap-[3%] bg-[radial-gradient(circle_at_50%_40%,#ffffff,#cfe0fb)] text-center">
-      <span aria-hidden="true" className="text-[clamp(14px,3vmin,34px)] leading-none">
+      <span aria-hidden="true" className="text-[3.4cqmin] leading-none">
         👮
       </span>
-      <span className="font-display text-[clamp(7px,1.35vmin,16px)] font-black leading-none text-[#1f4fa0]">VÀO TÙ</span>
+      <span className="font-display text-[1.6cqmin] font-black leading-none text-[#1f4fa0]">VÀO TÙ</span>
       <span className={cx('font-semibold text-[#1f3a6a]', TINY)}>Đi thẳng vào tù</span>
     </span>
   )
@@ -114,7 +117,7 @@ function Corner({ square }: { square: number }) {
 function Building({ hotel = false }: { hotel?: boolean }) {
   return (
     <span
-      className={cx('typhu-pop block', hotel ? 'h-[clamp(6px,1.1vmin,12px)] w-[clamp(11px,2vmin,22px)] bg-[#c0392b]' : 'size-[clamp(5px,0.95vmin,10px)] bg-[#1f9d55]')}
+      className={cx('typhu-pop block', hotel ? 'h-[1.3cqmin] w-[2.4cqmin] bg-[#c0392b]' : 'size-[1.15cqmin] bg-[#1f9d55]')}
       style={{ clipPath: 'polygon(50% 0, 100% 40%, 100% 100%, 0 100%, 0 40%)', boxShadow: 'inset 0 -2px 0 rgba(0,0,0,0.25)' }}
     />
   )
@@ -122,7 +125,7 @@ function Building({ hotel = false }: { hotel?: boolean }) {
 
 /** Centre felt: a fine diamond weave, the diagonal ribbon and the two card spots. */
 function CentreArt() {
-  const spot = 'absolute grid h-[17%] w-[27%] place-items-center rounded-lg border-2 border-dashed text-[clamp(7px,1.3vmin,15px)] font-black tracking-wide'
+  const spot = 'absolute grid h-[17%] w-[27%] place-items-center rounded-lg border-2 border-dashed text-[1.6cqmin] font-black tracking-wide'
   return (
     <span aria-hidden="true" className="pointer-events-none absolute inset-0 overflow-hidden">
       <span
@@ -151,7 +154,7 @@ export const Board2D = memo(function Board2D({ state, infos, spots, selected, on
   const squareOf = (i: PlayerInfo) => spots[i.player.username]?.square ?? i.player.position
   return (
     <div className="typhu-frame aspect-square h-full max-h-full w-auto max-w-full">
-      <div className="grid h-full w-full grid-cols-11 grid-rows-11 gap-px bg-[#2b3a2f]">
+      <div className="grid h-full w-full grid-cols-11 grid-rows-11 gap-px bg-[#2b3a2f] [container-type:size]">
         {BOARD.map((sq, square) => {
           const { row, col } = cellOf(square)
           const deed = state.deeds[square]
@@ -161,6 +164,7 @@ export const Board2D = memo(function Board2D({ state, infos, spots, selected, on
           const here = infos.filter((i) => !i.player.bankrupt && squareOf(i) === square)
           const group = sq.kind === 'lot' ? GROUP_COLORS[sq.group] : null
           const price = isBuyable(sq) && !deed?.owner ? money(sq.price) : sq.kind === 'tax' ? money(sq.amount) : null
+          const rent = owner ? rentTag(state, square) : null
           const icon = squareIcon(square)
           const cellStyle: CSSProperties = { gridRow: row + 1, gridColumn: col + 1, background: TINT[sq.kind] ?? PAPER }
           return (
@@ -184,20 +188,22 @@ export const Board2D = memo(function Board2D({ state, infos, spots, selected, on
                   )}
                   <span className={cx('pointer-events-none absolute flex flex-col items-center justify-center gap-[3%] text-center leading-[1.05]', group ? BAND_INNER[edge] : 'inset-[6%]')}>
                     {icon && (
-                      <span aria-hidden="true" className="text-[clamp(9px,1.7vmin,19px)] leading-none">
+                      <span aria-hidden="true" className="text-[1.8cqmin] leading-none">
                         {icon}
                       </span>
                     )}
                     <span className={cx('line-clamp-2 font-bold', SMALL)}>{sq.name}</span>
                     {price && <span className={cx('rounded-full bg-[#1d2a22]/10 px-[8%] font-bold', TINY, sq.kind === 'tax' ? 'text-[#8a2b1d]' : 'text-[#5a4a20]')}>{price}</span>}
+                    {rent && owner && (
+                      <span className={cx('rounded-full px-[8%] font-black shadow-sm', TINY)} style={{ background: owner.color, color: textOn(owner.color) }}>
+                        {rent}
+                      </span>
+                    )}
                   </span>
                 </>
               )}
               {owner && (
-                <>
-                  <span aria-hidden="true" className="pointer-events-none absolute inset-0" style={{ boxShadow: `inset 0 0 0 2px ${owner.color}` }} />
-                  {edge && <span aria-hidden="true" className={cx('pointer-events-none absolute size-[34%]', TAG[edge])} style={{ background: owner.color }} />}
-                </>
+                <span aria-hidden="true" className="pointer-events-none absolute inset-0" style={{ boxShadow: `inset 0 0 0 0.35cqmin ${owner.color}` }} />
               )}
               {deed && deed.houses > 0 && edge && (
                 <span aria-hidden="true" className={cx('pointer-events-none absolute flex items-center justify-center gap-[6%]', BUILD_ROW[edge])}>
@@ -205,12 +211,12 @@ export const Board2D = memo(function Board2D({ state, infos, spots, selected, on
                 </span>
               )}
               {deed?.mortgaged && (
-                <span aria-hidden="true" className="absolute inset-0 grid place-items-center bg-ink-950/55 text-[clamp(6px,0.9vmin,10px)] font-bold uppercase text-paper-50">
+                <span aria-hidden="true" className="absolute inset-0 grid place-items-center bg-ink-950/55 text-[1.2cqmin] font-bold uppercase text-paper-50">
                   Cầm cố
                 </span>
               )}
               {here.length > 0 && (
-                <span className="pointer-events-none absolute inset-x-0 bottom-[6%] flex flex-wrap justify-center gap-px">
+                <span className={cx('pointer-events-none absolute flex', TOKEN_ROW[edge ?? 'corner'])}>
                   {here.map((h) => {
                     const spot = spots[h.player.username]
                     const active = h.player.username === turnName
@@ -218,7 +224,7 @@ export const Board2D = memo(function Board2D({ state, infos, spots, selected, on
                       // Keyed by square: every step mounts the token afresh, which plays its hop.
                       <span key={`${h.idx}:${square}`} className={cx(spot?.jump ? 'typhu-drop' : spot?.ms ? 'typhu-hop' : undefined)} style={{ animationDuration: spot?.ms ? `${spot.ms}ms` : undefined }}>
                         <span
-                          className={cx('grid size-[clamp(11px,2.3vmin,24px)] place-items-center rounded-full text-[clamp(5px,0.85vmin,9px)] font-bold shadow-md ring-1 ring-white', active && 'typhu-active')}
+                          className={cx('grid size-[3.3cqmin] place-items-center rounded-full text-[1.3cqmin] font-black shadow-[0_2px_4px_rgba(0,0,0,0.45)] ring-2 ring-white', active && 'typhu-active')}
                           style={{ background: h.color, color: textOn(h.color), outline: active ? '2px solid #f5c842' : undefined }}
                         >
                           {h.badge}

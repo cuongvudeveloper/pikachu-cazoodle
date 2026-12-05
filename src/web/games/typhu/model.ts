@@ -195,6 +195,19 @@ export function setOf(square: number): readonly number[] {
   return []
 }
 
+/**
+ * Short label printed on an owned square so players see at a glance what landing there costs:
+ * the current rent of a lot or station, the dice multiplier of a utility. Null when the square
+ * has no owner or is mortgaged (no rent).
+ */
+export function rentTag(state: TyphuState, square: number): string | null {
+  const deed = state.deeds[square]
+  if (!deed?.owner || deed.mortgaged) return null
+  if (BOARD[square]?.kind === 'utility') return `×${rentFor(state, square, 1)}`
+  const rent = rentFor(state, square, 0)
+  return rent > 0 ? money(rent) : null
+}
+
 /** Chance in % (0..100) of each dice total 2..12 with two fair dice. */
 export const totalChance = (total: number): number => (total < 2 || total > 12 ? 0 : ((6 - Math.abs(total - 7)) / 36) * 100)
 

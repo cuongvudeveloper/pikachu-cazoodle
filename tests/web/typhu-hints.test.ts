@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { createTyphuState } from '../../src/shared/games/typhu/engine'
 import { parseTyphuSettings } from '../../src/shared/games/typhu/settings'
-import { rollRisk, setOf, totalChance } from '../../src/web/games/typhu/model'
+import { money, rentTag, rollRisk, setOf, totalChance } from '../../src/web/games/typhu/model'
 
 const fresh = () => createTyphuState(parseTyphuSettings({}), ['a', 'b'], 0, () => 0)
 
@@ -18,6 +18,21 @@ describe('Cờ tỷ phú hints', () => {
     expect(setOf(5)).toEqual([5, 15, 25, 35])
     expect(setOf(12)).toEqual([12, 28])
     expect(setOf(0)).toEqual([])
+  })
+
+  it('tags owned squares with what landing there costs', () => {
+    const state = fresh()
+    expect(rentTag(state, 1)).toBeNull()
+    state.deeds[6] = { owner: 'b', houses: 3, mortgaged: false }
+    state.deeds[8] = { owner: 'b', houses: 0, mortgaged: true }
+    state.deeds[5] = { owner: 'b', houses: 0, mortgaged: false }
+    state.deeds[12] = { owner: 'b', houses: 0, mortgaged: false }
+    expect(rentTag(state, 6)).toBe(money(270))
+    expect(rentTag(state, 8)).toBeNull()
+    expect(rentTag(state, 5)).toBe(money(25))
+    expect(rentTag(state, 12)).toBe('×4')
+    state.deeds[28] = { owner: 'b', houses: 0, mortgaged: false }
+    expect(rentTag(state, 12)).toBe('×10')
   })
 
   it('counts only rent squares of other players in reach', () => {
