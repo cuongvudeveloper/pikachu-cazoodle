@@ -1,20 +1,21 @@
 // Room voice chat: a full WebRTC mesh (audio only). The Worker relays each SDP offer/answer once
-// through D1 (POST /voice/sync); audio itself flows browser to browser. ICE candidates are not
+// through D1 (POST /voice/sync); audio flows browser to browser, or through the TURN relay the
+// Worker hands out (GET /voice/ice) when the networks block a direct path. ICE candidates are not
 // trickled: each side waits for gathering to finish and sends one complete description.
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { VOICE_SDP_MAX, VOICE_SIGNALS_PER_SYNC, type VoiceOutgoingSignal, type VoiceParticipant, type VoiceSyncResponse } from '../../shared/api'
 import { api } from './api'
 import { ApiRequestError, isErrorCode } from './errors'
 
-/** Public STUN only (no TURN): peers behind very strict NATs or firewalls may not connect. */
-const ICE_SERVERS: RTCIceServer[] = [{ urls: ['stun:stun.l.google.com:19302', 'stun:stun1.l.google.com:19302'] }]
+/** Used when the ICE request fails: public STUN only, so peers behind strict NATs may not connect. */
+const FALLBACK_ICE: RTCIceServer[] = [{ urls: ['stun:stun.cloudflare.com:3478', 'stun:stun.l.google.com:19302'] }]
 /** Sync cadence while negotiating, once settled, and in a hidden tab (all well under the server's 20 s staleness). */
 const FAST_MS = 1000
 const SLOW_MS = 3000
 const HIDDEN_MS = 4000
 const MAX_BACKOFF_MS = 8000
 /** Longest wait for ICE gathering before sending what was gathered. */
-const ICE_WAIT_MS = 2500
+const ICE_WAIT_MS = 3500
 /** A peer that has not been connected for this long is renegotiated (by its offerer). */
 const RECONNECT_MS = 20_000
 
@@ -82,6 +83,7 @@ export class VoiceSession {
   private readonly peers = new Map<number, Peer>()
   private readonly issues = new Map<number, VoicePeerIssue>()
   private stunOk: boolean | null = null
+  private iceServers: RTCIceServer[] = FALLBACK_ICE
   private outbox: VoiceOutgoingSignal[] = []
   private after = 0
   private participants: VoiceParticipant[] = []
@@ -105,7 +107,7 @@ export class VoiceSession {
 
   /** Opens the microphone (listen-only when refused) and starts syncing. */
   async start(): Promise<void> {
-    await this.openMic()
+    await Promise.all([this.openMic(), this.loadIce()])
     if (this.stopped) return
     this.micOn = this.stream !== null
     window.addEventListener('pagehide', this.onPageHide)
@@ -151,6 +153,16 @@ export class VoiceSession {
   }
 
   private readonly onPageHide = () => api.voiceLeaveBeacon(this.roomId)
+
+  private async loadIce(): Promise<void> {
+    try {
+      const res = await api.voiceIce(this.roomId)
+      if (res.iceServers.length > 0) this.iceServers = res.iceServers
+      if (!res.relay) console.warn('[voice] no TURN relay configured: peers behind strict NATs cannot connect')
+    } catch {
+      // Keep public STUN; the first sync reports a lost membership.
+    }
+  }
 
   private async openMic(): Promise<void> {
     try {
@@ -267,7 +279,7 @@ export class VoiceSession {
 
   private createPeer(p: VoiceParticipant, role: Peer['role']): Peer {
     this.closePeer(p.userId)
-    const pc = new RTCPeerConnection({ iceServers: ICE_SERVERS })
+    const pc = new RTCPeerConnection({ iceServers: this.iceServers })
     const audio = document.createElement('audio')
     audio.autoplay = true
     audio.hidden = true

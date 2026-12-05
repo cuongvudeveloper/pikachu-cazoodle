@@ -94,6 +94,17 @@ export async function leaveVoice(db: D1Database, roomId: number, userId: number)
   ])
 }
 
+/** null when the caller may use the room's voice (a member of an unfinished room), else why not. */
+export async function voiceAccess(db: D1Database, roomId: number, userId: number): Promise<'not_found' | 'room_finished' | 'not_member' | null> {
+  const row = await db
+    .prepare('SELECT r.status, EXISTS (SELECT 1 FROM room_members m WHERE m.room_id = r.id AND m.user_id = ?2) AS member FROM rooms r WHERE r.id = ?1')
+    .bind(roomId, userId)
+    .first<{ status: string; member: number }>()
+  if (!row) return 'not_found'
+  if (row.member !== 1) return 'not_member'
+  return row.status === 'finished' ? 'room_finished' : null
+}
+
 /** Why a sync was refused: the room is gone, finished, or the caller is not a member. */
 export async function voiceRefusal(db: D1Database, roomId: number, userId: number): Promise<'not_found' | 'room_finished' | 'not_member'> {
   const row = await db

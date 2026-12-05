@@ -1,6 +1,7 @@
 import { env } from 'cloudflare:workers'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import type { VoiceSyncResponse } from '../../src/shared/api'
+import type { VoiceIceResponse, VoiceSyncResponse } from '../../src/shared/api'
+import { FALLBACK_ICE, voiceIceServers } from '../../src/worker/services/turn'
 import { Client, advance, createRoom, joinRoom, newPlayer, resetDb, type Player } from './helpers'
 
 beforeEach(async () => {
@@ -128,5 +129,51 @@ describe('room voice sessions', () => {
     await sync(a, roomId, { signals: [{ to: b.id, kind: 'offer', sdp: 'x', ref: 'r' }] })
     const n = await env.DB.prepare('SELECT COUNT(*) AS n FROM voice_signals').first<{ n: number }>()
     expect(n?.n).toBe(0)
+  })
+
+  it('hands members STUN servers when no TURN key is configured, and refuses outsiders', async () => {
+    const { a, roomId } = await pair()
+    const res = await a.client.get<VoiceIceResponse>(`/api/rooms/${roomId}/voice/ice`)
+    expect(res.status).toBe(200)
+    expect(res.body).toEqual({ iceServers: FALLBACK_ICE, relay: false })
+    const outsider = await newPlayer('vi')
+    expect((await outsider.client.get(`/api/rooms/${roomId}/voice/ice`)).body).toEqual({ error: 'not_member' })
+    expect((await new Client().get(`/api/rooms/${roomId}/voice/ice`)).status).toBe(401)
+  })
+})
+
+describe('TURN credentials', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals()
+  })
+
+  it('returns the relay servers without port 53 urls', async () => {
+    const fetchMock = vi.fn(async () =>
+      Response.json({
+        iceServers: [
+          { urls: ['stun:stun.cloudflare.com:3478', 'stun:stun.cloudflare.com:53'] },
+          { urls: ['turn:turn.cloudflare.com:3478?transport=udp', 'turn:turn.cloudflare.com:53?transport=udp', 'turns:turn.cloudflare.com:443?transport=tcp'], username: 'u', credential: 'c' },
+        ],
+      })
+    )
+    vi.stubGlobal('fetch', fetchMock)
+    const res = await voiceIceServers({ TURN_KEY_ID: 'key', TURN_KEY_API_TOKEN: 'tok' })
+    expect(res).toEqual({
+      relay: true,
+      iceServers: [
+        { urls: ['stun:stun.cloudflare.com:3478'] },
+        { urls: ['turn:turn.cloudflare.com:3478?transport=udp', 'turns:turn.cloudflare.com:443?transport=tcp'], username: 'u', credential: 'c' },
+      ],
+    })
+    expect(fetchMock).toHaveBeenCalledWith(
+      'https://rtc.live.cloudflare.com/v1/turn/keys/key/credentials/generate-ice-servers',
+      expect.objectContaining({ method: 'POST', headers: expect.objectContaining({ Authorization: 'Bearer tok' }) })
+    )
+  })
+
+  it('falls back to STUN when the TURN API fails', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => new Response('nope', { status: 401 })))
+    vi.spyOn(console, 'error').mockImplementation(() => undefined)
+    expect(await voiceIceServers({ TURN_KEY_ID: 'key', TURN_KEY_API_TOKEN: 'bad' })).toEqual({ iceServers: FALLBACK_ICE, relay: false })
   })
 })

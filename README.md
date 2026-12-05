@@ -25,12 +25,15 @@ npm run dev                # optional: Vite dev server with /api proxied to :878
 |---|---|
 | `SESSION_SECRET` | Required, at least 16 characters. HMAC key that signs the session cookie. Without it login and register answer 500 and everyone is anonymous. |
 | `GIPHY_API_KEY` | Optional. Enables the GIF picker in chat; without it the picker shows "Chưa cấu hình GIF". |
+| `TURN_KEY_ID`, `TURN_KEY_API_TOKEN` | Optional. A Cloudflare Realtime TURN key (dashboard: Realtime > TURN Server > Create). Lets room voice relay audio when the networks block a direct link; without them voice uses public STUN only. |
 
 Locally put them in `.dev.vars` (not committed). In production:
 
 ```bash
 npx wrangler secret put SESSION_SECRET
 npx wrangler secret put GIPHY_API_KEY
+npx wrangler secret put TURN_KEY_ID
+npx wrangler secret put TURN_KEY_API_TOKEN
 ```
 
 ## Scripts

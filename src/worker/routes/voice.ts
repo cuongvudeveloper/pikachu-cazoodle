@@ -1,12 +1,14 @@
 import { Hono } from 'hono'
 import { z } from 'zod'
-import { VOICE_SDP_MAX, VOICE_SIGNALS_PER_SYNC, type OkResponse, type VoiceSyncResponse } from '../../shared/api'
+import { VOICE_SDP_MAX, VOICE_SIGNALS_PER_SYNC, type OkResponse, type VoiceIceResponse, type VoiceSyncResponse } from '../../shared/api'
 import { requireUser } from '../auth/session'
 import { now } from '../clock'
-import { leaveVoice, syncVoice, voiceRefusal } from '../db/voice'
+import { leaveVoice, syncVoice, voiceAccess, voiceRefusal } from '../db/voice'
 import type { AppEnv } from '../env'
 import { fail } from '../http/errors'
 import { parseJson, requireId } from '../http/validation'
+import { LIMITS, enforce } from '../services/rateLimit'
+import { voiceIceServers } from '../services/turn'
 
 const idSchema = z.number().int().positive().max(Number.MAX_SAFE_INTEGER)
 const bodySchema = z.object({
@@ -32,6 +34,17 @@ voiceRoutes.post('/rooms/:id/voice/sync', async (c) => {
     return fail(await voiceRefusal(c.env.DB, roomId, user.id))
   }
   return c.json<VoiceSyncResponse>(res)
+})
+
+/** STUN/TURN servers for a voice session; TURN credentials are short-lived and per call. */
+voiceRoutes.get('/rooms/:id/voice/ice', async (c) => {
+  const user = requireUser(c)
+  const roomId = requireId(c.req.param('id'))
+  const refused = await voiceAccess(c.env.DB, roomId, user.id)
+  if (refused) fail(refused)
+  await enforce(c.env.DB, `voice-ice:${user.id}`, LIMITS.voiceIce)
+  c.header('Cache-Control', 'no-store')
+  return c.json<VoiceIceResponse>(await voiceIceServers(c.env))
 })
 
 /** Idempotent: only removes the caller's own voice rows, so it needs no membership check. */

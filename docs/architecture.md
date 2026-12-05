@@ -10,7 +10,7 @@ tests [testing](testing.md).
 **Hard constraints**
 
 - Backend: Cloudflare Workers only (Hono router). Database: Cloudflare D1 only, D1/SQLite SQL.
-- No Durable Objects, KV, R2, Queues, Node servers or other providers. Real-time is HTTP polling. The one exception is room voice: browsers talk to each other over WebRTC (public STUN only), with the offers and answers relayed through D1.
+- No Durable Objects, KV, R2, Queues, Node servers or other providers. Real-time is HTTP polling. The one exception is room voice: browsers talk to each other over WebRTC, with the offers and answers relayed through D1, and audio goes through Cloudflare Realtime TURN when the networks block a direct link (the Worker mints short-lived credentials; see [gameplay](gameplay.md#voice)).
 - Static files are served through the Worker's `ASSETS` binding (Workers Static Assets).
 - Code, comments and docs are English. Every user-facing string in the UI is Vietnamese.
 - Nothing is deployed from this repository's scripts. There is no `deploy` script on purpose.

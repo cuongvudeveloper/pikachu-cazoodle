@@ -8,6 +8,9 @@ export interface Env {
   SESSION_SECRET: string
   /** Optional GIPHY API key; the GIF picker answers 503 `giphy_not_configured` without it. */
   GIPHY_API_KEY?: string
+  /** Optional Cloudflare Realtime TURN key (id + API token); without them voice uses public STUN only. */
+  TURN_KEY_ID?: string
+  TURN_KEY_API_TOKEN?: string
 }
 
 /** The authenticated caller, resolved from the session cookie. */

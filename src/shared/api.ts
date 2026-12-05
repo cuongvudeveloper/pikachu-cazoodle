@@ -46,6 +46,7 @@
 //   POST   /api/rooms/:id/chat   ChatBody      user  -> ChatPostResponse
 //   POST   /api/rooms/:id/voice/sync VoiceSyncBody user -> VoiceSyncResponse (join/heartbeat + signalling)
 //   POST   /api/rooms/:id/voice/leave          user  -> OkResponse     (also sent as a beacon on page exit)
+//   GET    /api/rooms/:id/voice/ice            user  -> VoiceIceResponse (STUN/TURN servers for this session)
 //
 //  Presence & direct messages
 //   GET    /api/presence                       user  -> PresenceResponse (online users + unread DM total)
@@ -473,6 +474,18 @@ export interface VoiceSignal {
   kind: VoiceSignalKind
   sdp: string
   ref: string
+}
+
+export interface VoiceIceServer {
+  urls: string[]
+  username?: string
+  credential?: string
+}
+
+export interface VoiceIceResponse {
+  iceServers: VoiceIceServer[]
+  /** A TURN relay is included (short-lived credentials): links work even through strict NATs. */
+  relay: boolean
 }
 
 export interface VoiceSyncResponse {

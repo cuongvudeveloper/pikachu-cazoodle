@@ -12,6 +12,7 @@ import type {
   PresenceResponse,
   ChatListResponse,
   ChatPostResponse,
+  VoiceIceResponse,
   VoiceSyncBody,
   VoiceSyncResponse,
   ChoiceBody,
@@ -198,6 +199,7 @@ export const api = {
   postChat: (id: number, b: ChatBody) => request<ChatPostResponse>('POST', `/rooms/${id}/chat`, b),
 
   // Voice
+  voiceIce: (id: number) => request<VoiceIceResponse>('GET', `/rooms/${id}/voice/ice`),
   voiceSync: (id: number, b: VoiceSyncBody, o?: RequestOptions) => request<VoiceSyncResponse>('POST', `/rooms/${id}/voice/sync`, b, o),
   /** Fire-and-forget leave that survives page exit. */
   voiceLeaveBeacon: (id: number): void => {
