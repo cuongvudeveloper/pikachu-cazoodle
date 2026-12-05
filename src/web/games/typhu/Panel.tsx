@@ -184,9 +184,11 @@ interface ActionBoxProps {
   now: () => number
   act: (a: TyphuAction) => void
   onTrade: () => void
+  /** Opens the trade dialog to answer the pending offer with other terms. */
+  onCounter: () => void
 }
 
-export function ActionBox({ state, settings, infos, me, busy, now, act, onTrade }: ActionBoxProps) {
+export function ActionBox({ state, settings, infos, me, busy, now, act, onTrade, onCounter }: ActionBoxProps) {
   const seconds = useSecondsLeft(state.deadline, now)
   const [bid, setBid] = useState('')
   const nameOf = (u: string | null) => (u === null ? 'Ngân hàng' : (infos.find((i) => i.player.username === u)?.name ?? u))
@@ -356,7 +358,7 @@ export function ActionBox({ state, settings, infos, me, busy, now, act, onTrade 
     }
   } else if (state.phase === 'trade' && state.trade) {
     const t = state.trade
-    title = `${nameOf(t.from)} đề nghị trao đổi với ${nameOf(t.to)}`
+    title = mine ? `${nameOf(t.from)} đề nghị trao đổi với bạn` : `${nameOf(t.from)} đề nghị trao đổi với ${nameOf(t.to)}`
     const side = (s: typeof t.give) =>
       [s.cash > 0 ? money(s.cash) : '', ...s.squares.map(squareName), s.jailCards > 0 ? `${s.jailCards} thẻ ra tù` : ''].filter(Boolean).join(', ') || 'không có gì'
     body = (
@@ -371,6 +373,9 @@ export function ActionBox({ state, settings, infos, me, busy, now, act, onTrade 
           <div className="flex gap-2">
             <Button size="sm" disabled={busy} onClick={() => act({ type: 'accept' })}>
               Đồng ý
+            </Button>
+            <Button size="sm" variant="ghost" disabled={busy} onClick={onCounter}>
+              Trả giá
             </Button>
             <Button size="sm" variant="secondary" disabled={busy} onClick={() => act({ type: 'reject' })}>
               Từ chối

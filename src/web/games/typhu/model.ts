@@ -202,6 +202,8 @@ export function describeEvent(e: TyphuEvent, nameOf: (u: string) => string): str
       return `${n(e.user)} đồng ý trao đổi với ${n(e.to)}.`
     case 'declined':
       return `${n(e.user)} từ chối trao đổi với ${n(e.to)}.`
+    case 'counter':
+      return `${n(e.user)} trả giá lại với ${n(e.to)}.`
     case 'pay':
       return `${n(e.user)} trả nợ ${n(e.to)} ${money(e.amount)}.`
     case 'bankrupt':

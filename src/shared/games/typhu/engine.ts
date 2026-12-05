@@ -673,15 +673,30 @@ function sideValid(state: TyphuState, p: TyphuPlayer, side: TradeSide): boolean 
   return side.squares.every((sq) => state.deeds[sq]?.owner === p.username && !groupHasBuildings(state, sq))
 }
 
-function doOffer(draft: TyphuState, p: TyphuPlayer, action: Extract<TyphuAction, { type: 'offer' }>): boolean {
-  const other = findPlayer(draft, action.to)
-  if (!other || other === p || !isActive(other)) return false
-  const { give, take } = action
+/** Puts `p`'s terms to `other`; false when they are empty or either side cannot hand them over. */
+function propose(draft: TyphuState, p: TyphuPlayer, other: TyphuPlayer, give: TradeSide, take: TradeSide): boolean {
   const empty = (s: TradeSide) => s.cash === 0 && s.jailCards === 0 && s.squares.length === 0
   if (empty(give) && empty(take)) return false
   if (!sideValid(draft, p, give) || !sideValid(draft, other, take)) return false
   draft.trade = { from: p.username, to: other.username, give, take }
+  return true
+}
+
+function doOffer(draft: TyphuState, p: TyphuPlayer, action: Extract<TyphuAction, { type: 'offer' }>): boolean {
+  const other = findPlayer(draft, action.to)
+  if (!other || other === p || !isActive(other)) return false
+  if (!propose(draft, p, other, action.give, action.take)) return false
   pushEvent(draft, { type: 'offer', user: p.username, to: other.username })
+  return true
+}
+
+/** The answering player haggles: their terms replace the offer and the proposer now answers. */
+function doCounter(draft: TyphuState, p: TyphuPlayer, action: Extract<TyphuAction, { type: 'counter' }>): boolean {
+  const t = draft.trade
+  if (!t || t.to !== p.username) return false
+  const other = must(draft, t.from)
+  if (!propose(draft, p, other, action.give, action.take)) return false
+  pushEvent(draft, { type: 'counter', user: p.username, to: other.username })
   return true
 }
 
@@ -799,6 +814,13 @@ export function parseTyphuAction(raw: unknown): TyphuAction | null {
     if (!give || !take) return null
     return { type: 'offer', to: raw.to, give, take }
   }
+  if (t === 'counter') {
+    if (keys.some((k) => k !== 'type' && k !== 'give' && k !== 'take')) return null
+    const give = parseSide(raw.give)
+    const take = parseSide(raw.take)
+    if (!give || !take) return null
+    return { type: 'counter', give, take }
+  }
   return null
 }
 
@@ -818,6 +840,7 @@ const ALLOWED: Record<TyphuAction['type'], ReadonlyArray<TyphuPhase>> = {
   pay: ['debt'],
   bankrupt: ['debt'],
   offer: ['roll', 'done'],
+  counter: ['trade'],
   accept: ['trade'],
   reject: ['trade'],
   cancel: ['trade'],
@@ -854,6 +877,8 @@ function perform(draft: TyphuState, settings: TyphuSettings, actor: TyphuPlayer,
       return doBankrupt(draft, settings)
     case 'offer':
       return doOffer(draft, actor, action)
+    case 'counter':
+      return doCounter(draft, actor, action)
     case 'accept':
       return doAccept(draft, settings)
     case 'reject':

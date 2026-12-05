@@ -3,7 +3,7 @@ import { useEffect, useState } from 'react'
 import { BOARD, GROUP_COLORS } from '../../../shared/games/typhu/board'
 import { groupHasBuildings, ownedBy, rankTyphu } from '../../../shared/games/typhu/engine'
 import { typhuMeta } from '../../../shared/games/typhu/meta'
-import type { TradeSide, TyphuAction, TyphuSettings, TyphuState } from '../../../shared/games/typhu/types'
+import type { TradeSide, TyphuAction, TyphuSettings, TyphuState, TyphuTrade } from '../../../shared/games/typhu/types'
 import { Button, Modal } from '../../ui'
 import { describeEvent, money, textOn, type PlayerInfo } from './model'
 
@@ -14,6 +14,8 @@ interface TradeDialogProps {
   infos: PlayerInfo[]
   me: string
   initialTo: string | null
+  /** The offer being answered: the dialog then sends a counter-offer, starting from its terms. */
+  counter?: TyphuTrade | null
   busy: boolean
   act: (a: TyphuAction) => void
 }
@@ -74,18 +76,21 @@ function SidePicker({ title, state, owner, side, onChange }: { title: string; st
 
 const EMPTY: TradeSide = { cash: 0, squares: [], jailCards: 0 }
 
-export function TradeDialog({ open, onClose, state, infos, me, initialTo, busy, act }: TradeDialogProps) {
+export function TradeDialog({ open, onClose, state, infos, me, initialTo, counter = null, busy, act }: TradeDialogProps) {
   const others = infos.filter((i) => i.player.username !== me && !i.player.bankrupt)
   const [to, setTo] = useState<string>(initialTo ?? others[0]?.player.username ?? '')
   const [give, setGive] = useState<TradeSide>(EMPTY)
   const [take, setTake] = useState<TradeSide>(EMPTY)
+  // A refetched state brings a new object with the same offer: only real changes reset the form.
+  const counterKey = counter ? JSON.stringify(counter) : ''
   useEffect(() => {
     if (!open) return
-    setTo(initialTo ?? others[0]?.player.username ?? '')
-    setGive(EMPTY)
-    setTake(EMPTY)
+    // A counter-offer starts from the offer on the table, seen from this player's side.
+    setTo(counter?.from ?? initialTo ?? others[0]?.player.username ?? '')
+    setGive(counter ? counter.take : EMPTY)
+    setTake(counter ? counter.give : EMPTY)
     // eslint-disable-next-line react-hooks/exhaustive-deps -- reset only when the dialog opens
-  }, [open, initialTo])
+  }, [open, initialTo, counterKey])
   const mine = infos.find((i) => i.player.username === me)
   const them = infos.find((i) => i.player.username === to)
   const empty = (s: TradeSide) => s.cash === 0 && s.jailCards === 0 && s.squares.length === 0
@@ -93,8 +98,12 @@ export function TradeDialog({ open, onClose, state, infos, me, initialTo, busy, 
     <Modal
       open={open}
       onClose={onClose}
-      title="Đề nghị trao đổi"
-      description="Chọn những gì bạn đưa và những gì bạn muốn nhận. Người kia sẽ đồng ý hoặc từ chối. Nhận đất đang cầm cố phải trả ngay 10% lãi."
+      title={counter ? 'Trả giá' : 'Đề nghị trao đổi'}
+      description={
+        counter
+          ? 'Sửa lại điều khoản rồi gửi. Người kia có thể đồng ý, từ chối hoặc trả giá tiếp. Nhận đất đang cầm cố phải trả ngay 10% lãi.'
+          : 'Chọn những gì bạn đưa và những gì bạn muốn nhận. Người kia có thể đồng ý, từ chối hoặc trả giá lại. Nhận đất đang cầm cố phải trả ngay 10% lãi.'
+      }
       size="lg"
       footer={
         <>
@@ -104,11 +113,11 @@ export function TradeDialog({ open, onClose, state, infos, me, initialTo, busy, 
           <Button
             disabled={busy || !them || (empty(give) && empty(take))}
             onClick={() => {
-              act({ type: 'offer', to, give, take })
+              act(counter ? { type: 'counter', give, take } : { type: 'offer', to, give, take })
               onClose()
             }}
           >
-            Gửi đề nghị
+            {counter ? 'Gửi trả giá' : 'Gửi đề nghị'}
           </Button>
         </>
       }
@@ -117,6 +126,7 @@ export function TradeDialog({ open, onClose, state, infos, me, initialTo, busy, 
         Trao đổi với
         <select
           value={to}
+          disabled={!!counter}
           onChange={(e) => {
             setTo(e.target.value)
             setTake(EMPTY)

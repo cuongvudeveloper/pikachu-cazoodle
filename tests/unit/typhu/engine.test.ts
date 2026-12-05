@@ -260,6 +260,36 @@ describe('trading', () => {
     expect(s.trade).toBeNull()
     expect(s.phase).toBe('roll')
   })
+
+  it('lets both players haggle with counter-offers until one accepts', () => {
+    let s = fresh()
+    own(s, 'an', [5])
+    own(s, 'binh', [12])
+    s = act(s, 'an', { type: 'offer', to: 'binh', give: { cash: 0, squares: [5], jailCards: 0 }, take: { cash: 0, squares: [12], jailCards: 0 } })
+    // only the player answering may counter
+    expect(applyTyphuAction(s, settings, 'an', { type: 'counter', give: { cash: 0, squares: [5], jailCards: 0 }, take: { cash: 0, squares: [], jailCards: 0 } }, NOW).ok).toBe(false)
+    // binh wants 100 on top
+    s = act(s, 'binh', { type: 'counter', give: { cash: 0, squares: [12], jailCards: 0 }, take: { cash: 100, squares: [5], jailCards: 0 } })
+    expect(s.trade).toEqual({ from: 'binh', to: 'an', give: { cash: 0, squares: [12], jailCards: 0 }, take: { cash: 100, squares: [5], jailCards: 0 } })
+    expect(actorOf(s)).toBe('an')
+    expect(s.log.at(-1)).toEqual({ type: 'counter', user: 'binh', to: 'an' })
+    // an meets halfway, binh accepts
+    s = act(s, 'an', { type: 'counter', give: { cash: 50, squares: [5], jailCards: 0 }, take: { cash: 0, squares: [12], jailCards: 0 } })
+    expect(actorOf(s)).toBe('binh')
+    s = act(s, 'binh', { type: 'accept' })
+    expect(s.deeds[5]?.owner).toBe('binh')
+    expect(s.deeds[12]?.owner).toBe('an')
+    expect(s.players[0].cash).toBe(1450)
+    expect(s.phase).toBe('roll')
+  })
+
+  it('refuses a counter-offer the other side cannot pay', () => {
+    let s = fresh()
+    own(s, 'an', [5])
+    s = act(s, 'an', { type: 'offer', to: 'binh', give: { cash: 0, squares: [5], jailCards: 0 }, take: { cash: 100, squares: [], jailCards: 0 } })
+    const r = applyTyphuAction(s, settings, 'binh', { type: 'counter', give: { cash: 0, squares: [], jailCards: 0 }, take: { cash: 99_999, squares: [5], jailCards: 0 } }, NOW)
+    expect(r.ok).toBe(false)
+  })
 })
 
 describe('timeouts', () => {

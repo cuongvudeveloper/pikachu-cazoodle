@@ -109,6 +109,7 @@ export type TyphuEvent =
   | { type: 'offer'; user: string; to: string }
   | { type: 'traded'; user: string; to: string }
   | { type: 'declined'; user: string; to: string }
+  | { type: 'counter'; user: string; to: string }
   | { type: 'pay'; user: string; to: string | null; amount: number }
   | { type: 'bankrupt'; user: string; to: string | null }
   | { type: 'timeout'; user: string }
@@ -175,6 +176,8 @@ export type TyphuAction =
   | { type: 'pay' }
   | { type: 'bankrupt' }
   | { type: 'offer'; to: string; give: TradeSide; take: TradeSide }
+  /** The player answering an offer proposes other terms instead (`give`/`take` from their side). */
+  | { type: 'counter'; give: TradeSide; take: TradeSide }
   | { type: 'accept' }
   | { type: 'reject' }
   | { type: 'cancel' }

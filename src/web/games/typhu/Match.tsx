@@ -131,6 +131,9 @@ export default function TyphuMatch({ room, serverNow, me, refresh, onRoomUpdate,
   const me_ = state?.players.find((p) => p.username === myName)
   const myTurn = !!state && !!me_ && state.players[state.turn]?.username === myName && !me_.bankrupt
   const canTrade = myTurn && !animating && (state?.phase === 'roll' || state?.phase === 'done')
+  // The player answering an offer may haggle with a counter-offer.
+  const canCounter = !!state && !animating && state.phase === 'trade' && state.trade?.to === myName
+  const [counterOpen, setCounterOpen] = useState(false)
   const wasMyTurn = useRef(false)
   useEffect(() => {
     if (myTurn && !wasMyTurn.current) playSfx('turn')
@@ -205,7 +208,7 @@ export default function TyphuMatch({ room, serverNow, me, refresh, onRoomUpdate,
         </div>
 
         <aside className={cx('flex shrink-0 flex-col gap-2 overflow-y-auto p-2', wide ? 'w-[23rem]' : 'max-h-[46%]')} aria-label="Bảng điều khiển">
-          <ActionBox state={state} settings={settings} infos={infos} me={myName} busy={locked} now={now} act={send} onTrade={() => openTrade(null)} />
+          <ActionBox state={state} settings={settings} infos={infos} me={myName} busy={locked} now={now} act={send} onTrade={() => openTrade(null)} onCounter={() => setCounterOpen(true)} />
           {selected !== null && <SquareCard state={state} square={selected} infos={infos} me={myName} busy={locked} act={send} onClose={() => setSelected(null)} />}
           {view === '3d' && state.lastCard && (
             <section key={cards} className={cx(PANEL, 'typhu-card-in')}>
@@ -225,7 +228,20 @@ export default function TyphuMatch({ room, serverNow, me, refresh, onRoomUpdate,
 
       <TyphuFx state={state} infos={infos} me={myName} reduced={reduced} nameOf={nameOf} />
       {myName && (
-        <TradeDialog open={tradeOpen && canTrade} onClose={() => setTradeOpen(false)} state={state} infos={infos} me={myName} initialTo={tradeTo} busy={busy} act={send} />
+        <>
+          <TradeDialog open={tradeOpen && canTrade} onClose={() => setTradeOpen(false)} state={state} infos={infos} me={myName} initialTo={tradeTo} busy={busy} act={send} />
+          <TradeDialog
+            open={counterOpen && canCounter}
+            onClose={() => setCounterOpen(false)}
+            state={state}
+            infos={infos}
+            me={myName}
+            initialTo={null}
+            counter={state.trade}
+            busy={busy}
+            act={send}
+          />
+        </>
       )}
       <LogDialog open={logOpen} onClose={() => setLogOpen(false)} state={state} nameOf={nameOf} />
       <RulesDialog open={rulesOpen} onClose={() => setRulesOpen(false)} settings={settings} />
