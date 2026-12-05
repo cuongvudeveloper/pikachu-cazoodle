@@ -10,7 +10,11 @@ export default defineConfig(async () => {
       cloudflareTest({
         wrangler: { configPath: './wrangler.jsonc' },
         // The bundled workerd may be older than wrangler.jsonc's compatibility_date.
-        miniflare: { compatibilityDate: '2026-08-01', bindings: { TEST_MIGRATIONS: migrations, SESSION_SECRET: 'test-session-secret-0123456789' } },
+        // TURN keys are blanked so a local .dev.vars never makes tests call the real TURN API.
+        miniflare: {
+          compatibilityDate: '2026-08-01',
+          bindings: { TEST_MIGRATIONS: migrations, SESSION_SECRET: 'test-session-secret-0123456789', TURN_KEY_ID: '', TURN_KEY_API_TOKEN: '' },
+        },
       }),
     ],
     test: {
