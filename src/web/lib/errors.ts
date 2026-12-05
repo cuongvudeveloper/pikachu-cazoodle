@@ -59,6 +59,7 @@ const MESSAGES: Record<ErrorCode, string> = {
   not_supported: 'Tính năng này chưa có.',
   giphy_not_configured: 'Tính năng GIF chưa được bật.',
   giphy_error: 'Không tải được GIF. Bạn thử lại sau.',
+  voice_quota_exceeded: 'Trò chuyện thoại tạm tắt vì đã dùng hết dung lượng tháng này. Tính năng sẽ mở lại vào tháng sau.',
   network: 'Không kết nối được máy chủ. Bạn kiểm tra mạng rồi thử lại.',
   aborted: 'Yêu cầu đã bị hủy.',
   unknown: 'Có lỗi xảy ra. Bạn thử lại nhé.',

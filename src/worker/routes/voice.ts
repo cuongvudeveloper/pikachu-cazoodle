@@ -9,6 +9,7 @@ import { fail } from '../http/errors'
 import { parseJson, requireId } from '../http/validation'
 import { LIMITS, enforce } from '../services/rateLimit'
 import { voiceIceServers } from '../services/turn'
+import { voiceQuotaExceeded } from '../services/turnQuota'
 
 const idSchema = z.number().int().positive().max(Number.MAX_SAFE_INTEGER)
 const bodySchema = z.object({
@@ -27,6 +28,11 @@ voiceRoutes.post('/rooms/:id/voice/sync', async (c) => {
   const user = requireUser(c)
   const roomId = requireId(c.req.param('id'))
   const body = await parseJson(c, bodySchema)
+  // Over the monthly TURN cap: drop the caller from voice so open sessions close too.
+  if (await voiceQuotaExceeded(c.env, now())) {
+    await leaveVoice(c.env.DB, roomId, user.id)
+    fail('voice_quota_exceeded')
+  }
   const signals = body.signals.filter((s) => s.to !== user.id)
   const res = await syncVoice(c.env.DB, { roomId, userId: user.id, micOn: body.micOn, fresh: body.fresh === true, after: body.after, signals, now: now() })
   if (res === null) {
@@ -42,6 +48,7 @@ voiceRoutes.get('/rooms/:id/voice/ice', async (c) => {
   const roomId = requireId(c.req.param('id'))
   const refused = await voiceAccess(c.env.DB, roomId, user.id)
   if (refused) fail(refused)
+  if (await voiceQuotaExceeded(c.env, now())) fail('voice_quota_exceeded')
   await enforce(c.env.DB, `voice-ice:${user.id}`, LIMITS.voiceIce)
   c.header('Cache-Control', 'no-store')
   return c.json<VoiceIceResponse>(await voiceIceServers(c.env))

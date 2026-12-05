@@ -5,7 +5,7 @@ import { api } from '../../lib/api'
 import { accentStyle } from '../../lib/accent'
 import { formatMinutes } from '../../lib/format'
 import { useAuth } from '../../lib/auth'
-import { ApiRequestError, isErrorCode } from '../../lib/errors'
+import { ApiRequestError, isErrorCode, messageForCode } from '../../lib/errors'
 import { useGames } from '../../lib/games'
 import { useChatUnread } from '../../lib/chatUnread'
 import { usePolling } from '../../lib/usePolling'
@@ -94,7 +94,9 @@ function RoomBody({ roomId }: { roomId: number }) {
   // polls on its own so it still learns that the chat was closed.
   const chatNewest = data && data.room.status !== 'finished' ? data.chatLastId : undefined
   // Voice lives here, above the waiting/playing views, so switching views never drops the call.
-  const voice = useVoice(roomId, user?.id ?? null, !!user && !!room?.me && room.status !== 'finished')
+  const voice = useVoice(roomId, user?.id ?? null, !!user && !!room?.me && room.status !== 'finished', (reason) => {
+    if (reason === 'voice_quota_exceeded') toast.error(messageForCode(reason))
+  })
   const chatUnread = useChatUnread(data?.chatLastId, desktop || chatOpen || data?.room.status === 'playing') // PlayingView owns the badge while playing
 
   const applyUpdate = useCallback(

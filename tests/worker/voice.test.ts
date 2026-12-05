@@ -2,6 +2,7 @@ import { env } from 'cloudflare:workers'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { VoiceIceResponse, VoiceSyncResponse } from '../../src/shared/api'
 import { FALLBACK_ICE, voiceIceServers } from '../../src/worker/services/turn'
+import { TURN_USAGE_REFRESH_MS, resetTurnQuotaMemo, turnQuotaBytes, utcMonth, voiceQuotaExceeded } from '../../src/worker/services/turnQuota'
 import { Client, advance, createRoom, joinRoom, newPlayer, resetDb, type Player } from './helpers'
 
 beforeEach(async () => {
@@ -175,5 +176,92 @@ describe('TURN credentials', () => {
     vi.stubGlobal('fetch', vi.fn(async () => new Response('nope', { status: 401 })))
     vi.spyOn(console, 'error').mockImplementation(() => undefined)
     expect(await voiceIceServers({ TURN_KEY_ID: 'key', TURN_KEY_API_TOKEN: 'bad' })).toEqual({ iceServers: FALLBACK_ICE, relay: false })
+  })
+})
+
+describe('TURN monthly cap', () => {
+  const quotaEnv = (over: Partial<Record<'TURN_QUOTA_GB' | 'CF_ACCOUNT_ID', string>> = {}) => ({
+    DB: env.DB,
+    TURN_KEY_ID: 'key',
+    TURN_KEY_API_TOKEN: 'tok',
+    CF_ACCOUNT_ID: 'acct',
+    CF_ANALYTICS_TOKEN: 'analytics',
+    ...over,
+  })
+  const usage = (egressBytes: number) =>
+    vi.fn(async () => Response.json({ data: { viewer: { accounts: [{ callsTurnUsageAdaptiveGroups: [{ sum: { egressBytes } }] }] } }, errors: null }))
+
+  beforeEach(() => {
+    resetTurnQuotaMemo()
+  })
+  afterEach(() => {
+    vi.unstubAllGlobals()
+    resetTurnQuotaMemo()
+  })
+
+  it('defaults to 950 GB and accepts an override', () => {
+    expect(turnQuotaBytes({})).toBe(950e9)
+    expect(turnQuotaBytes({ TURN_QUOTA_GB: '10' })).toBe(10e9)
+    expect(turnQuotaBytes({ TURN_QUOTA_GB: 'abc' })).toBe(950e9)
+  })
+
+  it('covers the whole UTC month', () => {
+    expect(utcMonth(Date.parse('2026-02-14T23:00:00Z'))).toEqual({ month: '2026-02', from: '2026-02-01', to: '2026-02-28' })
+    expect(utcMonth(Date.parse('2026-12-31T23:59:59Z'))).toEqual({ month: '2026-12', from: '2026-12-01', to: '2026-12-31' })
+  })
+
+  it('stays open without the analytics credentials and never calls the API', async () => {
+    const fetchMock = usage(2000e9)
+    vi.stubGlobal('fetch', fetchMock)
+    expect(await voiceQuotaExceeded(quotaEnv({ CF_ACCOUNT_ID: '' }), Date.now())).toBe(false)
+    expect(fetchMock).not.toHaveBeenCalled()
+  })
+
+  it('closes voice at the cap, sharing one reading through D1', async () => {
+    const fetchMock = usage(950e9)
+    vi.stubGlobal('fetch', fetchMock)
+    const t = Date.now()
+    expect(await voiceQuotaExceeded(quotaEnv(), t)).toBe(true)
+    expect(fetchMock).toHaveBeenCalledTimes(1)
+    const call = fetchMock.mock.calls[0] as unknown as [string, RequestInit]
+    expect(call[0]).toBe('https://api.cloudflare.com/client/v4/graphql')
+    expect(JSON.parse(call[1].body as string).variables).toEqual({ account: 'acct', from: '2026-12-01', to: '2026-12-31' })
+    // Another isolate within the refresh window reads D1 instead of the API.
+    resetTurnQuotaMemo()
+    expect(await voiceQuotaExceeded(quotaEnv(), t + 60_000)).toBe(true)
+    expect(fetchMock).toHaveBeenCalledTimes(1)
+    // A higher cap reopens it with the same reading.
+    resetTurnQuotaMemo()
+    expect(await voiceQuotaExceeded(quotaEnv({ TURN_QUOTA_GB: '1000' }), t + 60_000)).toBe(false)
+  })
+
+  it('keeps the last reading when a refresh fails', async () => {
+    vi.stubGlobal('fetch', usage(960e9))
+    const t = Date.now()
+    expect(await voiceQuotaExceeded(quotaEnv(), t)).toBe(true)
+    vi.stubGlobal('fetch', vi.fn(async () => new Response('down', { status: 500 })))
+    vi.spyOn(console, 'error').mockImplementation(() => undefined)
+    resetTurnQuotaMemo()
+    expect(await voiceQuotaExceeded(quotaEnv(), t + TURN_USAGE_REFRESH_MS + 1)).toBe(true)
+  })
+
+  it('refuses ICE and sync with voice_quota_exceeded once over the cap', async () => {
+    const { a, roomId } = await pair()
+    expect((await sync(a, roomId)).status).toBe(200)
+    const cfg = env as unknown as Record<string, string | undefined>
+    const saved = { ...cfg }
+    Object.assign(cfg, { TURN_KEY_ID: 'key', TURN_KEY_API_TOKEN: 'tok', CF_ACCOUNT_ID: 'acct', CF_ANALYTICS_TOKEN: 'analytics' })
+    vi.stubGlobal('fetch', usage(951e9))
+    try {
+      const ice = await a.client.get(`/api/rooms/${roomId}/voice/ice`)
+      expect(ice.status).toBe(503)
+      expect(ice.body).toEqual({ error: 'voice_quota_exceeded' })
+      const res = await sync(a, roomId)
+      expect(res.body).toEqual({ error: 'voice_quota_exceeded' })
+      const left = await env.DB.prepare('SELECT COUNT(*) AS n FROM voice_participants WHERE room_id = ?').bind(roomId).first<{ n: number }>()
+      expect(left?.n).toBe(0)
+    } finally {
+      Object.assign(cfg, saved)
+    }
   })
 })

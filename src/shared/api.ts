@@ -118,6 +118,8 @@ export type ApiErrorCode =
   // giphy
   | 'giphy_not_configured'
   | 'giphy_error'
+  // voice
+  | 'voice_quota_exceeded'
 
 export interface OkResponse {
   ok: true

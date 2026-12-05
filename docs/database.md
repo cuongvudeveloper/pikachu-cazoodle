@@ -18,6 +18,7 @@ Cloudflare D1 (SQLite). Foreign keys are enforced. All times are INTEGER epoch m
 | `chat_messages` | a chat line | Per room. |
 | `voice_participants` | a member in the room's voice call | Migration `0013`. Composite key `(room_id, user_id)`. `last_seen_at` is the voice heartbeat (a row older than 20 s is ignored); `joined_at` changes on every fresh join so peers rebuild their connection; `mic_on` is shown to the others. |
 | `voice_signals` | one WebRTC SDP offer or answer | Migration `0013`. From one participant to another; `ref` is the offer's ICE ufrag; deleted once the recipient acknowledges it, or after 60 s. |
+| `turn_usage` | a UTC month of TURN usage | Migration `0016`. Key `month` ('YYYY-MM'). `egress_bytes` is the account's Realtime TURN egress read from the GraphQL Analytics API; `checked_at` is when a Worker last claimed a refresh (every 5 min). Voice closes once `egress_bytes` reaches the cap; see [voice](gameplay.md#voice). |
 | `direct_messages` | a private message | Sender to recipient (migration `0002`). |
 | `dm_reads` | a read marker | Per `(user_id, peer_id)`: the last peer message id the user has read and a running `unread` counter (incremented on send, recomputed on read and on prune), so the presence poll sums one small row per peer. |
 | `matches` | a finished room or a solo run | One row per room (unique `room_id`). |

@@ -41,6 +41,7 @@ export const ERROR_STATUS: Record<ApiErrorCode, ContentfulStatusCode> = {
   not_supported: 400,
   giphy_not_configured: 503,
   giphy_error: 502,
+  voice_quota_exceeded: 503,
 }
 
 /** Thrown anywhere below a route handler; turned into `{ error }` JSON by `app.onError`. */

@@ -19,7 +19,7 @@ const ICE_WAIT_MS = 3500
 /** A peer that has not been connected for this long is renegotiated (by its offerer). */
 const RECONNECT_MS = 20_000
 
-export type VoiceEndReason = 'not_member' | 'room_finished' | 'not_found'
+export type VoiceEndReason = 'not_member' | 'room_finished' | 'not_found' | 'voice_quota_exceeded'
 
 /**
  * Why a link to a peer is not up, kept across rebuilds until it connects:
@@ -107,8 +107,13 @@ export class VoiceSession {
 
   /** Opens the microphone (listen-only when refused) and starts syncing. */
   async start(): Promise<void> {
-    await Promise.all([this.openMic(), this.loadIce()])
+    const [, ice] = await Promise.all([this.openMic(), this.loadIce()])
     if (this.stopped) return
+    if (ice === 'voice_quota_exceeded') {
+      this.stop(false)
+      this.onEnd(ice)
+      return
+    }
     this.micOn = this.stream !== null
     window.addEventListener('pagehide', this.onPageHide)
     this.kick()
@@ -154,14 +159,17 @@ export class VoiceSession {
 
   private readonly onPageHide = () => api.voiceLeaveBeacon(this.roomId)
 
-  private async loadIce(): Promise<void> {
+  /** Loads the ICE servers; answers 'voice_quota_exceeded' when voice is off for the month. */
+  private async loadIce(): Promise<'voice_quota_exceeded' | null> {
     try {
       const res = await api.voiceIce(this.roomId)
       if (res.iceServers.length > 0) this.iceServers = res.iceServers
       if (!res.relay) console.warn('[voice] no TURN relay configured: peers behind strict NATs cannot connect')
-    } catch {
+    } catch (err) {
+      if (isErrorCode(err, 'voice_quota_exceeded')) return 'voice_quota_exceeded'
       // Keep public STUN; the first sync reports a lost membership.
     }
+    return null
   }
 
   private async openMic(): Promise<void> {
@@ -215,8 +223,14 @@ export class VoiceSession {
       this.onChange()
     } catch (err) {
       if (this.stopped) return
-      if (isErrorCode(err, 'not_member', 'room_finished', 'not_found')) {
-        const reason = isErrorCode(err, 'room_finished') ? 'room_finished' : isErrorCode(err, 'not_found') ? 'not_found' : 'not_member'
+      if (isErrorCode(err, 'not_member', 'room_finished', 'not_found', 'voice_quota_exceeded')) {
+        const reason: VoiceEndReason = isErrorCode(err, 'voice_quota_exceeded')
+          ? 'voice_quota_exceeded'
+          : isErrorCode(err, 'room_finished')
+            ? 'room_finished'
+            : isErrorCode(err, 'not_found')
+              ? 'not_found'
+              : 'not_member'
         this.stop(false)
         this.onEnd(reason)
         return

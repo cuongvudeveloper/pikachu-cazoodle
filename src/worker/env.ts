@@ -11,6 +11,14 @@ export interface Env {
   /** Optional Cloudflare Realtime TURN key (id + API token); without them voice uses public STUN only. */
   TURN_KEY_ID?: string
   TURN_KEY_API_TOKEN?: string
+  /**
+   * Optional account id + API token with "Account Analytics: Read": the Worker reads this month's TURN
+   * egress and switches room voice off at the cap. Without them usage is not measured or capped.
+   */
+  CF_ACCOUNT_ID?: string
+  CF_ANALYTICS_TOKEN?: string
+  /** Optional monthly TURN egress cap in GB (default 950; Cloudflare's free allowance is 1,000 GB). */
+  TURN_QUOTA_GB?: string
 }
 
 /** The authenticated caller, resolved from the session cookie. */
