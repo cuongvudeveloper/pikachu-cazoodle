@@ -16,6 +16,8 @@ Cloudflare D1 (SQLite). Foreign keys are enforced. All times are INTEGER epoch m
 | `rooms` | a room, all states | Holds settings, game state and (Pikachu) the server-only boards. `no_clock` (migration `0012`) = 1 marks a room without a clock; reads report its duration as 0 and `duration_minutes` keeps a placeholder in range. |
 | `room_members` | a seat or spectator slot | Composite key `(room_id, user_id)`. `is_ready` (migration `0005`) is the waiting-room confirmation: every contestant but the owner must set it before the start; a role switch, a duration or rules change, and the start itself clear it. |
 | `chat_messages` | a chat line | Per room. |
+| `voice_participants` | a member in the room's voice call | Migration `0013`. Composite key `(room_id, user_id)`. `last_seen_at` is the voice heartbeat (a row older than 20 s is ignored); `joined_at` changes on every fresh join so peers rebuild their connection; `mic_on` is shown to the others. |
+| `voice_signals` | one WebRTC SDP offer or answer | Migration `0013`. From one participant to another; `ref` is the offer's ICE ufrag; deleted once the recipient acknowledges it, or after 60 s. |
 | `direct_messages` | a private message | Sender to recipient (migration `0002`). |
 | `dm_reads` | a read marker | Per `(user_id, peer_id)`: the last peer message id the user has read and a running `unread` counter (incremented on send, recomputed on read and on prune), so the presence poll sums one small row per peer. |
 | `matches` | a finished room or a solo run | One row per room (unique `room_id`). |
@@ -39,6 +41,8 @@ The migration tracking table `d1_migrations` is created by Wrangler, not by the 
 | `room_members.user_id` | `users.id` | CASCADE |
 | `chat_messages.room_id` | `rooms.id` | CASCADE |
 | `chat_messages.user_id` | `users.id` | CASCADE |
+| `voice_participants.room_id`, `voice_signals.room_id` | `rooms.id` | CASCADE |
+| `voice_participants.user_id`, `voice_signals.from_user`, `to_user` | `users.id` | CASCADE |
 | `direct_messages.sender_id`, `recipient_id` | `users.id` | CASCADE |
 | `dm_reads.user_id`, `peer_id` | `users.id` | CASCADE |
 | `matches.room_id` | `rooms.id` | SET NULL (history survives room deletion) |
@@ -58,6 +62,7 @@ Account deletion (`deleteUserRow` in `src/worker/db/users.ts`) also deletes, in 
 - `room_members`: role in `player`, `spectator`; state in `ready`, `playing`, `eliminated`; `progress_json` at most 20,000 characters.
 - `user_avatars`: `mime` in `image/webp`, `image/jpeg`, `image/png`; `data` 1-40,960 bytes.
 - `chat_messages`, `direct_messages`: text 1-300 characters; a direct message cannot be sent to oneself.
+- `voice_participants`: `mic_on` 0 or 1. `voice_signals`: kind in `offer`, `answer`; `sdp` 1-12,000 characters.
 - `matches`: mode in `room`, `solo`; `ranked` 0 or 1; duration at least 0.
 - `match_participants`: placement at least 1; `eliminated`, `win`, `ranked` are 0 or 1.
 
@@ -81,6 +86,11 @@ The application applies stricter limits (room name 40, room password 6-64, displ
 | `idx_chat_room` | chat_messages(room_id, id) | Chat pages by cursor. |
 | `idx_chat_user` | chat_messages(user_id) | Cascade delete on account removal. |
 | `idx_chat_pacing` | chat_messages(room_id, user_id, created_at) | Per-user pacing check. |
+| `idx_voice_participants_user` | voice_participants(user_id) | Cascade delete on account removal. |
+| `idx_voice_participants_seen` | voice_participants(last_seen_at) | Retention purge. |
+| `idx_voice_signals_to` | voice_signals(room_id, to_user, id) | A participant's inbox by cursor. |
+| `idx_voice_signals_from` | voice_signals(from_user) | Cascade delete on account removal. |
+| `idx_voice_signals_created` | voice_signals(created_at) | Expiry. |
 | `idx_dm_pair` | direct_messages(sender_id, recipient_id, id) | One direction of a conversation (thread reads, retention). |
 | `idx_dm_recipient` | direct_messages(recipient_id, sender_id, id) | Inbox side of a conversation and the unread count. |
 | `idx_dm_pacing` | direct_messages(sender_id, created_at) | Per-sender pacing check. |
@@ -126,12 +136,14 @@ Nothing runs on a timer. Cleanup happens during requests (see [architecture](arc
 | Chat | Newest 200 kept per room | Each insert |
 | Direct messages | Newest 200 kept per conversation (both directions together) | Each insert |
 | Chat of a finished room | Wiped on the first member read or post after it finished | Chat routes |
+| Voice signals | Deleted when acknowledged (`after`), or 60 s after creation | Each voice sync; hourly sweep |
+| Voice participants | Ignored after 20 s without a sync; rows idle for 1 hour deleted. Leaving voice (or a refused sync) deletes the caller's rows. | Voice routes; hourly sweep |
 
 The sweep runs on `GET /api/rooms`, `GET /api/leaderboard/:gameId` and `GET /api/stats/overview`, throttled to once per 5 seconds per isolate. The throttle state is in memory, so each Worker isolate keeps its own.
 
 ## Migrations
 
-- Migrations live in `migrations/`, applied in name order. Today there are twelve: `0001_init.sql`, `0002_direct_messages.sql` (direct messages and read markers), `0003_presence_index.sql` (presence index), `0004_user_avatars.sql` (profile pictures), `0005_member_ready.sql` (waiting-room ready flag), `0006_olympia_questions.sql` (Olympia question bank, schema only), `0007_olympia_game.sql` (registers the `olympia` game) `0008_olympia_accepted_answers.sql` (Olympia grading keys) `0009_announcements.sql` (announcements, the per-user seen marker and the announcements shipped so far) `0010_announce_tran_anh_tin.sql` (announces the Tran Anh Tin character) `0011_typhu_game.sql` (registers the `typhu` game and announces it) and `0012_room_no_clock.sql` (the `rooms.no_clock` flag; a column instead of a table rebuild, since dropping `rooms` would cascade to its members, chat and matches). An announcement tied to a release can ship as a migration like `0010`, so it appears with that deploy.
+- Migrations live in `migrations/`, applied in name order. Today there are thirteen: `0001_init.sql`, `0002_direct_messages.sql` (direct messages and read markers), `0003_presence_index.sql` (presence index), `0004_user_avatars.sql` (profile pictures), `0005_member_ready.sql` (waiting-room ready flag), `0006_olympia_questions.sql` (Olympia question bank, schema only), `0007_olympia_game.sql` (registers the `olympia` game) `0008_olympia_accepted_answers.sql` (Olympia grading keys) `0009_announcements.sql` (announcements, the per-user seen marker and the announcements shipped so far) `0010_announce_tran_anh_tin.sql` (announces the Tran Anh Tin character) `0011_typhu_game.sql` (registers the `typhu` game and announces it) `0012_room_no_clock.sql` (the `rooms.no_clock` flag; a column instead of a table rebuild, since dropping `rooms` would cascade to its members, chat and matches) and `0013_room_voice.sql` (room voice participants and signals). An announcement tied to a release can ship as a migration like `0010`, so it appears with that deploy.
 - Apply locally: `npm run db:migrate:local`. Apply to the remote database: `npm run db:migrate:remote`. Both wrap `wrangler d1 migrations apply pikachu-cazoodle`.
 - Wrangler records applied files in `d1_migrations`. Do not edit a migration that has already run; add a new numbered file.
 - A new game needs a migration that inserts its id into `games`, because `rooms.game_id` references that table. See [architecture](architecture.md#adding-a-game).
@@ -172,6 +184,8 @@ npm run db:migrate:local
 **Drop all tables (local or remote).** The statements below drop every table, including `d1_migrations`, children before parents. They were run against a scratch local database, then re-migrated successfully.
 
 ```sql
+DROP TABLE IF EXISTS voice_signals;
+DROP TABLE IF EXISTS voice_participants;
 DROP TABLE IF EXISTS dm_reads;
 DROP TABLE IF EXISTS direct_messages;
 DROP TABLE IF EXISTS chat_messages;
@@ -208,3 +222,4 @@ The client polls constantly, so each hot request is kept to few D1 round trips (
 - Presence: one batch (online users, their open rooms, unread total). Overview: one batch. Sweep scan: one batch.
 - Direct messages: a thread read loads the peer and messages together; a send is a single batch (insert, unread bump, trim, recount).
 - Chat read: an idle poll (`after` at or above the room's newest id) runs no chat query.
+- Voice sync: one batch (guarded heartbeat upsert, signal inserts, acknowledgement delete, participants, inbox).

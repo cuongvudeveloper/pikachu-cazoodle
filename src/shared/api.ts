@@ -44,6 +44,8 @@
 //   POST   /api/rooms/:id/forfeit              user  -> OkResponse     (also sent as a beacon on page exit)
 //   GET    /api/rooms/:id/chat?after=          user  -> ChatListResponse
 //   POST   /api/rooms/:id/chat   ChatBody      user  -> ChatPostResponse
+//   POST   /api/rooms/:id/voice/sync VoiceSyncBody user -> VoiceSyncResponse (join/heartbeat + signalling)
+//   POST   /api/rooms/:id/voice/leave          user  -> OkResponse     (also sent as a beacon on page exit)
 //
 //  Presence & direct messages
 //   GET    /api/presence                       user  -> PresenceResponse (online users + unread DM total)
@@ -429,6 +431,54 @@ export interface ChatBody {
 
 export interface ChatPostResponse {
   message: ChatMessage
+}
+
+// ---------------------------------------------------------------------------------------------
+// Voice (WebRTC peer-to-peer; the server only relays the SDP offers and answers)
+// ---------------------------------------------------------------------------------------------
+
+export type VoiceSignalKind = 'offer' | 'answer'
+
+/** Max SDP length (UTF-16 units) and signals per sync. */
+export const VOICE_SDP_MAX = 12_000
+export const VOICE_SIGNALS_PER_SYNC = 4
+
+export interface VoiceOutgoingSignal {
+  to: number
+  kind: VoiceSignalKind
+  sdp: string
+  /** ICE ufrag of the offer: its own for an offer, the answered offer's for an answer. */
+  ref: string
+}
+
+export interface VoiceSyncBody {
+  micOn: boolean
+  /** First sync of a new client session: the server starts a new joinedAt even if the old row is still fresh. */
+  fresh?: boolean
+  /** Highest incoming signal id already handled: those are deleted and not sent again. */
+  after: number
+  signals: VoiceOutgoingSignal[]
+}
+
+export interface VoiceParticipant {
+  userId: number
+  /** Changes on every fresh join: a peer rebuilds its connection when it changes. */
+  joinedAt: number
+  micOn: boolean
+}
+
+export interface VoiceSignal {
+  id: number
+  from: number
+  kind: VoiceSignalKind
+  sdp: string
+  ref: string
+}
+
+export interface VoiceSyncResponse {
+  /** Active participants, the caller included. */
+  participants: VoiceParticipant[]
+  signals: VoiceSignal[]
 }
 
 // ---------------------------------------------------------------------------------------------

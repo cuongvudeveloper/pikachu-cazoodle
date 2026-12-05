@@ -82,6 +82,14 @@ Quick play never starts a match. The owner, who is the creator, still has to sta
 
 - **Unread badge:** the room poll (`RoomResponse.chatLastId`, the newest chat id; 0 for non-members) lets the client badge the chat button while the panel is hidden (mobile drawer, closed match panel), without polling the chat itself. The count rises by one per poll that saw a newer id and clears when the chat opens (`src/web/lib/chatUnread.ts`).
 
+## Voice
+
+- Members of an unfinished room (players and spectators) can join the room's voice call from the "Thoại" panel next to the chat (desktop sidebar, mobile chat drawer, match chat panel). Joining asks for the microphone; if it is refused the member still joins and only listens.
+- **Mic:** each member turns their own mic on or off (the track is disabled, no renegotiation). Everyone sees who has the mic off.
+- **Muting others:** each member can mute or unmute any other participant. It only silences that person on the muting member's device; nobody else is told.
+- **Transport:** audio is peer-to-peer WebRTC, a full mesh (fine for the small rooms here). The Worker only relays one SDP offer and one answer per pair through D1 (`POST /voice/sync`, ICE gathered before sending, no trickle); the lower user id makes the offer. Each signal carries `ref`, the offer's ICE ufrag, so an answer to a replaced offer and a redelivered offer are ignored. A new `joinedAt` (fresh join, or 20 s unseen) makes every peer rebuild its link. Public Google STUN servers are used and there is no TURN relay, so a peer behind a very strict NAT or firewall may stay on "đang kết nối…".
+- **Lifetime:** the call belongs to the room page, so it survives the waiting-to-playing switch. Leaving voice, leaving the page (a keepalive leave on `pagehide`), leaving the room, or the room finishing ends it; a participant who stops syncing for 20 s drops out. Sync cadence is in [architecture](architecture.md#polling-cadences).
+
 ## Presence and direct messages
 
 - **Presence:** `users.last_seen_at` is touched by any authenticated request, at most once per 45 seconds per user. A user is online when seen within 120 seconds (no index: `users` is small). The shell polls `GET /api/presence` (see [architecture](architecture.md#polling-cadences)), which doubles as the heartbeat, so a signed-in open tab is online. The list shows each user's open room (`waiting` or `playing`) or "in the lobby". Capped at 100 users.

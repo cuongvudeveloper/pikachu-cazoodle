@@ -10,6 +10,7 @@ import { useGames } from '../../lib/games'
 import { useChatUnread } from '../../lib/chatUnread'
 import { usePolling } from '../../lib/usePolling'
 import { useMediaQuery } from '../../lib/useMediaQuery'
+import { useVoice } from '../../lib/voice'
 import { useRoomActions } from '../../components/useRoomActions'
 import { ROOM_STATUS_LABEL, ROOM_STATUS_TONE } from '../../components/status'
 import { Badge, Button, ConfirmDialog, ErrorState, IconButton, Modal, Skeleton, useToast } from '../../ui'
@@ -19,6 +20,7 @@ import { ChatPanel } from './ChatPanel'
 import { FinishedView } from './FinishedView'
 import { CountBadge } from '../../components/social/CountBadge'
 import { PlayingView } from './PlayingView'
+import { MicToggle, VoicePanel } from './VoicePanel'
 import { WaitingView } from './WaitingView'
 
 /** `matchWaitMs`: how long a finished room has waited for its match record (null = not waiting). */
@@ -91,6 +93,8 @@ function RoomBody({ roomId }: { roomId: number }) {
   // Lets the chat skip its own request while the room poll reports nothing new. A finished room's chat
   // polls on its own so it still learns that the chat was closed.
   const chatNewest = data && data.room.status !== 'finished' ? data.chatLastId : undefined
+  // Voice lives here, above the waiting/playing views, so switching views never drops the call.
+  const voice = useVoice(roomId, user?.id ?? null, !!user && !!room?.me && room.status !== 'finished')
   const chatUnread = useChatUnread(data?.chatLastId, desktop || chatOpen || data?.room.status === 'playing') // PlayingView owns the badge while playing
 
   const applyUpdate = useCallback(
@@ -142,6 +146,7 @@ function RoomBody({ roomId }: { roomId: number }) {
   }
 
   const isMember = room.me !== null
+  const showVoice = isMember && room.status !== 'finished'
   const reconnecting = sync.failures > 0
 
   const joinAs = (asSpectator: boolean) => {
@@ -172,7 +177,7 @@ function RoomBody({ roomId }: { roomId: number }) {
       <div style={accentStyle(meta?.accent ?? '#e1b75a')}>
         {/* Floats above immersive (full-viewport) matches too. */}
         {banner && <div className="fixed top-12 left-1/2 z-[36] -translate-x-1/2 overflow-hidden rounded-full shadow-lg">{banner}</div>}
-        <PlayingView room={room} meta={meta} serverNow={data.serverNow} me={user} refresh={refresh} onRoomUpdate={applyUpdate} chatLastId={data.chatLastId} />
+        <PlayingView room={room} meta={meta} serverNow={data.serverNow} me={user} refresh={refresh} onRoomUpdate={applyUpdate} chatLastId={data.chatLastId} voice={voice} />
         {actions.dialog}
       </div>
     )
@@ -225,14 +230,20 @@ function RoomBody({ roomId }: { roomId: number }) {
         </div>
 
         {desktop && (
-          <aside className="sticky top-6 h-[calc(100dvh-var(--nav-h)-3rem)]">
-            <ChatPanel roomId={room.id} canPost={isMember} className="h-full" newestId={chatNewest} />
+          <aside className="sticky top-6 flex h-[calc(100dvh-var(--nav-h)-3rem)] flex-col gap-3">
+            {showVoice && <VoicePanel voice={voice} members={room.members} myUserId={user?.id ?? null} className="shrink-0" />}
+            <ChatPanel roomId={room.id} canPost={isMember} className="min-h-0 flex-1" newestId={chatNewest} />
           </aside>
         )}
       </div>
 
       {!desktop && (
         <>
+          {voice.joined && (
+            <div className="fixed right-20 bottom-5 z-30">
+              <MicToggle voice={voice} className="rounded-full bg-ink-800 shadow-lg ring-1 ring-ink-600" />
+            </div>
+          )}
           <div className="fixed right-4 bottom-4 z-30">
             <IconButton
               label={chatUnread > 0 ? `Mở trò chuyện (${chatUnread} tin mới)` : 'Mở trò chuyện'}
@@ -244,8 +255,9 @@ function RoomBody({ roomId }: { roomId: number }) {
             <CountBadge count={chatUnread} className="ring-ink-950" />
           </div>
           <Modal open={chatOpen} onClose={() => setChatOpen(false)} title="Trò chuyện" variant="drawer">
-            <div className="h-[60dvh]">
-              <ChatPanel roomId={room.id} canPost={isMember} className="h-full" newestId={chatNewest} />
+            <div className="flex h-[60dvh] flex-col gap-3">
+              {showVoice && <VoicePanel voice={voice} members={room.members} myUserId={user?.id ?? null} className="shrink-0" />}
+              <ChatPanel roomId={room.id} canPost={isMember} className="min-h-0 flex-1" newestId={chatNewest} />
             </div>
           </Modal>
         </>

@@ -142,3 +142,8 @@ export const TrashIcon = make(
 export const EditIcon = make('Edit', <path d="M4 20l1-4L16.5 4.5a2 2 0 013 3L8 19l-4 1zM14 7l3 3" />)
 export const StarIcon = make('Star', <path d="M12 3.5l2.6 5.4 5.9.8-4.3 4.1 1 5.9-5.2-2.8-5.2 2.8 1-5.9L3.5 9.7l5.9-.8L12 3.5z" />)
 export const SwordsIcon = make('Swords', <path d="M5 5l9 9M5 5v4l1 1 2-2M19 5l-9 9M19 5v4l-1 1-2-2M7 17l-3 3M17 17l3 3M9 15l-2 2M15 15l2 2" />)
+export const MicIcon = make('Mic', <path d="M12 3a3 3 0 013 3v5a3 3 0 01-6 0V6a3 3 0 013-3zM5.5 11a6.5 6.5 0 0013 0M12 17.5V21" />)
+export const MicOffIcon = make('MicOff', <path d="M15 9.5V6a3 3 0 00-5.8-1.1M9 9v2a3 3 0 004.7 2.5M5.5 11a6.5 6.5 0 0010.6 5M18.5 11a6.4 6.4 0 01-.6 2.7M12 17.5V21M4 4l16 16" />)
+export const SpeakerIcon = make('Speaker', <path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4v-5zM15.5 9a4 4 0 010 6M18 6.5a7.5 7.5 0 010 11" />)
+export const SpeakerOffIcon = make('SpeakerOff', <path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4v-5zM16 9.5l5 5M21 9.5l-5 5" />)
+export const HeadsetIcon = make('Headset', <path d="M4 14v-2a8 8 0 0116 0v2M4 14h3v6H5a1 1 0 01-1-1v-5zM20 14h-3v6h2a1 1 0 001-1v-5z" />)

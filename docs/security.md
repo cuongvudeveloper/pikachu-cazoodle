@@ -32,7 +32,7 @@ Set by the Worker on every API response:
 - `Referrer-Policy: strict-origin-when-cross-origin`
 - `X-Frame-Options: DENY`
 - `Content-Security-Policy` (below)
-- `Permissions-Policy: camera=(), microphone=(), geolocation=()`
+- `Permissions-Policy: camera=(), microphone=(self), geolocation=()`
 - `Cross-Origin-Opener-Policy: same-origin`
 - `Cache-Control: no-store` on `/api/*`, except `/api/avatars/:id` (versioned URL, `public, max-age=31536000, immutable`)
 - `Strict-Transport-Security: max-age=31536000; includeSubDomains` over HTTPS only
@@ -84,6 +84,7 @@ Anti-cheat is per game and summarised here. Details and the exact checks are in 
 - **No moderation tools.** No report or delete for chat messages (chat is only wiped when a room finishes), no account suspension. The owner can kick only while the room waits.
 - **Sessions.** A fixed 30-day lifetime, and no screen to review or revoke individual sessions.
 - **No secrets in the Worker.** The Worker reads only its D1 and assets bindings. The git-ignored `.dev.vars` file currently lists variables the code does not read. Do not rely on it for anything the code needs.
+- **Voice.** Only room members can join or signal, and a signal only reaches an active participant of the same room. Audio is peer-to-peer, so peers see each other's IP addresses (ICE candidates). There is no recording, moderation or server-side mute: muting someone is local to the listener. `Permissions-Policy` allows the microphone for this origin only.
 - **Collusion and boosting** (two accounts in one room, coordinated losses) are not detected.
 
 Accepted by design: the goal is fair, fun play among coworkers, not resistance to a determined attacker.

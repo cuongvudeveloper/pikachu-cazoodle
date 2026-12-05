@@ -34,7 +34,7 @@ export const securityHeaders: MiddlewareHandler<AppEnv> = async (c, next) => {
   h.set('Referrer-Policy', 'strict-origin-when-cross-origin')
   h.set('X-Frame-Options', 'DENY')
   h.set('Content-Security-Policy', CONTENT_SECURITY_POLICY)
-  h.set('Permissions-Policy', 'camera=(), microphone=(), geolocation=()')
+  h.set('Permissions-Policy', 'camera=(), microphone=(self), geolocation=()')
   h.set('Cross-Origin-Opener-Policy', 'same-origin')
   if (new URL(c.req.url).pathname.startsWith('/api/') && !h.has('Cache-Control')) h.set('Cache-Control', 'no-store')
   if (isHttps(c.req.url)) h.set('Strict-Transport-Security', 'max-age=31536000; includeSubDomains')

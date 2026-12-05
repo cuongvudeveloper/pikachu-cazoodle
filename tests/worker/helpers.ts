@@ -92,6 +92,8 @@ export function advance(ms: number): void {
 export async function resetDb(): Promise<void> {
   const db = env.DB
   await db.batch([
+    db.prepare('DELETE FROM voice_signals'),
+    db.prepare('DELETE FROM voice_participants'),
     db.prepare('DELETE FROM chat_messages'),
     db.prepare('DELETE FROM dm_reads'),
     db.prepare('DELETE FROM direct_messages'),

@@ -10,12 +10,14 @@ import { useChatUnread } from '../../lib/chatUnread'
 import { DmButton } from '../../components/social/DmButton'
 import { CountBadge } from '../../components/social/CountBadge'
 import { useMediaQuery } from '../../lib/useMediaQuery'
+import type { VoiceControls } from '../../lib/voice'
 import { WEB_GAMES } from '../../games'
 import { Button, ConfirmDialog, Countdown, ErrorState, IconButton, Spinner, Tooltip, useToast } from '../../ui'
 import { ChatIcon, DoorIcon, UsersIcon } from '../../ui/icons'
 import { ChatPanel } from './ChatPanel'
 import { MemberList } from './MemberList'
 import { RoomErrorBoundary } from './RoomErrorBoundary'
+import { MicToggle, VoicePanel } from './VoicePanel'
 
 type Panel = 'chat' | 'standings' | null
 
@@ -37,6 +39,7 @@ export function PlayingView({
   refresh,
   onRoomUpdate,
   chatLastId,
+  voice,
 }: {
   room: RoomView
   meta: GameMeta | undefined
@@ -46,6 +49,8 @@ export function PlayingView({
   onRoomUpdate: (r: RoomResponse) => void
   /** Newest chat id from the room poll; drives the unread badge while the chat panel is closed. */
   chatLastId?: number
+  /** Room voice (owned by the room page so it survives view changes). */
+  voice?: VoiceControls
 }) {
   const toast = useToast()
   const navigate = useNavigate()
@@ -82,7 +87,10 @@ export function PlayingView({
 
   const panelBody =
     panel === 'chat' ? (
-      <ChatPanel roomId={room.id} canPost={room.me !== null} className="h-full" onClose={() => setPanel(null)} newestId={chatLastId} />
+      <div className="flex h-full flex-col gap-2">
+        {voice && room.me && <VoicePanel voice={voice} members={room.members} myUserId={me?.id ?? null} className="shrink-0" />}
+        <ChatPanel roomId={room.id} canPost={room.me !== null} className="min-h-0 flex-1" onClose={() => setPanel(null)} newestId={chatLastId} />
+      </div>
     ) : panel === 'standings' ? (
       <div className="h-full overflow-y-auto rounded-card border border-ink-700 bg-ink-850 p-4">
         <h2 className="mb-2 font-display text-base font-semibold text-paper-50">Bảng điểm</h2>
@@ -94,6 +102,11 @@ export function PlayingView({
     <>
       {room.endsAt !== null && <Countdown endsAt={room.endsAt} now={now} onDone={onClockDone} className={immersive ? IMMERSIVE_CLOCK : undefined} />}
       {immersive && <DmButton className={IMMERSIVE_BTN} />}
+      {voice?.joined && (
+        <Tooltip text={voice.micOn ? 'Tắt mic' : 'Bật mic'}>
+          <MicToggle voice={voice} size={immersive ? 'sm' : 'md'} className={cx(immersive && IMMERSIVE_BTN)} />
+        </Tooltip>
+      )}
       <Tooltip text="Bảng điểm">
         <IconButton label="Bảng điểm" aria-pressed={panel === 'standings'} className={cx(immersive && IMMERSIVE_BTN, panel === 'standings' && 'bg-ink-700 text-brass-300')} onClick={() => toggle('standings')}>
           <UsersIcon size={immersive ? 16 : 20} />

@@ -90,8 +90,10 @@ Client-authoritative entry and progress are described in [games/pikachu](games/p
 |---|---|---|---|---|---|
 | GET | `/api/rooms/:id/chat?after=` | user (member) | - | `ChatListResponse` | `not_member`, `room_finished` |
 | POST | `/api/rooms/:id/chat` | user (member) | `{ text }` | `ChatPostResponse` | `invalid_body`, `rate_limited`, `not_member`, `room_finished` |
+| POST | `/api/rooms/:id/voice/sync` | user (member) | `{ micOn, fresh?, after, signals: [{ to, kind, sdp, ref }] }` (at most 4 signals, `kind` `offer` or `answer`, `sdp` at most 12,000 chars, `ref` the offer's ICE ufrag; `fresh` on a session's first sync forces a new `joinedAt`) | `VoiceSyncResponse` (`participants`, the caller's `signals` with id > `after`) | `invalid_body`, `not_member`, `room_finished`, `not_found` |
+| POST | `/api/rooms/:id/voice/leave` | user | - | `OkResponse` | - |
 
-Chat rules are in [gameplay](gameplay.md#chat). A `GET` with `after` at or above the room's newest message id answers `{ messages: [] }` without querying chat.
+Chat and voice rules are in [gameplay](gameplay.md#chat). A `GET` with `after` at or above the room's newest message id answers `{ messages: [] }` without querying chat.
 
 ### Presence and direct messages
 

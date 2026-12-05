@@ -10,7 +10,7 @@ tests [testing](testing.md).
 **Hard constraints**
 
 - Backend: Cloudflare Workers only (Hono router). Database: Cloudflare D1 only, D1/SQLite SQL.
-- No Durable Objects, KV, R2, Queues, Node servers or other providers. Real-time is HTTP polling.
+- No Durable Objects, KV, R2, Queues, Node servers or other providers. Real-time is HTTP polling. The one exception is room voice: browsers talk to each other over WebRTC (public STUN only), with the offers and answers relayed through D1.
 - Static files are served through the Worker's `ASSETS` binding (Workers Static Assets).
 - Code, comments and docs are English. Every user-facing string in the UI is Vietnamese.
 - Nothing is deployed from this repository's scripts. There is no `deploy` script on purpose.
@@ -95,6 +95,7 @@ failures double the delay up to a cap, and by default polling pauses while the t
 | Leaderboard (`/leaderboard`) | leaderboard | 30 s | paused |
 | Current room banner | my room | 15 s | paused |
 | Room (`/rooms/:id`), members | `POST sync` (heartbeat) | 2 s while playing, 3 s while waiting, 3 s after finish until recorded, then stopped | every 10 s |
+| Room voice, participants | `POST voice/sync` (heartbeat + signalling) | 1 s while negotiating or sending, 3 s once connected, backoff capped at 8 s | every 4 s |
 | Room chat, members | chat messages (skipped while the room poll's `chatLastId` shows nothing new; a higher id fetches at once) | 2.5 s | every 15 s |
 | Pikachu match | progress (also the heartbeat) | 1.5 s | every 10 s |
 | Shell (signed in) | presence + unread DM total (also the presence heartbeat) | 20 s | every 45 s |

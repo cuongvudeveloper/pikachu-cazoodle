@@ -13,6 +13,7 @@ import { dmRoutes } from './routes/dm'
 import { giphyRoutes } from './routes/giphy'
 import { roomRoutes } from './routes/rooms'
 import { soloRoutes } from './routes/solo'
+import { voiceRoutes } from './routes/voice'
 
 const app = new Hono<AppEnv>()
 
@@ -29,6 +30,7 @@ api.route('/account', accountRoutes)
 api.route('/', catalogueRoutes)
 api.route('/', roomRoutes)
 api.route('/', chatRoutes)
+api.route('/', voiceRoutes)
 api.route('/', dmRoutes)
 api.route('/', giphyRoutes)
 api.route('/', soloRoutes)

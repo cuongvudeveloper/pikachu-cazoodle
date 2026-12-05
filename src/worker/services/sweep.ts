@@ -2,6 +2,7 @@
 // record finished rooms nobody opened again, drop idle waiting members.
 import { deleteOldFinishedRooms } from '../db/rooms'
 import { purgeExpiredSessions } from '../db/sessions'
+import { purgeVoice } from '../db/voice'
 import { now as clock } from '../clock'
 import { refreshRoom } from './lifecycle'
 import { sweepIdleAndScan } from './roomActions'
@@ -28,5 +29,6 @@ export async function sweepRooms(db: D1Database, force = false): Promise<void> {
     lastRetention = now
     await deleteOldFinishedRooms(db, now - ROOM_RETENTION_MS, 100)
     await purgeExpiredSessions(db, now)
+    await purgeVoice(db, now)
   }
 }

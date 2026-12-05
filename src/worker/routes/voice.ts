@@ -1,0 +1,42 @@
+import { Hono } from 'hono'
+import { z } from 'zod'
+import { VOICE_SDP_MAX, VOICE_SIGNALS_PER_SYNC, type OkResponse, type VoiceSyncResponse } from '../../shared/api'
+import { requireUser } from '../auth/session'
+import { now } from '../clock'
+import { leaveVoice, syncVoice, voiceRefusal } from '../db/voice'
+import type { AppEnv } from '../env'
+import { fail } from '../http/errors'
+import { parseJson, requireId } from '../http/validation'
+
+const idSchema = z.number().int().positive().max(Number.MAX_SAFE_INTEGER)
+const bodySchema = z.object({
+  micOn: z.boolean(),
+  fresh: z.boolean().optional(),
+  after: z.number().int().min(0).max(Number.MAX_SAFE_INTEGER),
+  signals: z
+    .array(z.object({ to: idSchema, kind: z.enum(['offer', 'answer']), sdp: z.string().min(1).max(VOICE_SDP_MAX), ref: z.string().max(256) }))
+    .max(VOICE_SIGNALS_PER_SYNC),
+})
+
+export const voiceRoutes = new Hono<AppEnv>()
+
+/** Join (first call) or heartbeat; relays SDP offers/answers between members of an unfinished room. */
+voiceRoutes.post('/rooms/:id/voice/sync', async (c) => {
+  const user = requireUser(c)
+  const roomId = requireId(c.req.param('id'))
+  const body = await parseJson(c, bodySchema)
+  const signals = body.signals.filter((s) => s.to !== user.id)
+  const res = await syncVoice(c.env.DB, { roomId, userId: user.id, micOn: body.micOn, fresh: body.fresh === true, after: body.after, signals, now: now() })
+  if (res === null) {
+    await leaveVoice(c.env.DB, roomId, user.id)
+    return fail(await voiceRefusal(c.env.DB, roomId, user.id))
+  }
+  return c.json<VoiceSyncResponse>(res)
+})
+
+/** Idempotent: only removes the caller's own voice rows, so it needs no membership check. */
+voiceRoutes.post('/rooms/:id/voice/leave', async (c) => {
+  const user = requireUser(c)
+  await leaveVoice(c.env.DB, requireId(c.req.param('id')), user.id)
+  return c.json<OkResponse>({ ok: true })
+})

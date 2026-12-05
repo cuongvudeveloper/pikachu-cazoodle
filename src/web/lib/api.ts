@@ -12,6 +12,8 @@ import type {
   PresenceResponse,
   ChatListResponse,
   ChatPostResponse,
+  VoiceSyncBody,
+  VoiceSyncResponse,
   ChoiceBody,
   ReadyBody,
   CreateRoomBody,
@@ -194,6 +196,19 @@ export const api = {
   giphy: (q: string, offset = 0, o?: RequestOptions) =>
     request<GiphyResponse>('GET', `/giphy${qs({ q: q || undefined, offset: offset || undefined })}`, undefined, o),
   postChat: (id: number, b: ChatBody) => request<ChatPostResponse>('POST', `/rooms/${id}/chat`, b),
+
+  // Voice
+  voiceSync: (id: number, b: VoiceSyncBody, o?: RequestOptions) => request<VoiceSyncResponse>('POST', `/rooms/${id}/voice/sync`, b, o),
+  /** Fire-and-forget leave that survives page exit. */
+  voiceLeaveBeacon: (id: number): void => {
+    void fetch(`/api/rooms/${id}/voice/leave`, {
+      method: 'POST',
+      credentials: 'same-origin',
+      keepalive: true,
+      headers: { 'Content-Type': 'application/json' },
+      body: '{}',
+    }).catch(() => undefined)
+  },
 
   // Presence & direct messages
   presence: (o?: RequestOptions) => request<PresenceResponse>('GET', '/presence', undefined, o),
